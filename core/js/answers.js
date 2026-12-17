@@ -5,42 +5,57 @@ const card = (lbl, body, right = "") => `<div class="ans"><div class="lbl"><span
 const num = s => { s = String(s).trim().replace(/\s/g, ""); if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, "").replace(",", "."); else s = s.replace(",", "."); return parseFloat(s); };
 const fmt = (n, d = 10) => { if (!isFinite(n)) return String(n); const a = Math.abs(n); if (a !== 0 && (a >= 1e15 || a < 1e-6)) return n.toExponential(6).replace(/\.?0+e/, "e").replace(".", ","); return Number(n.toPrecision(d)).toLocaleString("es-ES", { maximumFractionDigits: 10 }); };
 
-/* ---------- calculadora ---------- */
-function calc(expr) {
-  let s = expr.toLowerCase().replace(/×/g, "*").replace(/÷/g, "/").replace(/π/g, "pi").replace(/√/g, "sqrt").replace(/\s+/g, "")
-    .replace(/raiz(cuadrada)?(de)?/g, "sqrt").replace(/\bmod\b/g, "%").replace(/(\d),(\d)/g, "$1.$2").replace(/\*\*/g, "^");
+/* ---------- calculadora (también sirve para graficar y resolver ecuaciones) ---------- */
+function prep(expr) {
+  return expr.toLowerCase().replace(/×|·/g, "*").replace(/÷|:/g, "/").replace(/π/g, "pi").replace(/√/g, "sqrt").replace(/²/g, "^2").replace(/³/g, "^3")
+    .replace(/(\d+(?:[.,]\d+)?)\s*(?:%|por\s*ciento)\s+de(?:l)?\s+/g, "($1/100)*")
+    .replace(/(\d+(?:[.,]\d+)?)\s*([+\-])\s*(\d+(?:[.,]\d+)?)\s*%(?!\s*\d)/g, "$1*(1$2$3/100)")
+    .replace(/raiz(\s*cuadrada)?(\s*de)?/g, "sqrt").replace(/\bmod\b/g, "%").replace(/(\d),(\d)/g, "$1.$2").replace(/\*\*/g, "^")
+    .replace(/(\d)\s+(?=\d)/g, "$1#").replace(/\s+/g, "").replace(/#/g, "*");
+}
+function compile(expr) {
+  const s = prep(expr);
   const tk = []; let i = 0;
   while (i < s.length) {
     const c = s[i];
-    if (/[\d.]/.test(c)) { let j = i; while (j < s.length && /[\d.e]/.test(s[j]) && !(s[j] === "e" && !/[\d+-]/.test(s[j + 1] || ""))) { if (s[j] === "e" && /[+-]/.test(s[j + 1])) j++; j++; } tk.push({ n: parseFloat(s.slice(i, j)) }); i = j; continue; }
-    if (/[a-z]/.test(c)) { let j = i; while (j < s.length && /[a-z]/.test(s[j])) j++; tk.push({ f: s.slice(i, j) }); i = j; continue; }
+    if (/[\d.]/.test(c)) { let j = i; while (j < s.length && (/[\d.]/.test(s[j]) || (s[j] === "e" && /[\d+-]/.test(s[j + 1] || "") && /\d/.test(s[j + (/[+-]/.test(s[j + 1]) ? 2 : 1)] || "")))) { if (s[j] === "e" && /[+-]/.test(s[j + 1])) j++; j++; } tk.push({ n: parseFloat(s.slice(i, j)) }); i = j; continue; }
+    if (/[a-z]/.test(c)) { let j = i; while (j < s.length && /[a-z]/.test(s[j])) j++; let w = s.slice(i, j);
+      // "2x", "xy", "sinx" → se separan las variables sueltas
+      if (!(w in FN) && !(w in CONST) && w.length > 1) { const f = Object.keys(FN).sort((a, b) => b.length - a.length).find(k => w.startsWith(k)); if (f) { tk.push({ f }); i += f.length; continue; } tk.push({ f: w[0] }); i++; continue; }
+      tk.push({ f: w }); i = j; continue; }
     if ("+-*/^%()!".includes(c)) { tk.push({ o: c }); i++; continue; }
     throw new Error("símbolo no válido");
   }
   let p = 0;
   const peek = () => tk[p], eat = o => { if (tk[p] && tk[p].o === o) { p++; return true; } return false; };
-  const FN = { sqrt: Math.sqrt, sin: Math.sin, cos: Math.cos, tan: Math.tan, sen: Math.sin, asin: Math.asin, acos: Math.acos, atan: Math.atan, log: Math.log10, ln: Math.log, abs: Math.abs, exp: Math.exp, round: Math.round, floor: Math.floor, ceil: Math.ceil, redondear: Math.round, cbrt: Math.cbrt };
-  const CONST = { pi: Math.PI, e: Math.E, phi: (1 + Math.sqrt(5)) / 2, tau: 2 * Math.PI };
-  const fact = n => { if (n < 0 || n > 170 || n % 1) throw new Error("factorial"); let r = 1; for (let k = 2; k <= n; k++) r *= k; return r; };
+  const fact = n => { if (n < 0 || n > 170 || n % 1) return NaN; let r = 1; for (let k = 2; k <= n; k++) r *= k; return r; };
+  const startsTerm = t => t && (t.n !== undefined || t.f || t.o === "(");
   function prim() {
     const t = peek(); if (!t) throw new Error("incompleto");
-    if (t.n !== undefined) { p++; return t.n; }
-    if (t.f) { p++; if (t.f in CONST) return CONST[t.f]; if (t.f in FN) { const v = eat("(") ? (() => { const x = add(); if (!eat(")")) throw new Error(")"); return x; })() : unary(); return FN[t.f](v); } throw new Error("función desconocida"); }
+    if (t.n !== undefined) { p++; const v = t.n; return () => v; }
+    if (t.f) { p++;
+      if (t.f in FN) { const fn = FN[t.f]; let a; if (eat("(")) { a = add(); if (!eat(")")) throw new Error(")"); } else a = unary(); return V => fn(a(V)); }
+      if (t.f in CONST) { const v = CONST[t.f]; return () => v; }
+      const name = t.f; return V => { if (!(name in V)) throw new Error("variable"); return V[name]; };
+    }
     if (eat("(")) { const v = add(); if (!eat(")")) throw new Error(")"); return v; }
     throw new Error("inesperado");
   }
-  function post() { let v = prim(); for (;;) { if (eat("!")) v = fact(v); else if (peek() && peek().o === "%" && !(tk[p + 1] && (tk[p + 1].n !== undefined || tk[p + 1].f || tk[p + 1].o === "("))) { p++; v = v / 100; } else break; } return v; }
-  function pow() { const b = post(); if (eat("^")) return Math.pow(b, unary()); return b; }
-  function unary() { if (eat("-")) return -unary(); if (eat("+")) return unary(); return pow(); }
-  function mul() { let v = unary(); for (;;) { if (eat("*")) v *= unary(); else if (eat("/")) v /= unary(); else if (eat("%")) v %= unary(); else if (peek() && (peek().n !== undefined || peek().f || peek().o === "(")) v *= unary(); else return v; } }
-  function add() { let v = mul(); for (;;) { if (eat("+")) v += mul(); else if (eat("-")) v -= mul(); else return v; } }
+  function post() { let v = prim(); for (;;) { if (eat("!")) { const a = v; v = V => fact(a(V)); } else if (peek() && peek().o === "%" && !startsTerm(tk[p + 1])) { p++; const a = v; v = V => a(V) / 100; } else break; } return v; }
+  function pow() { const b = post(); if (eat("^")) { const e = unary(); return V => Math.pow(b(V), e(V)); } return b; }
+  function unary() { if (eat("-")) { const a = unary(); return V => -a(V); } if (eat("+")) return unary(); return pow(); }
+  function mul() { let v = unary(); for (;;) { const a = v; if (eat("*")) { const b = unary(); v = V => a(V) * b(V); } else if (eat("/")) { const b = unary(); v = V => a(V) / b(V); } else if (eat("%")) { const b = unary(); v = V => a(V) % b(V); } else if (startsTerm(peek())) { const b = unary(); v = V => a(V) * b(V); } else return v; } }
+  function add() { let v = mul(); for (;;) { const a = v; if (eat("+")) { const b = mul(); v = V => a(V) + b(V); } else if (eat("-")) { const b = mul(); v = V => a(V) - b(V); } else return v; } }
   const r = add(); if (p < tk.length) throw new Error("sobra algo"); return r;
 }
+const FN = { sqrt: Math.sqrt, sin: Math.sin, cos: Math.cos, tan: Math.tan, sen: Math.sin, tg: Math.tan, asin: Math.asin, acos: Math.acos, atan: Math.atan, arcsin: Math.asin, arccos: Math.acos, arctan: Math.atan, sinh: Math.sinh, cosh: Math.cosh, tanh: Math.tanh, log: Math.log10, ln: Math.log, abs: Math.abs, exp: Math.exp, round: Math.round, floor: Math.floor, ceil: Math.ceil, cbrt: Math.cbrt };
+const CONST = { pi: Math.PI, e: Math.E, phi: (1 + Math.sqrt(5)) / 2, tau: 2 * Math.PI };
+function calc(expr) { return compile(expr)({}); }
 const looksMath = q => {
   const s = q.replace(/^(calcula(r)?|cu[aá]nto es|resultado de)\s+/i, "").trim();
   if (!/\d/.test(s) && !/^(pi|π)$/i.test(s)) return null;
-  if (!/^[\d\s.,+\-*/^%()×÷π√!e]+$|^.*\b(sqrt|raiz|sin|cos|tan|sen|log|ln|abs|pi)\b.*$/i.test(s)) return null;
-  if (!/[+\-*/^%×÷√!]|\b(sqrt|raiz|sin|cos|tan|sen|log|ln|abs)\b/i.test(s.replace(/^-/, ""))) return null;
+  if (!/^[\d\s.,+\-*/^%()×÷π√!e²³]+$|^.*\b(sqrt|raiz|sin|cos|tan|sen|log|ln|abs|pi)\b.*$|^[\d.,]+\s*(%|por ?ciento)\s+de(l)?\s+[\d.,]+$/i.test(s)) return null;
+  if (!/[+\-*/^%×÷√!²³]|\b(sqrt|raiz|sin|cos|tan|sen|log|ln|abs)\b|por ?ciento/i.test(s.replace(/^-/, ""))) return null;
   if (/^\d{1,2}[\/\-]\d{1,2}([\/\-]\d{2,4})?$/.test(s)) return null; // fechas
   try { const v = calc(s); return isFinite(v) ? { s, v } : null; } catch { return null; }
 };
@@ -137,6 +152,140 @@ let timerState = null;
 function beep() { try { const c = new AudioContext(); [0, .35, .7].forEach(t => { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = 880; o.connect(g); g.connect(c.destination); g.gain.setValueAtTime(.18, c.currentTime + t); g.gain.exponentialRampToValueAtTime(.001, c.currentTime + t + .3); o.start(c.currentTime + t); o.stop(c.currentTime + t + .32); }); } catch {} }
 const COINS = { bitcoin: "bitcoin", btc: "bitcoin", ethereum: "ethereum", eth: "ethereum", ether: "ethereum", solana: "solana", sol: "solana", dogecoin: "dogecoin", doge: "dogecoin", cardano: "cardano", ada: "cardano", xrp: "ripple", ripple: "ripple", litecoin: "litecoin", ltc: "litecoin", bnb: "binancecoin", polkadot: "polkadot", dot: "polkadot", tether: "tether", usdt: "tether", monero: "monero", xmr: "monero", tron: "tron", trx: "tron", toncoin: "the-open-network", ton: "the-open-network", avalanche: "avalanche-2", avax: "avalanche-2", chainlink: "chainlink", link: "chainlink", shiba: "shiba-inu", pepe: "pepe" };
 const LOREM = "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.";
+
+
+/* ---------- graficador ---------- */
+function plot(el, exprs) {
+  const fns = exprs.map(e => { const f = compile(e.replace(/^(y|f\(x\))\s*=\s*/i, "")); f({ x: 1 }); return { e, f }; });
+  const COL = ["#e6e4df", "#c9bfa6", "#7d8fa3", "#8aa384", "#b98a7e"];
+  const cv = $("canvas", el), dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext("2d"); g.scale(dpr, dpr);
+  let cx = 0, cy = 0, sc = W / 20, mx = null;
+  const draw = () => {
+    g.clearRect(0, 0, W, H);
+    const X = x => W / 2 + (x - cx) * sc, Y = y => H / 2 - (y - cy) * sc;
+    const step = Math.pow(10, Math.floor(Math.log10(80 / sc))) * ([1, 2, 5].find(k => Math.pow(10, Math.floor(Math.log10(80 / sc))) * k * sc >= 40) || 10);
+    g.lineWidth = 1; g.font = "10px IBM Plex Mono, Consolas, monospace"; g.fillStyle = "#62626a";
+    for (let x = Math.ceil((cx - W / 2 / sc) / step) * step; X(x) < W; x += step) { g.strokeStyle = Math.abs(x) < step / 2 ? "#3f3f46" : "#1d1d22"; g.beginPath(); g.moveTo(X(x), 0); g.lineTo(X(x), H); g.stroke(); if (Math.abs(x) > step / 2) g.fillText(+x.toPrecision(6) + "", X(x) + 3, Math.min(H - 4, Math.max(12, Y(0) + 12))); }
+    for (let y = Math.ceil((cy - H / 2 / sc) / step) * step; Y(y) > 0; y += step) { g.strokeStyle = Math.abs(y) < step / 2 ? "#3f3f46" : "#1d1d22"; g.beginPath(); g.moveTo(0, Y(y)); g.lineTo(W, Y(y)); g.stroke(); if (Math.abs(y) > step / 2) g.fillText(+y.toPrecision(6) + "", Math.min(W - 30, Math.max(3, X(0) + 4)), Y(y) - 3); }
+    fns.forEach((o, k) => {
+      g.strokeStyle = COL[k % COL.length]; g.lineWidth = 1.8; g.beginPath(); let pen = false, last;
+      for (let px = 0; px <= W; px += 1) { const x = cx + (px - W / 2) / sc; let y; try { y = o.f({ x }); } catch { y = NaN; }
+        if (!isFinite(y) || (last !== undefined && Math.abs(Y(y) - last) > H * 2)) { pen = false; last = undefined; continue; }
+        const py = Y(y); pen ? g.lineTo(px, py) : g.moveTo(px, py); pen = true; last = py; }
+      g.stroke();
+    });
+    if (mx !== null) { const x = cx + (mx - W / 2) / sc; g.strokeStyle = "#2e2e35"; g.beginPath(); g.moveTo(mx, 0); g.lineTo(mx, H); g.stroke();
+      const vals = fns.map((o, k) => { let y; try { y = o.f({ x }); } catch {} if (isFinite(y)) { g.fillStyle = COL[k % COL.length]; g.beginPath(); g.arc(mx, Y(y), 3.5, 0, 7); g.fill(); } return isFinite(y) ? fmt(y, 6) : "—"; });
+      $(".pcoord", el).textContent = `x = ${fmt(x, 6)}   ` + vals.map((v, k) => (fns.length > 1 ? `y${k + 1}` : "y") + " = " + v).join("   "); }
+  };
+  let drag = null;
+  cv.onmousedown = e => drag = { x: e.clientX, y: e.clientY, cx, cy };
+  window.addEventListener("mouseup", () => drag = null);
+  cv.onmousemove = e => { const r = cv.getBoundingClientRect(); mx = e.clientX - r.left; if (drag) { cx = drag.cx - (e.clientX - drag.x) / sc; cy = drag.cy + (e.clientY - drag.y) / sc; } draw(); };
+  cv.onmouseleave = () => { mx = null; $(".pcoord", el).textContent = "arrastra para moverte · rueda para hacer zoom"; draw(); };
+  cv.onwheel = e => { e.preventDefault(); const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top; const wx = cx + (px - W / 2) / sc, wy = cy - (py - H / 2) / sc; sc *= e.deltaY < 0 ? 1.15 : 1 / 1.15; sc = Math.min(Math.max(sc, 0.5), 5000); cx = wx - (px - W / 2) / sc; cy = wy + (py - H / 2) / sc; draw(); };
+  $(".preset", el).onclick = () => { cx = 0; cy = 0; sc = W / 20; draw(); };
+  draw();
+}
+
+/* ---------- ecuaciones ---------- */
+function solveEq(eq) {
+  const [l, r] = eq.split("="); const f = compile("(" + l + ")-(" + (r || "0") + ")");
+  const F = x => f({ x });
+  const c = F(0), a = (F(1) + F(-1)) / 2 - c, b = (F(1) - F(-1)) / 2;
+  const poly = x => a * x * x + b * x + c, ok = [2, 3, -2.5, 7].every(x => Math.abs(F(x) - poly(x)) <= 1e-7 * Math.max(1, Math.abs(F(x))));
+  const r6 = v => Math.abs(v) < 1e-12 ? 0 : +v.toPrecision(10);
+  if (ok && Math.abs(a) < 1e-12) {
+    if (Math.abs(b) < 1e-12) return { kind: Math.abs(c) < 1e-12 ? "identidad" : "sin solución", steps: [], sols: [] };
+    return { kind: "primer grado", steps: [`${fmt(b)}·x ${c >= 0 ? "+" : "−"} ${fmt(Math.abs(c))} = 0`, `x = ${fmt(-c)} / ${fmt(b)}`], sols: [r6(-c / b)] };
+  }
+  if (ok) {
+    const D = b * b - 4 * a * c;
+    const steps = [`${fmt(a)}·x² ${b >= 0 ? "+" : "−"} ${fmt(Math.abs(b))}·x ${c >= 0 ? "+" : "−"} ${fmt(Math.abs(c))} = 0`, `Δ = b² − 4ac = ${fmt(b * b)} ${4 * a * c >= 0 ? "−" : "+"} ${fmt(Math.abs(4 * a * c))} = ${fmt(D)}`];
+    if (D < -1e-12) { const re = -b / (2 * a), im = Math.sqrt(-D) / (2 * a); steps.push("Δ < 0 → dos soluciones complejas"); return { kind: "segundo grado", steps, sols: [`${fmt(r6(re))} + ${fmt(Math.abs(r6(im)))}i`, `${fmt(r6(re))} − ${fmt(Math.abs(r6(im)))}i`] }; }
+    steps.push(`x = (−b ± √Δ) / 2a = (${fmt(-b)} ± ${fmt(Math.sqrt(Math.max(D, 0)))}) / ${fmt(2 * a)}`);
+    const s1 = r6((-b + Math.sqrt(Math.max(D, 0))) / (2 * a)), s2 = r6((-b - Math.sqrt(Math.max(D, 0))) / (2 * a));
+    return { kind: "segundo grado", steps, sols: Math.abs(D) < 1e-12 ? [s1] : [s1, s2].sort((x, y) => x - y) };
+  }
+  // otras ecuaciones: búsqueda numérica de raíces
+  const sols = []; let px = -200, pv = F(px);
+  for (let i = 1; i <= 8000; i++) { const x = -200 + i * 0.05, v = F(x); if (isFinite(v) && isFinite(pv) && (v === 0 || pv * v < 0)) { let lo = px, hi = x; for (let k = 0; k < 80; k++) { const m = (lo + hi) / 2; if (F(lo) * F(m) <= 0) hi = m; else lo = m; } const z = r6((lo + hi) / 2); if (Math.abs(F(z)) < 1e-6 && !sols.some(s => Math.abs(s - z) < 1e-6)) sols.push(z); } px = x; pv = v; }
+  return { kind: "numérica", steps: ["Raíces encontradas entre −200 y 200"], sols: sols.slice(0, 12) };
+}
+
+/* ---------- constantes físicas (CODATA 2018) ---------- */
+const PHYS = [
+  [["velocidad de la luz", "speed of light"], "c", "299 792 458", "m/s", "exacta"],
+  [["constante de gravitacion", "constante gravitacional", "constante de gravitacion universal", "g grande", "gravitational constant"], "G", "6,674 30 × 10⁻¹¹", "m³·kg⁻¹·s⁻²", ""],
+  [["gravedad", "aceleracion de la gravedad", "gravedad terrestre", "gravedad estandar"], "g", "9,806 65", "m/s²", "valor estándar"],
+  [["constante de planck", "planck"], "h", "6,626 070 15 × 10⁻³⁴", "J·s", "exacta"],
+  [["constante de planck reducida", "h barra"], "ħ", "1,054 571 817 × 10⁻³⁴", "J·s", ""],
+  [["carga del electron", "carga elemental"], "e", "1,602 176 634 × 10⁻¹⁹", "C", "exacta"],
+  [["masa del electron"], "mₑ", "9,109 383 7015 × 10⁻³¹", "kg", ""],
+  [["masa del proton"], "mₚ", "1,672 621 923 69 × 10⁻²⁷", "kg", ""],
+  [["masa del neutron"], "mₙ", "1,674 927 498 04 × 10⁻²⁷", "kg", ""],
+  [["numero de avogadro", "constante de avogadro"], "Nₐ", "6,022 140 76 × 10²³", "mol⁻¹", "exacta"],
+  [["constante de boltzmann", "boltzmann"], "k_B", "1,380 649 × 10⁻²³", "J/K", "exacta"],
+  [["constante de los gases", "constante universal de los gases", "r gases", "constante de los gases ideales"], "R", "8,314 462 618", "J·mol⁻¹·K⁻¹", ""],
+  [["permitividad del vacio", "epsilon cero", "permitividad electrica del vacio"], "ε₀", "8,854 187 8128 × 10⁻¹²", "F/m", ""],
+  [["permeabilidad del vacio", "mu cero", "permeabilidad magnetica del vacio"], "μ₀", "1,256 637 062 12 × 10⁻⁶", "N/A²", ""],
+  [["constante de coulomb", "k de coulomb", "constante electrica"], "k", "8,987 551 7923 × 10⁹", "N·m²·C⁻²", ""],
+  [["constante de stefan boltzmann", "stefan boltzmann"], "σ", "5,670 374 419 × 10⁻⁸", "W·m⁻²·K⁻⁴", ""],
+  [["constante de rydberg", "rydberg"], "R∞", "10 973 731,568 160", "m⁻¹", ""],
+  [["electronvoltio", "electron voltio"], "eV", "1,602 176 634 × 10⁻¹⁹", "J", "exacta"],
+  [["unidad de masa atomica", "uma", "dalton"], "u", "1,660 539 066 60 × 10⁻²⁷", "kg", ""],
+  [["cero absoluto"], "0 K", "−273,15", "°C", "exacta"],
+  [["presion atmosferica", "atmosfera", "presion atmosferica normal"], "atm", "101 325", "Pa", "exacta"],
+  [["radio de la tierra", "radio terrestre"], "R⊕", "6 371", "km", "radio medio"],
+  [["masa de la tierra"], "M⊕", "5,972 × 10²⁴", "kg", ""],
+  [["masa del sol", "masa solar"], "M☉", "1,989 × 10³⁰", "kg", ""],
+  [["masa de la luna"], "M☾", "7,342 × 10²²", "kg", ""],
+  [["distancia tierra luna", "distancia a la luna"], "d", "384 400", "km", "media"],
+  [["unidad astronomica", "distancia tierra sol", "distancia al sol"], "UA", "149 597 870 700", "m", "exacta"],
+  [["año luz"], "al", "9,460 730 472 5808 × 10¹⁵", "m", "exacta"],
+  [["constante de estructura fina", "estructura fina"], "α", "7,297 352 5693 × 10⁻³ (≈ 1/137,036)", "", ""],
+  [["constante de faraday", "faraday"], "F", "96 485,332 12", "C/mol", ""],
+  [["velocidad del sonido", "velocidad del sonido en el aire"], "v", "343", "m/s", "aire seco a 20 °C"],
+];
+const PHYS_IDX = new Map(); PHYS.forEach(p => p[0].forEach(n => PHYS_IDX.set(n, p)));
+
+/* ---------- tabla periódica ---------- */
+const ELEM_ES = "Hidrógeno Helio Litio Berilio Boro Carbono Nitrógeno Oxígeno Flúor Neón Sodio Magnesio Aluminio Silicio Fósforo Azufre Cloro Argón Potasio Calcio Escandio Titanio Vanadio Cromo Manganeso Hierro Cobalto Níquel Cobre Zinc Galio Germanio Arsénico Selenio Bromo Kriptón Rubidio Estroncio Itrio Circonio Niobio Molibdeno Tecnecio Rutenio Rodio Paladio Plata Cadmio Indio Estaño Antimonio Telurio Yodo Xenón Cesio Bario Lantano Cerio Praseodimio Neodimio Prometio Samario Europio Gadolinio Terbio Disprosio Holmio Erbio Tulio Iterbio Lutecio Hafnio Tantalio Wolframio Renio Osmio Iridio Platino Oro Mercurio Talio Plomo Bismuto Polonio Astato Radón Francio Radio Actinio Torio Protactinio Uranio Neptunio Plutonio Americio Curio Berkelio Californio Einstenio Fermio Mendelevio Nobelio Lawrencio Rutherfordio Dubnio Seaborgio Bohrio Hasio Meitnerio Darmstadtio Roentgenio Copernicio Nihonio Flerovio Moscovio Livermorio Teneso Oganesón".split(" ");
+const CAT_ES = { "diatomic nonmetal": ["no metal", "#7d8fa3"], "polyatomic nonmetal": ["no metal", "#7d8fa3"], "noble gas": ["gas noble", "#9a8fb0"], "alkali metal": ["metal alcalino", "#b98a7e"], "alkaline earth metal": ["metal alcalinotérreo", "#c4a46a"], "metalloid": ["metaloide", "#8aa384"], "post-transition metal": ["metal del bloque p", "#8b9396"], "transition metal": ["metal de transición", "#a39a86"], "lanthanide": ["lantánido", "#a38a99"], "actinide": ["actínido", "#9a7f8d"] };
+const catEs = c => { for (const k in CAT_ES) if ((c || "").includes(k)) return CAT_ES[k]; return ["propiedades desconocidas", "#62626a"]; };
+let PT = null;
+async function periodic() { if (PT) return PT; const j = await net("https://raw.githubusercontent.com/Bowserinator/Periodic-Table-JSON/master/PeriodicTableJSON.json", { json: true }); PT = j.elements.filter(e => e.number <= 118); return PT; }
+function findElement(q) {
+  const n = norm(q);
+  const i = ELEM_ES.findIndex(e => norm(e) === n); if (i >= 0) return { num: i + 1 };
+  if (/^\d{1,3}$/.test(n) && +n >= 1 && +n <= 118) return { num: +n };
+  if (/^[a-z]{1,2}$/i.test(q.trim())) return { sym: q.trim().charAt(0).toUpperCase() + q.trim().slice(1).toLowerCase() };
+  return null;
+}
+
+/* ---------- fase lunar ---------- */
+function moon(date = new Date()) {
+  const syn = 29.530588853, ref = Date.UTC(2000, 0, 6, 18, 14) / 864e5;
+  const age = ((date / 864e5 - ref) % syn + syn) % syn, p = age / syn, ill = (1 - Math.cos(2 * Math.PI * p)) / 2;
+  const names = ["Luna nueva", "Luna creciente", "Cuarto creciente", "Gibosa creciente", "Luna llena", "Gibosa menguante", "Cuarto menguante", "Luna menguante"];
+  const name = names[Math.floor((p * 8 + 0.5) % 8)];
+  const next = target => new Date(+date + (((target - p) % 1 + 1) % 1) * syn * 864e5);
+  return { age, p, ill, name, full: next(0.5), new: next(0) };
+}
+function moonSVG(p, size = 96) {
+  const r = size / 2 - 2, c = size / 2, k = Math.cos(2 * Math.PI * p), waxing = p < 0.5;
+  const rx = Math.abs(k) * r, lit = "#e6e4df", dark = "#1d1d22";
+  // mitad iluminada + elipse del terminador
+  const half = `M${c},${c - r} A${r},${r} 0 0 ${waxing ? 1 : 0} ${c},${c + r} Z`;
+  const ell = `M${c},${c - r} A${rx},${r} 0 0 ${waxing === (k > 0) ? 0 : 1} ${c},${c + r} A${rx},${r} 0 0 ${waxing === (k > 0) ? 1 : 0} ${c},${c - r} Z`;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><circle cx="${c}" cy="${c}" r="${r}" fill="${dark}" stroke="#2e2e35"/><path d="${half}" fill="${lit}"/><path d="${ell}" fill="${k > 0 ? dark : lit}"/></svg>`;
+}
+
+/* ---------- fechas ---------- */
+const DIAS_L = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+function parseDMY(s) { const m = s.trim().match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/); if (!m) return null; const y = +m[3] < 100 ? 2000 + +m[3] : +m[3]; const d = new Date(y, +m[2] - 1, +m[1]); return isNaN(d) ? null : d; }
+const longDate = d => d.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
 /* =========================================================
    Lista de respuestas. test() devuelve datos si la búsqueda encaja; run() pinta la tarjeta.
@@ -245,7 +394,7 @@ const ANSWERS = [
   } },
 
   { id: "define", test: q => {
-    const m = q.trim().replace(/[¿?]/g, "").match(/^(?:definici[oó]n\s+(?:de\s+)?|define\s+|qu[eé]\s+significa\s+|significado\s+(?:de\s+)?|sin[oó]nimos?\s+(?:de\s+)?)["«]?([a-záéíóúüñ-]+)["»]?$/i);
+    const m = q.trim().replace(/[¿?]/g, "").match(/^(?:definici[oó]n\s+(?:de\s+)?|qu[eé]\s+significa\s+|significado\s+(?:de\s+)?|sin[oó]nimos?\s+(?:de\s+)?)["«]?([a-záéíóúüñ-]+)["»]?$/i);
     return m ? { w: m[1], syn: /^sin[oó]nimo/i.test(q.trim()) } : null;
   }, run: async (m, el) => {
     const defs = await define(m.w); if (!defs) throw new Error("sin definición");
@@ -422,6 +571,99 @@ const ANSWERS = [
     el.innerHTML = card(title, `<div style="font:15px/1.6 var(--mono);word-break:break-all">${esc(out)}</div><div class="row"><button class="copy" id="dc">copiar</button>${m.k === "uuid" ? `<button class="copy" id="dn">otro</button>` : ""}</div>`);
     $("#dc", el).onclick = () => copyText(el.querySelector("div[style]").textContent);
     if (m.k === "uuid") $("#dn", el).onclick = () => ANSWERS.find(a => a.id === "dev").run(m, el);
+  } },
+
+
+  { id: "plot", test: q => {
+    const s = q.trim();
+    let m = s.match(/^(?:graficar?|grafica|gr[aá]fica de|plot|dibujar?|representar?)\s+(.+)$/i) || s.match(/^((?:y|f\(x\))\s*=\s*.+)$/i);
+    if (!m) return null;
+    const ex = m[1].split(/\s*[,;]\s*|\s+y\s+(?=(?:y|f\(x\))\s*=|[^=]*x)/i).map(x => x.trim()).filter(Boolean).slice(0, 5);
+    try { ex.forEach(e => { const f = compile(e.replace(/^(y|f\(x\))\s*=\s*/i, "")); f({ x: 1.234 }); }); } catch { return null; }
+    return { ex };
+  }, run: (m, el) => {
+    el.innerHTML = card("gráfica · " + m.ex.map(esc).join("  ·  "), `<canvas style="width:100%;height:340px;display:block;border-radius:10px;background:var(--bg);border:1px solid var(--line);cursor:crosshair"></canvas><div class="row" style="justify-content:space-between"><span class="sm pcoord" style="margin:0;font-family:var(--mono);font-size:12px">arrastra para moverte · rueda para hacer zoom</span><button class="copy preset">centrar</button></div>`);
+    requestAnimationFrame(() => plot(el, m.ex));
+  } },
+
+  { id: "solve", test: q => {
+    const s = q.trim().replace(/^(resolver|resuelve|solve|despejar\s+x(\s+en)?|ecuaci[oó]n)\s*:?\s*/i, "");
+    if (!/=/.test(s) || !/x/i.test(s) || (s.match(/=/g) || []).length !== 1 || /^(y|f\(x\))\s*=/i.test(s)) return null;
+    try { const r = solveEq(s.toLowerCase()); return { s, r }; } catch { return null; }
+  }, run: (m, el) => {
+    const r = m.r;
+    el.innerHTML = card("ecuación · " + r.kind, `<div style="font:15px var(--mono);color:var(--mut);margin-bottom:10px">${esc(m.s)}</div>
+      ${r.steps.map(x => `<div style="font:14px/1.9 var(--mono);color:var(--mut)">${esc(x)}</div>`).join("")}
+      <div class="big" style="margin-top:12px">${r.sols.length ? r.sols.map((v, i) => `x${r.sols.length > 1 ? "<sub style='font-size:.5em'>" + (i + 1) + "</sub>" : ""} = ${esc(typeof v === "number" ? fmt(v) : v)}`).join("<br>") : esc(r.kind === "identidad" ? "Se cumple para todo x" : "No tiene solución real")}</div>
+      <div class="row"><button class="btn ghost" data-q="graficar ${esc(m.s.split("=").map(x => "(" + x + ")").join("-"))}">Ver gráfica</button></div>`);
+  } },
+
+  { id: "phys", test: q => { const n = norm(q).replace(/^(valor de (la )?|cuanto vale (la )?|constante )/, "").replace(/^la |^el /, ""); const p = PHYS_IDX.get(n) || PHYS_IDX.get(norm(q)); return p ? { p } : null; }, run: (m, el) => {
+    const [names, sym, val, unit, note] = m.p;
+    el.innerHTML = card("constante física" + (note ? " · " + note : ""), `<div style="font:15px var(--serif);color:var(--mut);margin-bottom:6px">${esc(names[0].charAt(0).toUpperCase() + names[0].slice(1))}</div><div class="big" style="font-size:30px">${esc(sym)} = ${esc(val)} <small>${esc(unit)}</small></div><div class="row"><button class="copy" id="pc">copiar valor</button></div>`, `<span>codata 2018</span>`);
+    $("#pc", el).onclick = () => copyText(val.replace(/ /g, "").replace(" × 10", "e").replace(/[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, x => [...x].map(c => "⁻⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(c) === 0 ? "-" : "⁻⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(c) - 1).join("")).replace("×10", "e"));
+  } },
+
+  { id: "ptable", test: q => /^(tabla peri[oó]dica|tabla de los elementos|periodic table)$/i.test(q.trim()) ? {} : null, run: async (_m, el) => {
+    const E = await periodic();
+    el.innerHTML = card("tabla periódica", `<div style="display:grid;grid-template-columns:repeat(18,1fr);gap:2px;font-family:var(--mono)">${E.map(e => { const [, col] = catEs(e.category); return `<a data-q="elemento ${e.number}" title="${esc(ELEM_ES[e.number - 1])}" style="grid-column:${e.xpos};grid-row:${e.ypos};aspect-ratio:1;border-radius:4px;background:${col}22;border:1px solid ${col}55;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;min-width:0"><span style="font-size:8px;color:var(--dim)">${e.number}</span><span style="font-size:12px;color:var(--txt)">${esc(e.symbol)}</span></a>`; }).join("")}</div>
+      <div class="row" style="gap:12px">${[...new Map(Object.values(CAT_ES).map(x => [x[0], x[1]])).entries()].map(([n, c]) => `<span style="font-size:11.5px;color:var(--mut);display:flex;align-items:center;gap:5px"><i style="width:9px;height:9px;border-radius:2px;background:${c}"></i>${n}</span>`).join("")}</div>`);
+  } },
+
+  { id: "element", test: q => { const m = q.trim().match(/^(?:elemento\s+(?:qu[ií]mico\s+)?)(.+)$/i) || q.trim().match(/^(.+?)\s+(?:elemento(?:\s+qu[ií]mico)?|tabla peri[oó]dica|n[uú]mero at[oó]mico|masa at[oó]mica)$/i); if (!m) return null; const f = findElement(m[1]); return f ? f : null; }, run: async (m, el) => {
+    const E = await periodic(); const e = m.num ? E[m.num - 1] : E.find(x => x.symbol === m.sym); if (!e) throw new Error("no existe");
+    const [cat, col] = catEs(e.category), K = v => v == null ? "—" : fmt(v - 273.15, 5) + " °C";
+    el.innerHTML = card("elemento químico", `<div style="display:flex;gap:22px;align-items:center;flex-wrap:wrap">
+      <div style="width:110px;height:110px;border-radius:12px;border:1px solid ${col}88;background:${col}1a;display:flex;flex-direction:column;justify-content:center;align-items:center;font-family:var(--mono)"><span style="font-size:12px;color:var(--mut)">${e.number}</span><span style="font-size:40px;line-height:1.1">${esc(e.symbol)}</span><span style="font-size:11px;color:var(--mut)">${fmt(e.atomic_mass, 6)}</span></div>
+      <div><div class="big" style="font:600 30px var(--serif)">${esc(ELEM_ES[e.number - 1])}</div><div class="sm" style="margin:2px 0 0">${esc(cat)} · ${esc({ Gas: "gas", Solid: "sólido", Liquid: "líquido" }[e.phase] || e.phase || "")} a temperatura ambiente</div></div></div>
+      <div class="kv" style="margin-top:16px;grid-template-columns:auto 1fr">
+      <span>número atómico</span><span>${e.number}</span><span>masa atómica</span><span>${fmt(e.atomic_mass, 8)} u</span>
+      <span>configuración</span><span>${esc(e.electron_configuration_semantic || e.electron_configuration || "—")}</span>
+      <span>grupo · periodo</span><span>${e.group || e.xpos} · ${e.period}</span>
+      <span>electronegatividad</span><span>${e.electronegativity_pauling ?? "—"}</span>
+      <span>densidad</span><span>${e.density != null ? fmt(e.density, 5) + (e.phase === "Gas" ? " g/L" : " g/cm³") : "—"}</span>
+      <span>fusión · ebullición</span><span>${K(e.melt)} · ${K(e.boil)}</span>
+      <span>descubierto por</span><span>${esc(e.discovered_by || "—")}</span></div>
+      <div class="row"><button class="btn ghost" data-q="tabla periódica">Ver tabla periódica</button>${e.number > 1 ? `<button class="btn ghost" data-q="elemento ${e.number - 1}">← ${esc(ELEM_ES[e.number - 2])}</button>` : ""}${e.number < 118 ? `<button class="btn ghost" data-q="elemento ${e.number + 1}">${esc(ELEM_ES[e.number])} →</button>` : ""}</div>`);
+  } },
+
+  { id: "dict-en", test: q => {
+    const s = q.trim().replace(/[¿?]/g, "");
+    const m = s.match(/^(?:define|definition(?: of)?|meaning of|what does)\s+([a-z][a-z'-]*)(?:\s+mean)?$/i) || s.match(/^(?:qu[eé]\s+significa|significado\s+de|definici[oó]n\s+de)\s+([a-z][a-z'-]*)\s+en\s+ingl[eé]s$/i) || s.match(/^([a-z][a-z'-]*)\s+(?:meaning|definition|significado en ingl[eé]s)$/i);
+    return m ? { w: m[1].toLowerCase() } : null;
+  }, run: async (m, el) => {
+    const j = await net("https://api.dictionaryapi.dev/api/v2/entries/en/" + encodeURIComponent(m.w), { json: true });
+    if (!Array.isArray(j) || !j.length) throw new Error("no está");
+    const e = j[0], ph = (e.phonetics || []).find(p => p.audio) || {}, ipa = e.phonetic || (e.phonetics || []).map(p => p.text).find(Boolean) || "";
+    const meanings = j.flatMap(x => x.meanings || []).slice(0, 4);
+    el.innerHTML = card("english dictionary", `<div class="defs"><div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap"><div class="w">${esc(e.word)}</div><span style="font:15px var(--mono);color:var(--mut)">${esc(ipa)}</span>${ph.audio ? `<button class="btn ghost" id="say">▶ escuchar</button>` : ""}</div>
+      ${meanings.map(mm => `<div style="margin-top:12px;font:12px var(--mono);color:var(--acc)">${esc(mm.partOfSpeech)}</div><ol>${mm.definitions.slice(0, 3).map(d => `<li>${esc(d.definition)}${d.example ? `<div style="color:var(--dim);font-style:italic;font-size:14px;margin-top:2px">“${esc(d.example)}”</div>` : ""}</li>`).join("")}</ol>${(mm.synonyms || []).length ? `<div class="sm" style="margin:4px 0 0">synonyms: ${mm.synonyms.slice(0, 6).map(x => `<a data-q="define ${esc(x)}" style="border-bottom:1px dotted var(--faint);cursor:pointer">${esc(x)}</a>`).join(", ")}</div>` : ""}`).join("")}</div>
+      <div class="row"><a class="btn ghost" href="https://dictionary.cambridge.org/dictionary/english/${encodeURIComponent(m.w)}">Cambridge ↗</a><a class="btn ghost" href="https://www.wordreference.com/es/translation.asp?tranword=${encodeURIComponent(m.w)}">WordReference ↗</a><button class="btn ghost" data-q="traducir ${esc(m.w)} al español">Traducir</button></div>`);
+    if (ph.audio) $("#say", el).onclick = () => new Audio(ph.audio).play().catch(() => {});
+  } },
+
+  { id: "moon", test: q => /^(fase (lunar|de la luna)|luna( hoy)?|c[oó]mo est[aá] la luna( hoy)?|moon phase|cu[aá]ndo (es|hay) luna llena|pr[oó]xima luna llena)$/i.test(q.trim().replace(/[¿?]/g, "")) ? {} : null, run: (_m, el) => {
+    const mo = moon();
+    el.innerHTML = card("la luna hoy", `<div style="display:flex;gap:24px;align-items:center;flex-wrap:wrap">${moonSVG(mo.p)}<div><div class="big" style="font:600 28px var(--serif)">${mo.name}</div><div class="sm">iluminada al ${Math.round(mo.ill * 100)}% · ${fmt(mo.age, 3)} días de edad</div>
+      <div class="kv" style="margin-top:12px;grid-template-columns:auto 1fr"><span>próxima llena</span><span>${esc(longDate(mo.full))}</span><span>próxima nueva</span><span>${esc(longDate(mo.new))}</span></div></div></div>`);
+  } },
+
+  { id: "dates", test: q => {
+    const s = q.trim().replace(/[¿?]/g, "");
+    let m = s.match(/^(?:qu[eé]\s+d[ií]a\s+(?:de\s+la\s+semana\s+)?(?:fue|ser[aá]|es|cae)(?:\s+el)?|d[ií]a\s+de\s+la\s+semana(?:\s+de(?:l)?)?)\s+(\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4})$/i);
+    if (m) { const d = parseDMY(m[1]); return d ? { k: "weekday", d } : null; }
+    m = s.match(/^(dentro de|en|hace)\s+(\d+)\s+(d[ií]as?|semanas?|meses|mes|a[nñ]os?)$/i);
+    if (m) { const n = +m[2] * (/^hace/i.test(m[1]) ? -1 : 1), d = new Date(); const u = norm(m[3]); if (/^dia/.test(u)) d.setDate(d.getDate() + n); else if (/^semana/.test(u)) d.setDate(d.getDate() + 7 * n); else if (/^mes/.test(u)) d.setMonth(d.getMonth() + n); else d.setFullYear(d.getFullYear() + n); return { k: "shift", d, label: s }; }
+    m = s.match(/^(?:d[ií]as\s+(?:entre|desde)|tiempo\s+entre)\s+(?:el\s+)?(\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4})\s+(?:y|hasta|al?)\s+(?:el\s+)?(\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4})$/i);
+    if (m) { const a = parseDMY(m[1]), b = parseDMY(m[2]); return a && b ? { k: "diff", a, b } : null; }
+    m = s.match(/^(?:edad|cu[aá]ntos a[nñ]os tiene\s+(?:alguien\s+)?(?:nacido|que naci[oó])\s+(?:el\s+)?)\s*(\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{4})$/i);
+    if (m) { const d = parseDMY(m[1]); return d ? { k: "age", d } : null; }
+    return null;
+  }, run: (m, el) => {
+    if (m.k === "weekday") el.innerHTML = card("calendario", `<div class="big" style="font:600 30px var(--serif)">${esc(DIAS_L[m.d.getDay()])}</div><div class="sm">${esc(longDate(m.d))}${m.d.getFullYear() < 1583 ? " · en calendario gregoriano (antes de 1582 se usaba el juliano, que da otro día)" : ""}</div>`);
+    if (m.k === "shift") el.innerHTML = card(esc(m.label), `<div class="big" style="font:600 30px var(--serif)">${esc(longDate(m.d))}</div>`);
+    if (m.k === "diff") { const d = Math.round((m.b - m.a) / 864e5); el.innerHTML = card("entre dos fechas", `<div class="big">${fmt(Math.abs(d))} <small>días</small></div><div class="sm">${fmt(Math.abs(d) / 7, 4)} semanas · ${fmt(Math.abs(d) / 365.2425, 4)} años · del ${esc(longDate(d >= 0 ? m.a : m.b))} al ${esc(longDate(d >= 0 ? m.b : m.a))}</div>`); }
+    if (m.k === "age") { const n = new Date(); let y = n.getFullYear() - m.d.getFullYear(); if (n < new Date(n.getFullYear(), m.d.getMonth(), m.d.getDate())) y--; const nb = nextDate(m.d.getMonth() + 1, m.d.getDate()); el.innerHTML = card("edad", `<div class="big">${y} <small>años</small></div><div class="sm">nacimiento: ${esc(longDate(m.d))} · próximo cumpleaños en ${Math.ceil((nb - n) / 864e5)} días (${esc(DIAS_L[nb.getDay()])})</div>`); }
   } },
 
   // Algunas sorpresas (en la línea de los guiños clásicos de los buscadores)

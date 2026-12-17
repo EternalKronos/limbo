@@ -287,3 +287,20 @@ async function suggest(q) {
   const j = await net("https://api.bing.com/osjson.aspx?query=" + encodeURIComponent(q) + "&market=es-ES", { json: true, cloud: false });
   return (j[1] || []).slice(0, 8);
 }
+
+/* ---------------- Stack Overflow (dudas de programación) ---------------- */
+const CODE_WORDS = /\b(javascript|js|typescript|python|java|kotlin|swift|c\+\+|c#|csharp|php|ruby|rust|golang|go lang|sql|mysql|postgres|sqlite|mongodb|html|css|sass|tailwind|react|vue|angular|svelte|node|nodejs|npm|yarn|pip|django|flask|fastapi|spring|dotnet|\.net|git|github|docker|kubernetes|bash|powershell|linux|ubuntu|regex|json|yaml|api|electron|webpack|vite|pandas|numpy|matplotlib|excel vba|vba|arduino|unity|godot|android|ios|flutter|dart|error|exception|undefined|null pointer|segmentation fault|stack trace|traceback|syntaxerror|typeerror|function|funci[oó]n|array|arreglo|bucle|loop|variable|clase|class|m[eé]todo|compilar|compile)\b/i;
+const looksCode = q => CODE_WORDS.test(q) || /[{}();<>]|=>|::|\.\w+\(/.test(q);
+async function stackAnswer(q) {
+  const ask = async site => {
+    const j = await net("https://api.stackexchange.com/2.3/search/advanced?" + new URLSearchParams({ order: "desc", sort: "relevance", q, accepted: "True", site, pagesize: "3", filter: "default" }), { json: true });
+    const it = (j.items || []).find(x => x.accepted_answer_id && x.score >= 0);
+    if (!it) return null;
+    const a = await net(`https://api.stackexchange.com/2.3/answers/${it.accepted_answer_id}?` + new URLSearchParams({ site, filter: "withbody" }), { json: true });
+    const ans = a.items?.[0]; if (!ans) return null;
+    const t = document.createElement("textarea"); t.innerHTML = it.title;
+    return { site, title: t.value, url: it.link, score: ans.score, votes: it.score, tags: it.tags || [], body: ans.body, answers: it.answer_count, date: new Date(ans.creation_date * 1000) };
+  };
+  const es = /[ñáéíóú¿]|\b(c[oó]mo|qu[eé]|por qu[eé]|error al|no funciona)\b/i.test(q);
+  return (es ? await ask("es.stackoverflow").catch(() => null) : null) || await ask("stackoverflow");
+}

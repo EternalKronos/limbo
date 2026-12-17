@@ -149,6 +149,7 @@ function renderSerp() {
     ${tools.length ? `<button class="tools-btn ${active ? "on" : ""}" id="tb">${ICON.sliders}Herramientas</button>` : ""}</div>
     <div class="tools ${active ? "" : "hide"}" id="tools">${tools.map(([k, label, opts]) => { const v = cur.f[k]; const o = opts.find(x => x[0] === v) || opts[0];
       return `<label class="chip ${v ? "set" : ""}">${esc(v ? o[1] : label)} <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m6 9 6 6 6-6"/></svg><select data-f="${k}">${opts.map(([a, b]) => `<option value="${a}" ${a === v ? "selected" : ""}>${esc(b)}</option>`).join("")}</select></label>`; }).join("")}
+      ${["web", "images", "news"].includes(cur.t) && API ? `<label class="chip">${SET.region === "es" ? "España" : "Global"} <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m6 9 6 6 6-6"/></svg><select id="treg"><option value="es" ${SET.region === "es" ? "selected" : ""}>Resultados de España</option><option value="global" ${SET.region !== "es" ? "selected" : ""}>Resultados globales</option></select></label>` : ""}
       ${active ? `<button class="chip" id="treset">Quitar filtros</button>` : ""}</div></div>
     <div class="body ${cur.t === "web" || cur.t === "wiki" ? "" : "full"}" id="body"><main id="main"></main>${cur.t === "web" ? `<aside class="side" id="side"></aside>` : ""}</div></div><div id="pv"></div>`;
   attachSuggest($("#hqf"), $("#hq"), v => search(v));
@@ -156,6 +157,7 @@ function renderSerp() {
   if ($("#tb")) $("#tb").onclick = () => { $("#tools").classList.toggle("hide"); $("#tb").classList.toggle("on"); };
   $$("#tools select").forEach(s => s.onchange = () => go({ q: cur.q, t: cur.t, ...cur.f, [s.dataset.f]: s.value }));
   if ($("#treset")) $("#treset").onclick = () => go({ q: cur.q, t: cur.t });
+  if ($("#treg")) $("#treg").onchange = async e => { await API.set("settings", { region: e.target.value }); await loadSettings(); route(); };
   window.scrollTo(0, 0);
   ({ web: renderWeb, images: renderImages, videos: renderVideos, news: renderNews, wiki: renderWiki }[cur.t] || renderWeb)(my);
 }
@@ -171,6 +173,16 @@ async function renderWeb(my) {
   const main = $("#main"), side = $("#side");
   main.innerHTML = `<div id="answers"></div><div id="res">${skel(6)}</div>`;
   const ansP = runAnswers(cur.q, $("#answers"));
+  // dudas de programación: respuesta aceptada de Stack Overflow
+  if (looksCode(cur.q) || cur.f.lens === "code") ansP.then(had => had ? null : stackAnswer(cur.q)).then(so => {
+    if (!so || stale(my)) return;
+    const box = document.createElement("div"); $("#answers").appendChild(box);
+    box.innerHTML = `<div class="ans"><div class="lbl"><span>${esc(so.site === "stackoverflow" ? "stack overflow" : "stack overflow en español")} · respuesta aceptada · ▲ ${so.score}</span><span>${so.tags.slice(0, 4).map(esc).join(" · ")}</span></div>
+      <a href="${esc(so.url)}" style="font:500 17px var(--sans);color:#ebe9e4;display:block;margin-bottom:10px">${esc(so.title)}</a>
+      <div class="art so" style="font:15px/1.65 var(--sans);max-height:340px;overflow:hidden;position:relative">${sanitize(so.body, so.url)}</div>
+      <div class="row"><a class="btn" href="${esc(so.url)}">Ver la pregunta completa ↗</a><button class="btn ghost" id="somore">Mostrar toda la respuesta</button><span class="sm" style="margin:0">${so.answers} respuestas · ${esc(fmtDate(so.date))}</span></div></div>`;
+    $("#somore", box).onclick = e => { $(".so", box).style.maxHeight = "none"; e.target.remove(); };
+  }).catch(() => {});
   knowledge(cur.q).then(k => { if (!stale(my) && k) side.innerHTML = panelHTML(k); }).catch(() => {});
   const extras = SET.mixed && !cur.f.lens ? {
     images: imageSearch(cur.q, 1, { time: cur.f.time }).catch(() => []),

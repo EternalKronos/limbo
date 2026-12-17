@@ -300,12 +300,14 @@ function paintTab(t) {
   else if (isHome(t.url)) fav.innerHTML = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#c9bfa6" stroke-width="3"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`;
   else { const src = t.fav || favURL(t.url); if (src) { fav.innerHTML = `<img src="${esc(src)}">`; fav.querySelector("img").onerror = function () { fav.textContent = hostOf(t.url).charAt(0) || "·"; }; } else fav.textContent = hostOf(t.url).charAt(0) || "·"; }
   t.el.classList.toggle("audible", t.audible); t.el.classList.toggle("muted", t.muted);
+  t.el.style.opacity = !t.wv && t !== active ? .62 : "";
   t.el.querySelector(".snd").innerHTML = t.muted ? I.mute : I.vol;
   t.el.querySelector(".snd").title = t.muted ? "Activar sonido" : "Silenciar";
   t.el.classList.toggle("split", !!split && (t === split.a || t === split.b));
 }
 function select(t, keepSplit) {
   if (!t) return;
+  if (active) active.used = Date.now(); t.used = Date.now();
   if (split && !keepSplit && t !== split.a && t !== split.b) split = null;
   active = t; mount(t);
   document.body.classList.toggle("incog", t.incog);
@@ -338,6 +340,15 @@ function closeTab(t) {
 function mute(t) { t.muted = !t.muted; if (t.wv) t.wv.setAudioMuted(t.muted); paintTab(t); }
 let sessT;
 function saveSession() { clearTimeout(sessT); sessT = setTimeout(() => L.saveSession(tabs.filter(t => !t.incog && !(isHome(t.url) && !shown(t))).map(t => ({ url: t.failed || t.url, title: t.title, pinned: t.pinned }))), 500); }
+
+/* pestañas dormidas: las que llevan 25 min sin usarse sueltan la memoria y se recargan al volver */
+setInterval(() => {
+  const lim = Date.now() - 25 * 60e3;
+  for (const t of tabs) {
+    if (!t.wv || t === active || t.audible || (split && (t === split.a || t === split.b)) || (t.used || 0) > lim || isHome(t.url) && !shown(t)) continue;
+    t.wv.remove(); t.wv = null; t.ready = false; t.loading = false; t.blocked = 0; paintTab(t);
+  }
+}, 120e3);
 
 /* ---------- menú de pestaña ---------- */
 function popMenu(items, x, y) {

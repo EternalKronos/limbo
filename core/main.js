@@ -57,6 +57,7 @@ const ALLOW = [
   /(^|\.)open-meteo\.com$/, /^api\.frankfurter\.app$/, /^news\.google\.com$/, /^r\.jina\.ai$/,
   /^api\.github\.com$/, /^registry\.npmjs\.org$/, /^api\.npmjs\.org$/, /^pypi\.org$/, /^api\.coingecko\.com$/,
   /^api\.mymemory\.translated\.net$/, /^wiby\.me$/, /^archive\.org$/, /^api\.ipify\.org$/, /^ipapi\.co$/,
+  /^api\.dictionaryapi\.dev$/, /^api\.stackexchange\.com$/, /^raw\.githubusercontent\.com$/,
 ];
 const privateHost = h => /^(localhost|.*\.local|.*\.internal|0\.0\.0\.0|\[?::1\]?)$/i.test(h) ||
   /^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h);
