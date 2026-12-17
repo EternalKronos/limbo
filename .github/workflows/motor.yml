@@ -1,0 +1,39 @@
+# Genera y publica un motor nuevo de Limbo (Limbo.exe) cuando cambia la versión en engine/package.json.
+# Los Limbo instalados lo detectan, lo descargan y se cambian solos al reiniciar.
+name: Motor de Limbo
+on:
+  push:
+    branches: [main]
+    paths: [engine/package.json]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  motor:
+    runs-on: windows-latest
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Versión
+        id: v
+        run: |
+          V=$(node -p "require('./engine/package.json').version")
+          echo "v=$V" >> $GITHUB_OUTPUT
+          if gh release view "engine-$V" >/dev/null 2>&1; then echo "existe=1" >> $GITHUB_OUTPUT; fi
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - name: Generar Limbo.exe
+        if: steps.v.outputs.existe != '1'
+        run: cd engine && npm install && npm run build
+      - name: Publicar motor
+        if: steps.v.outputs.existe != '1'
+        run: gh release create "engine-${{ steps.v.outputs.v }}" engine/dist/Limbo.exe --title "Limbo motor ${{ steps.v.outputs.v }}" --notes "Descarga Limbo.exe y ábrelo con doble clic."
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - name: Avisar a los Limbo instalados
+        if: steps.v.outputs.existe != '1'
+        run: |
+          node tools/manifest.js
+          git config user.name "Limbo" && git config user.email "limbo@users.noreply.github.com"
+          git add tools/engine.json core/manifest.json
+          git commit -m "Motor ${{ steps.v.outputs.v }} publicado" && git push
