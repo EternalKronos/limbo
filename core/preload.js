@@ -4,6 +4,7 @@ const path = require("path");
 
 contextBridge.exposeInMainWorld("limbo", {
   home: pathToFileURL(path.join(__dirname, "home.html")).href,
+  core: pathToFileURL(__dirname).href,
   on: (ch, fn) => ipcRenderer.on(ch, (_e, ...a) => fn(...a)),
   fullscreen: on => ipcRenderer.send("set-fullscreen", on),
   toggleFullscreen: () => ipcRenderer.send("toggle-fullscreen"),
@@ -13,4 +14,11 @@ contextBridge.exposeInMainWorld("limbo", {
   info: () => ipcRenderer.invoke("limbo-info"),
   checkUpdates: () => ipcRenderer.invoke("limbo-check"),
   restart: () => ipcRenderer.send("limbo-restart"),
+  fetch: (url, opts = {}) => ipcRenderer.invoke("limbo:fetch", { url, ...opts }),
+  get: key => ipcRenderer.invoke("limbo:get", key),
+  set: (key, value) => ipcRenderer.invoke("limbo:set", key, value),
+  visit: (url, title, incognito) => ipcRenderer.send("limbo:visit", url, title, incognito),
+  saveSession: urls => ipcRenderer.send("limbo:session", urls),
+  handoff: data => ipcRenderer.invoke("limbo:handoff-put", data),
+  saveCapture: (dataUrl, name) => ipcRenderer.invoke("limbo:save-capture", dataUrl, name),
 });

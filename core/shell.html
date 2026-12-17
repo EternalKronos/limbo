@@ -5,7 +5,7 @@
 <title>Limbo</title>
 <link rel="stylesheet" href="fonts.css">
 <style>
-:root{--bg:#0e0e10;--surface:#151518;--raise:#1d1d22;--line:#26262b;--line2:#34343b;--txt:#e7e5e1;--mut:#9a9aa1;--dim:#62626a;--acc:#cfc6b0;--ok:#8fa58a;--bad:#b98a7e;
+:root{--bg:#0b0b0d;--surface:#121215;--raise:#18181c;--hover:#1f1f24;--line:#222227;--line2:#2e2e35;--txt:#e6e4df;--mut:#9a9aa2;--dim:#62626a;--faint:#3f3f46;--acc:#c9bfa6;--ok:#8aa384;--bad:#b98a7e;
   --mono:"IBM Plex Mono",Consolas,monospace;--sans:"IBM Plex Sans","Segoe UI",sans-serif}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:13px var(--sans);overflow:hidden;user-select:none;-webkit-font-smoothing:antialiased}
@@ -13,90 +13,132 @@ button{font:inherit;color:inherit}
 #chrome{position:relative;z-index:5;background:var(--bg)}
 body.fs #chrome{display:none}
 
-/* fila de pestañas (también es la barra de título que arrastra la ventana) */
-#tabsbar{height:40px;display:flex;align-items:flex-end;gap:2px;padding:0 150px 0 10px;-webkit-app-region:drag}
+/* pestañas (la fila también sirve para arrastrar la ventana) */
+#tabsbar{height:40px;display:flex;align-items:flex-end;gap:2px;padding:0 150px 0 8px;-webkit-app-region:drag}
 body.mac #tabsbar{padding-left:84px;padding-right:10px}
-.brand{font:500 14px var(--mono);color:var(--txt);align-self:center;margin:0 12px 0 4px;letter-spacing:-.02em}
-.brand i{font-style:normal;color:var(--acc)}
 #tabs{display:flex;align-items:flex-end;gap:2px;min-width:0;flex:0 1 auto;overflow:hidden}
-.tab{-webkit-app-region:no-drag;position:relative;display:flex;align-items:center;gap:8px;height:32px;width:220px;min-width:48px;flex:0 1 220px;
-  padding:0 8px 0 12px;border-radius:9px 9px 0 0;color:var(--mut);cursor:default;transition:background .12s,color .12s}
+.tab{-webkit-app-region:no-drag;position:relative;display:flex;align-items:center;gap:8px;height:32px;width:220px;min-width:44px;flex:0 1 220px;
+  padding:0 7px 0 11px;border-radius:9px 9px 0 0;color:var(--mut);cursor:default;transition:background .12s,color .12s}
 .tab:hover{background:var(--surface);color:var(--txt)}
 .tab.on{background:var(--surface);color:var(--txt)}
 .tab.on:before,.tab.on:after{content:"";position:absolute;bottom:0;width:9px;height:9px;background:radial-gradient(circle at var(--p) 0,transparent 8.5px,var(--surface) 9px)}
 .tab.on:before{left:-9px;--p:0}.tab.on:after{right:-9px;--p:100%}
+.tab.pin{width:44px;flex:0 0 44px;justify-content:center;padding:0}
+.tab.pin .tt,.tab.pin .x{display:none}
+.tab.incog{color:#8f8aa3}.tab.incog.on{background:#16141b}.tab.incog.on:before,.tab.incog.on:after{background:radial-gradient(circle at var(--p) 0,transparent 8.5px,#16141b 9px)}
+.tab.split{box-shadow:inset 0 2px 0 var(--faint)}
 .tab .fav{width:15px;height:15px;flex:none;display:grid;place-items:center;border-radius:4px;font:500 10px var(--mono);color:var(--mut);background:var(--raise);overflow:hidden}
 .tab .fav img{width:15px;height:15px;object-fit:contain}
 .tab .fav.load{background:none;border:1.5px solid var(--line2);border-top-color:var(--txt);border-radius:50%;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-.tab .tt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px;
-  -webkit-mask-image:linear-gradient(90deg,#000 85%,transparent)}
+.tab .tt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent)}
+.tab .snd{border:0;background:none;color:var(--mut);width:18px;height:18px;border-radius:4px;display:none;place-items:center;padding:0;flex:none}
+.tab.audible .snd,.tab.muted .snd{display:grid}.tab .snd:hover{background:var(--line2);color:var(--txt)}
+.tab.pin.audible .snd{position:absolute;top:2px;right:2px;width:12px;height:12px}
 .tab .x{width:20px;height:20px;flex:none;border:0;background:none;border-radius:5px;display:grid;place-items:center;color:var(--dim);cursor:pointer;opacity:0}
-.tab:hover .x,.tab.on .x{opacity:1}
-.tab .x:hover{background:var(--line2);color:var(--txt)}
-.tab .snd{font-size:10px;color:var(--mut)}
+.tab:hover .x,.tab.on .x{opacity:1}.tab .x:hover{background:var(--line2);color:var(--txt)}
+.tab.drag{opacity:.4}
 #newtab{-webkit-app-region:no-drag;width:30px;height:30px;margin:0 0 1px 4px;border:0;background:none;border-radius:8px;color:var(--mut);cursor:pointer;display:grid;place-items:center;flex:none}
 #newtab:hover{background:var(--surface);color:var(--txt)}
 
 /* barra de navegación */
-#nav{height:46px;display:flex;align-items:center;gap:4px;padding:0 10px;background:var(--surface);border-bottom:1px solid var(--line);position:relative}
-.ib{width:32px;height:32px;border:0;background:none;border-radius:8px;display:grid;place-items:center;color:var(--mut);cursor:pointer;flex:none}
-.ib:hover:not(:disabled){background:var(--raise);color:var(--txt)}
-.ib:disabled{opacity:.3;cursor:default}
-#addr{flex:1;display:flex;align-items:center;gap:10px;height:34px;margin:0 6px;padding:0 12px;background:var(--bg);border:1px solid var(--line);border-radius:9px;transition:border-color .15s}
+#nav{height:46px;display:flex;align-items:center;gap:3px;padding:0 8px;background:var(--surface);border-bottom:1px solid var(--line);position:relative}
+body.incog #nav{background:#16141b}
+.ib{width:32px;height:32px;border:0;background:none;border-radius:8px;display:grid;place-items:center;color:var(--mut);cursor:pointer;flex:none;position:relative}
+.ib:hover:not(:disabled){background:var(--hover);color:var(--txt)}
+.ib:disabled{opacity:.28;cursor:default}
+.ib.on{color:var(--acc)}
+#addr{flex:1;position:relative;display:flex;align-items:center;gap:6px;height:34px;margin:0 6px;padding:0 4px 0 12px;background:var(--bg);border:1px solid var(--line);border-radius:9px;transition:border-color .15s}
 #addr:focus-within{border-color:var(--line2)}
-#lock{width:14px;flex:none;display:grid;place-items:center;color:var(--dim)}
-#lock.ok{color:var(--ok)}#lock.bad{color:var(--bad)}
-#url{flex:1;min-width:0;height:100%;border:0;outline:0;background:none;color:var(--txt);font:13.5px var(--sans);user-select:text}
+#addr.open{border-radius:9px 9px 0 0}
+#lock{width:16px;flex:none;display:grid;place-items:center;color:var(--dim)}
+#lock.ok{color:var(--ok)}#lock.bad{color:var(--bad)}#lock.incog{color:#8f8aa3}
+#url{flex:1;min-width:0;height:100%;border:0;outline:0;background:none;color:var(--txt);font:13.5px var(--sans);user-select:text;padding-left:4px}
 #url::placeholder{color:var(--dim)}
-#zoom{font:11px var(--mono);color:var(--dim);display:none;cursor:pointer}
+.ai{width:28px;height:28px;border:0;background:none;border-radius:7px;display:grid;place-items:center;color:var(--dim);cursor:pointer;flex:none}
+.ai:hover{background:var(--hover);color:var(--txt)}
+.ai.on{color:var(--acc)}
+#zoom{font:11px var(--mono);color:var(--dim);cursor:pointer;padding:0 6px;display:none}
+#shield{font:10.5px var(--mono);gap:3px;display:flex;align-items:center;width:auto;padding:0 6px}
+#shield b{font-weight:500}
 #progress{position:absolute;left:0;bottom:-1px;height:2px;width:0;background:var(--acc);opacity:0;transition:width .3s ease,opacity .4s}
-#progress.on{opacity:.8}
+#progress.on{opacity:.75}
+#dlb{display:none}#dlb.on{display:grid}
+#dlb i{position:absolute;bottom:5px;left:8px;right:8px;height:2px;border-radius:2px;background:var(--line2);overflow:hidden}#dlb i b{display:block;height:100%;background:var(--acc);width:0}
 
-/* menú */
-#menu{position:absolute;right:10px;top:44px;width:250px;background:var(--raise);border:1px solid var(--line2);border-radius:11px;padding:6px;display:none;box-shadow:0 12px 40px #0008;z-index:20}
-#menu.on{display:block}
-#menu button{display:flex;justify-content:space-between;width:100%;border:0;background:none;text-align:left;padding:8px 10px;border-radius:7px;color:var(--txt);cursor:pointer;font-size:13px}
-#menu button:hover{background:var(--line)}
-#menu kbd{font:11px var(--mono);color:var(--dim)}
-#menu hr{border:0;border-top:1px solid var(--line);margin:5px 4px}
+/* sugerencias de la barra */
+#sugg{position:absolute;left:-1px;right:-1px;top:100%;background:var(--raise);border:1px solid var(--line2);border-top-color:var(--line);border-radius:0 0 11px 11px;padding:5px 0;z-index:30;box-shadow:0 18px 40px #000a;display:none}
+#sugg.on{display:block}
+#sugg div{display:flex;align-items:center;gap:11px;padding:7px 12px;cursor:pointer;font-size:13.5px;min-width:0}
+#sugg div.on,#sugg div:hover{background:var(--hover)}
+#sugg div svg{flex:none;color:var(--dim)}
+#sugg .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
+#sugg .u{font:11.5px var(--mono);color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+#sugg .k{font:10.5px var(--mono);color:var(--dim);border:1px solid var(--line2);border-radius:4px;padding:0 5px;flex:none}
+#sugg img{width:15px;height:15px;flex:none}
+
+/* menús */
+.menu{position:fixed;z-index:50;min-width:236px;background:var(--raise);border:1px solid var(--line2);border-radius:11px;padding:5px;box-shadow:0 14px 40px #000b}
+.menu button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;border:0;background:none;text-align:left;padding:7px 10px;border-radius:7px;color:var(--txt);cursor:pointer;font-size:13px}
+.menu button:hover{background:var(--line)}
+.menu button:disabled{opacity:.35}
+.menu kbd{font:10.5px var(--mono);color:var(--dim)}
+.menu hr{border:0;border-top:1px solid var(--line);margin:4px}
 
 /* contenido */
 #views{position:absolute;left:0;right:0;bottom:0;top:86px;background:var(--bg)}
 body.fs #views{top:0}
-webview{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--bg)}
+webview{position:absolute;top:0;bottom:0;left:0;width:100%;border:0;background:var(--bg)}
 webview:not(.on){visibility:hidden;pointer-events:none}
+webview.l{width:calc(50% - 1px)}webview.r{left:calc(50% + 1px);width:calc(50% - 1px)}
+webview.l.focus,webview.r.focus{box-shadow:none}
+#splitline{position:absolute;top:0;bottom:0;left:calc(50% - 1px);width:2px;background:var(--line);display:none;z-index:2}
+body.split #splitline{display:block}
 
-/* buscar en la página */
 #find{position:absolute;right:16px;top:96px;z-index:10;display:none;align-items:center;gap:6px;padding:6px 6px 6px 12px;background:var(--raise);border:1px solid var(--line2);border-radius:10px;box-shadow:0 10px 30px #0007}
 #find.on{display:flex}
 #find input{width:200px;border:0;outline:0;background:none;color:var(--txt);font:13px var(--sans);user-select:text}
 #findn{font:11px var(--mono);color:var(--dim);min-width:44px;text-align:right}
+#toast{position:absolute;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);opacity:0;z-index:60;display:flex;gap:12px;align-items:center;padding:10px 12px 10px 16px;background:var(--raise);border:1px solid var(--line2);
+  border-radius:10px;font:12px var(--mono);color:var(--mut);transition:all .25s;pointer-events:none;max-width:70%}
+#toast.on{opacity:1;transform:translateX(-50%);pointer-events:auto}
+#toast span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#toast button{border:0;background:var(--hover);color:var(--txt);border-radius:6px;padding:4px 10px;font:12px var(--sans);cursor:pointer;flex:none}
 
-#upd{display:none;align-items:center;gap:7px;height:28px;padding:0 11px;margin-left:2px;border-radius:8px;border:1px solid var(--line2);background:var(--raise);
-  color:var(--txt);font:12px var(--mono);cursor:pointer;flex:none;white-space:nowrap}
+/* actualizaciones */
+#upd{display:none;align-items:center;gap:7px;height:28px;padding:0 11px;margin:0 2px;border-radius:8px;border:1px solid var(--line2);background:var(--raise);color:var(--txt);font:12px var(--mono);cursor:pointer;flex:none;white-space:nowrap}
 #upd.on{display:flex}#upd:hover{border-color:var(--acc)}
 #upd i{width:6px;height:6px;border-radius:50%;background:var(--acc);font-style:normal}
 #upd.busy{cursor:default;color:var(--mut)}#upd.busy i{animation:pulse 1.2s infinite}
 @keyframes pulse{50%{opacity:.2}}
-#about{position:absolute;inset:0;z-index:40;display:none;place-items:center;background:#0009}
-#about.on{display:grid}
-#about .card{width:380px;padding:28px;background:var(--raise);border:1px solid var(--line2);border-radius:14px;box-shadow:0 20px 60px #000a}
+.modal{position:absolute;inset:0;z-index:70;display:none;place-items:start center;background:#0008;padding-top:12vh}
+.modal.on{display:grid}
+#about .card{width:380px;padding:28px;background:var(--raise);border:1px solid var(--line2);border-radius:14px;box-shadow:0 20px 60px #000a;margin-top:4vh}
 #about .lg{font:500 30px var(--mono);letter-spacing:-.02em;margin-bottom:4px}#about .lg i{font-style:normal;color:var(--acc)}
 #about .row{display:flex;justify-content:space-between;font:12.5px var(--mono);color:var(--mut);padding:7px 0;border-bottom:1px solid var(--line)}
 #about .row b{color:var(--txt);font-weight:500}
 #about .st{font-size:13px;color:var(--mut);margin:16px 0 18px;line-height:1.5;min-height:20px}
-#about .bt{display:flex;gap:8px}#about button{height:34px;padding:0 14px;border-radius:8px;border:1px solid var(--line2);background:var(--surface);color:var(--txt);cursor:pointer}
-#about button:hover{border-color:var(--acc)}
-#toast{position:absolute;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);opacity:0;z-index:30;padding:10px 16px;background:var(--raise);border:1px solid var(--line2);
-  border-radius:10px;font:12px var(--mono);color:var(--mut);transition:all .25s;pointer-events:none;max-width:70%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#toast.on{opacity:1;transform:translateX(-50%)}
+#about .bt{display:flex;gap:8px}
+.bt button,.pbtn{height:34px;padding:0 14px;border-radius:8px;border:1px solid var(--line2);background:var(--surface);color:var(--txt);cursor:pointer}
+.bt button:hover{border-color:var(--acc)}
+
+/* paleta de comandos */
+#pal .box{width:min(620px,92vw);background:var(--raise);border:1px solid var(--line2);border-radius:14px;box-shadow:0 24px 70px #000c;overflow:hidden}
+#pal input{width:100%;height:52px;border:0;outline:0;background:none;color:var(--txt);font:16px var(--sans);padding:0 18px;border-bottom:1px solid var(--line);user-select:text}
+#pal .ls{max-height:56vh;overflow:auto;padding:6px}
+#pal .it{display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:8px;cursor:pointer;min-width:0}
+#pal .it.on{background:var(--hover)}
+#pal .it .ic{width:18px;flex:none;display:grid;place-items:center;color:var(--dim)}
+#pal .it .ic img{width:15px;height:15px}
+#pal .it .t{flex:0 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pal .it .u{flex:1;min-width:0;font:11.5px var(--mono);color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pal .it kbd{font:10.5px var(--mono);color:var(--dim)}
+#pal .hd{font:10.5px var(--mono);color:var(--dim);text-transform:uppercase;letter-spacing:.08em;padding:10px 12px 4px}
 </style>
 </head>
 <body>
 <div id="chrome">
   <div id="tabsbar">
-    <div class="brand">limbo<i>_</i></div>
     <div id="tabs"></div>
     <button id="newtab" title="Nueva pestaña (Ctrl+T)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></button>
   </div>
@@ -104,38 +146,28 @@ webview:not(.on){visibility:hidden;pointer-events:none}
     <button class="ib" id="bBack" title="Atrás (Alt+←)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
     <button class="ib" id="bFwd" title="Adelante (Alt+→)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
     <button class="ib" id="bReload" title="Recargar (Ctrl+R)"><svg id="icoReload" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
-    <button class="ib" id="bHome" title="Inicio (Alt+Inicio)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg></button>
     <form id="addr" autocomplete="off">
       <span id="lock"></span>
-      <input id="url" spellcheck="false" placeholder="Busca con limbo o escribe una dirección">
+      <input id="url" spellcheck="false" placeholder="Busca o escribe una dirección">
       <span id="zoom" title="Restablecer zoom"></span>
+      <button type="button" class="ai" id="bReader" title="Modo lectura (F9)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 5.5C5 4.5 8 4.5 12 6.5c4-2 7-2 9-1v13c-2-1-5-1-9 1-4-2-7-2-9-1z"/><path d="M12 6.5v13"/></svg></button>
+      <button type="button" class="ai" id="shield" title="Anuncios y rastreadores bloqueados en esta página"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg><b id="shn"></b></button>
+      <button type="button" class="ai" id="bStar" title="Guardar en marcadores (Ctrl+D)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg></button>
+      <div id="sugg"></div>
     </form>
-    <button id="upd"><i></i><span>Actualizar Limbo</span></button>
+    <button id="upd"><i></i><span>Reiniciar para actualizar</span></button>
+    <button class="ib" id="dlb" title="Descargas (Ctrl+J)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><i><b></b></i></button>
     <button class="ib" id="bMenu" title="Menú"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg></button>
     <div id="progress"></div>
-    <div id="menu">
-      <button data-c="new-tab">Nueva pestaña <kbd>Ctrl+T</kbd></button>
-      <button data-c="reopen">Reabrir pestaña cerrada <kbd>Ctrl+Mayús+T</kbd></button>
-      <hr>
-      <button data-c="find">Buscar en la página <kbd>Ctrl+F</kbd></button>
-      <button data-c="zoom-in">Acercar <kbd>Ctrl++</kbd></button>
-      <button data-c="zoom-out">Alejar <kbd>Ctrl+−</kbd></button>
-      <button data-c="fullscreen">Pantalla completa <kbd>F11</kbd></button>
-      <hr>
-      <button data-c="clear">Borrar cookies e inicios de sesión</button>
-      <hr>
-      <button data-c="updates">Buscar actualizaciones</button>
-      <button data-c="about">Acerca de Limbo</button>
-    </div>
   </div>
 </div>
-<div id="views"></div>
+<div id="views"><div id="splitline"></div></div>
 <div id="find"><input id="findq" placeholder="Buscar en la página"><span id="findn"></span>
   <button class="ib" id="fPrev"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 15l6-6 6 6"/></svg></button>
   <button class="ib" id="fNext"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>
   <button class="ib" id="fClose"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div id="toast"></div>
-<div id="about"><div class="card">
+<div class="modal" id="about"><div class="card">
   <div class="lg">limbo<i>_</i></div><div style="font:12px var(--mono);color:var(--dim);margin-bottom:18px">navegador propio · se actualiza solo</div>
   <div class="row"><span>versión</span><b id="aCore">—</b></div>
   <div class="row"><span>motor</span><b id="aEng">—</b></div>
@@ -143,225 +175,480 @@ webview:not(.on){visibility:hidden;pointer-events:none}
   <div class="st" id="aSt"></div>
   <div class="bt"><button id="aCheck">Buscar actualizaciones</button><button id="aRestart" style="display:none">Reiniciar y actualizar</button><button id="aClose" style="margin-left:auto">Cerrar</button></div>
 </div></div>
+<div class="modal" id="pal"><div class="box"><input id="palq" placeholder="Escribe un comando, una pestaña o un marcador…" spellcheck="false"><div class="ls" id="pall"></div></div></div>
 
 <script>
 "use strict";
-const HOME = window.limbo.home;
-const $ = s => document.querySelector(s);
+const L = window.limbo, HOME = L.home;
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-if (window.limbo.platform === "darwin") document.body.classList.add("mac");
-
-const tabs = []; let active = null; let seq = 0; const closed = [];
+if (L.platform === "darwin") document.body.classList.add("mac");
+const I = {
+  search: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+  clock: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  star: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>',
+  tab: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18"/></svg>',
+  go: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  cmd: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="m5 8 4 4-4 4M12 16h7"/></svg>',
+  mask: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 10c3-1 6-1 9 0 3-1 6-1 9 0-1 5-3 7-5 7s-3-2-4-3c-1 1-2 3-4 3s-4-2-5-7z"/></svg>',
+  vol: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6"/></svg>',
+  mute: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9h4l5-4v14l-5-4H4zM17 9l4 6M21 9l-4 6"/></svg>',
+};
+const tabs = []; let active = null, seq = 0, split = null;
+const closed = [];
+let S = {}; let BM = [];
 const isHome = u => (u || "").startsWith(HOME);
 const looksUrl = s => /^(https?|file):\/\//i.test(s) || /^localhost(:\d+)?(\/|$)/.test(s) || /^[\w-]+(\.[\w-]+)+(:\d+)?(\/\S*)?$/.test(s) || /^\d{1,3}(\.\d{1,3}){3}(:\d+)?/.test(s);
-function resolve(text){
+const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
+const favURL = u => { const h = hostOf(u); return h ? `https://icons.duckduckgo.com/ip3/${h}.ico` : ""; };
+function resolve(text) {
   text = text.trim(); if (!text) return HOME;
-  if (looksUrl(text) && !/\s/.test(text)) return /^[a-z]+:\/\//i.test(text) ? text : (/^(localhost|\d)/.test(text) ? "http://" : "https://") + text;
-  return HOME + "#" + new URLSearchParams({q: text}).toString();
+  const lm = text.match(/^limbo:\/\/(\w+)/); if (lm) return HOME + "#" + ({ settings: "ajustes", history: "historial", bookmarks: "marcadores", downloads: "descargas" }[lm[1]] || lm[1]);
+  if (looksUrl(text) && !/\s/.test(text) && !/^\d+([.,]\d+)?$/.test(text)) return /^[a-z]+:\/\//i.test(text) ? text : (/^(localhost|\d)/.test(text) ? "http://" : "https://") + text;
+  return HOME + "#" + new URLSearchParams({ q: text }).toString();
 }
-function shown(t){
+function shown(t) {
   const u = t.url || "";
   if (t.failed) return t.failed;
-  if (isHome(u)){ const p = new URLSearchParams(u.split("#")[1] || ""); return p.get("u") || p.get("q") || ""; }
+  if (isHome(u)) { const p = new URLSearchParams(u.split("#")[1] || ""); if (p.get("lector")) return p.get("u") || ""; return p.get("q") || p.get("u") || ""; }
   return u;
 }
-function toast(msg){ const el = $("#toast"); el.textContent = msg; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 3200); }
+let toastT;
+function toast(msg, action, fn) { const el = $("#toast"); el.innerHTML = `<span>${esc(msg)}</span>${action ? `<button>${esc(action)}</button>` : ""}`; if (action) el.querySelector("button").onclick = () => { el.classList.remove("on"); fn(); }; el.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("on"), action ? 6000 : 3200); }
 
 /* ---------- pestañas ---------- */
-function newTab(url = HOME, focus = true, after = active){
+function newTab(url = HOME, focus = true, opts = {}) {
   const id = ++seq;
-  const wv = document.createElement("webview");
-  wv.setAttribute("partition", "persist:limbo");
-  wv.setAttribute("allowpopups", "");
-  wv.setAttribute("webpreferences", "contextIsolation=yes");
-  wv.setAttribute("src", url);
   const el = document.createElement("div");
-  el.className = "tab";
-  el.innerHTML = `<span class="fav load"></span><span class="tt">Nueva pestaña</span><button class="x" title="Cerrar (Ctrl+W)"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
-  const t = {id, wv, el, url, title: "", fav: "", loading: true, failed: "", ready: false, zoom: 0};
-  const idx = after ? tabs.indexOf(after) + 1 : tabs.length;
+  el.className = "tab" + (opts.incog ? " incog" : "") + (opts.pinned ? " pin" : "");
+  el.draggable = true;
+  el.innerHTML = `<span class="fav load"></span><span class="tt">Nueva pestaña</span><button class="snd" title="Silenciar">${I.vol}</button><button class="x" title="Cerrar (Ctrl+W)"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+  const t = { id, wv: null, el, url, title: opts.title || "", fav: "", loading: !opts.lazy, failed: "", ready: false, zoom: 0, incog: !!opts.incog, pinned: !!opts.pinned, muted: false, audible: false, blocked: 0 };
+  const after = opts.after === undefined ? active : opts.after;
+  let idx = after ? tabs.indexOf(after) + 1 : tabs.length;
+  if (!t.pinned) idx = Math.max(idx, tabs.filter(x => x.pinned).length);
   tabs.splice(idx, 0, t);
   const ref = tabs[idx + 1]; $("#tabs").insertBefore(el, ref ? ref.el : null);
-  $("#views").appendChild(wv);
-
-  el.addEventListener("mousedown", e => { if (e.button === 1){ e.preventDefault(); closeTab(t); } else if (!e.target.closest(".x")) select(t); });
+  el.addEventListener("mousedown", e => { if (e.button === 1) { e.preventDefault(); closeTab(t); } else if (e.button === 0 && !e.target.closest(".x,.snd")) select(t); });
+  el.addEventListener("contextmenu", e => { e.preventDefault(); tabMenu(t, e.clientX, e.clientY); });
   el.querySelector(".x").onclick = e => { e.stopPropagation(); closeTab(t); };
-
-  wv.addEventListener("dom-ready", () => { t.ready = true; if (t.zoom) wv.setZoomLevel(t.zoom); if (t === active) syncNav(); });
-  wv.addEventListener("did-start-loading", () => { t.loading = true; t.failed = ""; paintTab(t); if (t === active){ syncNav(); bar(25); } });
-  wv.addEventListener("did-stop-loading", () => { t.loading = false; paintTab(t); if (t === active){ syncNav(); bar(100); } });
-  wv.addEventListener("did-navigate", e => { t.url = e.url; t.fav = ""; if (t === active) syncNav(); paintTab(t); });
-  wv.addEventListener("did-navigate-in-page", e => { if (e.isMainFrame){ t.url = e.url; if (t === active) syncNav(); } });
-  wv.addEventListener("page-title-updated", e => { t.title = e.title; paintTab(t); if (t === active) window.limbo.title(t.title); });
+  el.querySelector(".snd").onclick = e => { e.stopPropagation(); mute(t); };
+  el.addEventListener("dragstart", e => { e.dataTransfer.setData("text/limbo-tab", String(t.id)); el.classList.add("drag"); });
+  el.addEventListener("dragend", () => el.classList.remove("drag"));
+  el.addEventListener("dragover", e => e.preventDefault());
+  el.addEventListener("drop", e => { e.preventDefault(); const from = tabs.find(x => String(x.id) === e.dataTransfer.getData("text/limbo-tab")); if (!from || from === t) return; tabs.splice(tabs.indexOf(from), 1); const to = tabs.indexOf(t); tabs.splice(to + (from.el.compareDocumentPosition(t.el) & 4 ? 1 : 0), 0, from); tabs.forEach(x => $("#tabs").appendChild(x.el)); saveSession(); });
+  if (!opts.lazy) mount(t);
+  if (focus || !active) select(t);
+  paintTab(t); saveSession();
+  return t;
+}
+function mount(t) {
+  if (t.wv) return;
+  const wv = document.createElement("webview");
+  t.wv = wv; t.loading = true;
+  wv.setAttribute("partition", t.incog ? "incognito" : "persist:limbo");
+  wv.setAttribute("allowpopups", "");
+  wv.setAttribute("webpreferences", "contextIsolation=yes");
+  wv.setAttribute("src", t.url);
+  wv.addEventListener("dom-ready", () => { if (!t.ready) { t.ready = true; t.wcid = wv.getWebContentsId(); if (t.zoom) wv.setZoomLevel(t.zoom); if (t.muted) wv.setAudioMuted(true); } if (t === active) syncNav(); });
+  wv.addEventListener("did-start-loading", () => { t.loading = true; t.failed = ""; paintTab(t); if (t === active) { syncNav(); bar(25); } });
+  wv.addEventListener("did-stop-loading", () => { t.loading = false; paintTab(t); if (t === active) { syncNav(); bar(100); } });
+  wv.addEventListener("did-navigate", e => { t.url = e.url; t.fav = ""; t.blocked = 0; if (t === active) syncNav(); paintTab(t); record(t); saveSession(); });
+  wv.addEventListener("did-navigate-in-page", e => { if (e.isMainFrame) { t.url = e.url; if (t === active) syncNav(); saveSession(); } });
+  wv.addEventListener("page-title-updated", e => { t.title = e.title; paintTab(t); if (t === active) L.title(t.title); record(t); });
   wv.addEventListener("page-favicon-updated", e => { t.fav = (e.favicons || [])[0] || ""; paintTab(t); });
-  wv.addEventListener("enter-html-full-screen", () => { document.body.classList.add("fs"); window.limbo.fullscreen(true); });
-  wv.addEventListener("leave-html-full-screen", () => { document.body.classList.remove("fs"); window.limbo.fullscreen(false); });
-  wv.addEventListener("media-started-playing", () => { t.sound = true; paintTab(t); });
-  wv.addEventListener("media-paused", () => { t.sound = false; paintTab(t); });
+  wv.addEventListener("enter-html-full-screen", () => { document.body.classList.add("fs"); L.fullscreen(true); });
+  wv.addEventListener("leave-html-full-screen", () => { document.body.classList.remove("fs"); L.fullscreen(false); });
+  wv.addEventListener("media-started-playing", () => { t.audible = true; paintTab(t); });
+  wv.addEventListener("media-paused", () => { t.audible = false; paintTab(t); });
+  wv.addEventListener("focus", () => { if (split && t !== active && (t === split.a || t === split.b)) select(t, true); });
   wv.addEventListener("found-in-page", e => { const r = e.result; if (r.finalUpdate) $("#findn").textContent = r.matches ? `${r.activeMatchOrdinal}/${r.matches}` : "0/0"; });
   wv.addEventListener("did-fail-load", e => {
     if (!e.isMainFrame || e.errorCode === -3) return;
     t.failed = e.validatedURL; t.title = "No se pudo abrir"; paintTab(t);
-    const msg = {"-105":"No se encuentra la dirección. Revisa que esté bien escrita.","-106":"No hay conexión a internet.","-102":"La web ha rechazado la conexión.","-118":"La web tarda demasiado en responder.","-137":"No se encuentra la dirección.","-200":"El certificado de seguridad de esta web no es válido."}[e.errorCode] || e.errorDescription;
+    const msg = { "-105": "No se encuentra la dirección. Revisa que esté bien escrita.", "-106": "No hay conexión a internet.", "-102": "La web ha rechazado la conexión.", "-118": "La web tarda demasiado en responder.", "-137": "No se encuentra la dirección.", "-200": "El certificado de seguridad de esta web no es válido.", "-201": "La fecha del certificado de esta web no es válida." }[e.errorCode] || e.errorDescription;
     wv.executeJavaScript(`document.open();document.write(${JSON.stringify(errorPage(e.validatedURL, msg, e.errorCode))});document.close();`).catch(() => {});
     if (t === active) syncNav();
   });
-
-  if (focus || !active) select(t);
-  paintTab(t);
-  return t;
+  $("#views").appendChild(wv);
 }
-function errorPage(url, msg, code){
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>No se pudo abrir</title><style>body{margin:0;height:100vh;display:grid;place-items:center;background:#0e0e10;color:#e7e5e1;font-family:"IBM Plex Sans","Segoe UI",sans-serif}
-  .b{max-width:520px;padding:24px}.c{font:12px "IBM Plex Mono",Consolas,monospace;color:#62626a;margin-bottom:14px}h1{font-weight:500;font-size:24px;margin:0 0 10px}p{color:#9a9aa1;line-height:1.6;margin:0 0 6px}.u{font:12px Consolas,monospace;color:#62626a;word-break:break-all;margin-top:16px}button{margin-top:22px;height:36px;padding:0 16px;border-radius:8px;border:1px solid #33333a;background:#151518;color:#e7e5e1;cursor:pointer}</style></head>
-  <body><div class="b"><div class="c">// error ${esc(code)}</div><h1>No se ha podido abrir la página</h1><p>${esc(msg)}</p><div class="u">${esc(url)}</div><button onclick="location.href=${esc(JSON.stringify(url))}">Reintentar</button></div></body></html>`;
+function record(t) { if (!t.incog && !isHome(t.url) && /^https?:/.test(t.url)) L.visit(t.url, t.title, false); }
+function errorPage(url, msg, code) {
+  const offline = String(code) === "-106";
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${offline ? "Sin conexión" : "No se pudo abrir"}</title><style>body{margin:0;height:100vh;display:grid;place-items:center;background:#0b0b0d;color:#e6e4df;font-family:"IBM Plex Sans","Segoe UI",sans-serif}
+  .b{max-width:560px;padding:24px}.c{font:12px "IBM Plex Mono",Consolas,monospace;color:#62626a;margin-bottom:14px}h1{font-weight:500;font-size:24px;margin:0 0 10px}p{color:#9a9aa2;line-height:1.6;margin:0 0 6px}.u{font:12px Consolas,monospace;color:#62626a;word-break:break-all;margin-top:16px}button{margin-top:22px;height:36px;padding:0 16px;border-radius:8px;border:1px solid #2e2e35;background:#121215;color:#e6e4df;cursor:pointer}
+  canvas{display:block;margin-top:26px;border-radius:10px;background:#0f0f12;border:1px solid #222227}.g{font:11px "IBM Plex Mono",Consolas,monospace;color:#3f3f46;margin-top:8px}</style></head>
+  <body><div class="b"><div class="c">// error ${esc(code)}</div><h1>${offline ? "Sin conexión" : "No se ha podido abrir la página"}</h1><p>${esc(msg)}</p><div class="u">${esc(url)}</div><button onclick="location.href=${esc(JSON.stringify(url))}">Reintentar</button>
+  ${offline ? `<canvas id="g" width="512" height="150"></canvas><div class="g">mientras vuelve internet: espacio para saltar</div><script>
+  (()=>{const c=document.getElementById('g'),x=c.getContext('2d');let y=0,v=0,obs=[],sp=4,sc=0,best=0,over=false,t=0;
+  const jump=()=>{if(over){obs=[];sc=0;sp=4;over=false;return}if(y===0)v=9.5};addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();jump()}});c.onclick=jump;
+  (function f(){t++;x.clearRect(0,0,512,150);x.fillStyle='#222227';x.fillRect(0,128,512,1);
+  if(!over){v-=.55;y=Math.max(0,y+v);if(y===0)v=0;if(t%Math.max(38,90-sp*4|0)===0&&Math.random()<.7)obs.push({x:520,w:10+Math.random()*14,h:14+Math.random()*24});obs.forEach(o=>o.x-=sp);obs=obs.filter(o=>o.x>-30);sp+=.0025;sc+=.1;
+  for(const o of obs)if(o.x<48&&o.x+o.w>30&&y<o.h){over=true;best=Math.max(best,sc|0)}}
+  x.fillStyle='#c9bfa6';x.fillRect(30,128-18-y,18,18);x.fillStyle='#3f3f46';obs.forEach(o=>x.fillRect(o.x,128-o.h,o.w,o.h));
+  x.fillStyle='#62626a';x.font='12px "IBM Plex Mono",Consolas,monospace';x.fillText(String(sc|0).padStart(5,'0')+'  récord '+String(best).padStart(5,'0'),360,24);if(over)x.fillText('fin · espacio para repetir',160,70);
+  requestAnimationFrame(f)})()})();<\/script>` : ""}</div></body></html>`;
 }
-function paintTab(t){
+function paintTab(t) {
   const fav = t.el.querySelector(".fav"), tt = t.el.querySelector(".tt");
   let title = t.title || (isHome(t.url) ? "Nueva pestaña" : t.url);
-  if (isHome(t.url) && /^limbo$/i.test(title)) title = "Nueva pestaña";
-  title = title.replace(/\s—\s(nimbo|limbo)$/i, "");
-  tt.textContent = title; t.el.title = title;
-  fav.className = "fav" + (t.loading ? " load" : "");
-  if (t.loading) fav.innerHTML = "";
-  else if (isHome(t.url)) fav.innerHTML = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#cfc6b0" stroke-width="3"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`;
-  else if (t.fav){ fav.innerHTML = `<img src="${esc(t.fav)}">`; fav.querySelector("img").onerror = function(){ fav.textContent = hostOf(t.url).charAt(0) || "·"; }; }
-  else fav.textContent = hostOf(t.url).charAt(0) || "·";
-  t.el.querySelector(".tt").textContent = (t.sound ? "♪ " : "") + title;
+  if (isHome(t.url) && /^(limbo|nueva pestaña)$/i.test(title)) title = "Nueva pestaña";
+  tt.textContent = title; t.el.title = title + (t.incog ? " · incógnito" : "");
+  fav.className = "fav" + (t.loading && t.wv ? " load" : "");
+  if (t.loading && t.wv) fav.innerHTML = "";
+  else if (t.incog && isHome(t.url)) fav.innerHTML = I.mask;
+  else if (isHome(t.url)) fav.innerHTML = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#c9bfa6" stroke-width="3"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`;
+  else { const src = t.fav || favURL(t.url); if (src) { fav.innerHTML = `<img src="${esc(src)}">`; fav.querySelector("img").onerror = function () { fav.textContent = hostOf(t.url).charAt(0) || "·"; }; } else fav.textContent = hostOf(t.url).charAt(0) || "·"; }
+  t.el.classList.toggle("audible", t.audible); t.el.classList.toggle("muted", t.muted);
+  t.el.querySelector(".snd").innerHTML = t.muted ? I.mute : I.vol;
+  t.el.querySelector(".snd").title = t.muted ? "Activar sonido" : "Silenciar";
+  t.el.classList.toggle("split", !!split && (t === split.a || t === split.b));
 }
-const hostOf = u => { try{ return new URL(u).hostname.replace(/^www\./, ""); }catch{ return ""; } };
-function select(t){
+function select(t, keepSplit) {
   if (!t) return;
-  active = t;
-  tabs.forEach(x => { x.el.classList.toggle("on", x === t); x.wv.classList.toggle("on", x === t); });
-  t.el.scrollIntoView({block: "nearest", inline: "nearest"});
-  window.limbo.title(t.title);
-  syncNav(); closeFind();
-  if (isHome(t.url) && !shown(t)) setTimeout(() => $("#url").focus(), 30); else t.wv.focus();
+  if (split && !keepSplit && t !== split.a && t !== split.b) split = null;
+  active = t; mount(t);
+  document.body.classList.toggle("incog", t.incog);
+  layout();
+  t.el.scrollIntoView({ block: "nearest", inline: "nearest" });
+  L.title(t.title); syncNav(); closeFind(); closeSugg();
+  if (isHome(t.url) && !shown(t)) setTimeout(() => $("#url").focus(), 30); else if (t.wv) t.wv.focus();
 }
-function closeTab(t){
+function layout() {
+  document.body.classList.toggle("split", !!split);
+  tabs.forEach(x => {
+    x.el.classList.toggle("on", x === active);
+    if (!x.wv) return;
+    const inSplit = split && (x === split.a || x === split.b);
+    x.wv.classList.toggle("on", x === active || !!inSplit);
+    x.wv.classList.toggle("l", !!inSplit && x === split.a);
+    x.wv.classList.toggle("r", !!inSplit && x === split.b);
+    paintTab(x);
+  });
+}
+function closeTab(t) {
   const i = tabs.indexOf(t); if (i < 0) return;
-  if (!isHome(t.url)) closed.push(t.failed || t.url);
-  tabs.splice(i, 1); t.el.remove(); t.wv.remove();
-  if (!tabs.length){ newTab(); return; }
-  if (active === t) select(tabs[Math.min(i, tabs.length - 1)]);
+  if (!t.incog && !isHome(t.url)) closed.push(t.failed || t.url);
+  if (split && (t === split.a || t === split.b)) split = null;
+  tabs.splice(i, 1); t.el.remove(); if (t.wv) t.wv.remove();
+  if (!tabs.length) { newTab(); return; }
+  if (active === t) select(tabs[Math.min(i, tabs.length - 1)]); else layout();
+  saveSession();
+}
+function mute(t) { t.muted = !t.muted; if (t.wv) t.wv.setAudioMuted(t.muted); paintTab(t); }
+let sessT;
+function saveSession() { clearTimeout(sessT); sessT = setTimeout(() => L.saveSession(tabs.filter(t => !t.incog && !(isHome(t.url) && !shown(t))).map(t => ({ url: t.failed || t.url, title: t.title, pinned: t.pinned }))), 500); }
+
+/* ---------- menú de pestaña ---------- */
+function popMenu(items, x, y) {
+  $$(".menu").forEach(m => m.remove());
+  const m = document.createElement("div"); m.className = "menu";
+  m.innerHTML = items.map((it, i) => it ? `<button data-i="${i}" ${it.off ? "disabled" : ""}>${esc(it[0])}${it[1] ? `<kbd>${it[1]}</kbd>` : ""}</button>` : "<hr>").join("");
+  document.body.appendChild(m);
+  m.style.left = Math.min(x, innerWidth - m.offsetWidth - 8) + "px"; m.style.top = Math.min(y, innerHeight - m.offsetHeight - 8) + "px";
+  m.onclick = e => { const b = e.target.closest("[data-i]"); if (b) { m.remove(); items[+b.dataset.i][2](); } };
+  setTimeout(() => document.addEventListener("mousedown", function h(e) { if (!e.target.closest(".menu")) { m.remove(); document.removeEventListener("mousedown", h); } }), 0);
+  return m;
+}
+function tabMenu(t, x, y) {
+  const i = tabs.indexOf(t);
+  popMenu([
+    ["Nueva pestaña a la derecha", "", () => newTab(HOME, true, { after: t })],
+    ["Recargar", "", () => { select(t); t.wv && t.wv.reload(); }],
+    ["Duplicar", "", () => newTab(t.url, true, { after: t, incog: t.incog })],
+    [t.pinned ? "Desfijar" : "Fijar pestaña", "", () => { t.pinned = !t.pinned; t.el.classList.toggle("pin", t.pinned); tabs.splice(tabs.indexOf(t), 1); const n = tabs.filter(x => x.pinned).length; tabs.splice(t.pinned ? n : n, 0, t); tabs.forEach(x => $("#tabs").appendChild(x.el)); saveSession(); }],
+    [t.muted ? "Activar sonido" : "Silenciar pestaña", "", () => mute(t)],
+    [split ? "Salir de la vista dividida" : "Ver junto a la pestaña actual", "", () => { if (split) { split = null; layout(); } else if (t !== active) { split = { a: active, b: t }; mount(t); layout(); } else run("split"); }],
+    null,
+    ["Cerrar otras pestañas", "", () => tabs.filter(x => x !== t && !x.pinned).forEach(closeTab)],
+    ["Cerrar las de la derecha", "", () => tabs.slice(i + 1).filter(x => !x.pinned).forEach(closeTab)],
+    ["Cerrar", "Ctrl W", () => closeTab(t)],
+  ], x, y);
 }
 
-/* ---------- barra ---------- */
-function syncNav(){
+/* ---------- barra de direcciones ---------- */
+function syncNav() {
   const t = active; if (!t) return;
-  const wv = t.wv, ok = t.ready;
+  const wv = t.wv, ok = t.ready && wv;
   $("#bBack").disabled = !(ok && wv.canGoBack());
   $("#bFwd").disabled = !(ok && wv.canGoForward());
   $("#icoReload").innerHTML = t.loading ? `<path d="M6 6l12 12M18 6L6 18"/>` : `<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>`;
   $("#bReload").title = t.loading ? "Detener" : "Recargar (Ctrl+R)";
   if (document.activeElement !== $("#url")) $("#url").value = shown(t);
-  const u = t.failed || t.url, lock = $("#lock");
-  if (isHome(u) && !t.failed){ lock.className = ""; lock.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`; lock.title = "limbo"; }
-  else if (/^https:/.test(u) && !t.failed){ lock.className = "ok"; lock.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`; lock.title = "Conexión segura"; }
+  const u = t.failed || t.url, lock = $("#lock"), web = /^https?:/.test(u) && !isHome(u);
+  if (t.incog && !web) { lock.className = "incog"; lock.innerHTML = I.mask; lock.title = "Incógnito: no se guarda nada"; }
+  else if (!web && !t.failed) { lock.className = ""; lock.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`; lock.title = ""; }
+  else if (/^https:/.test(u) && !t.failed) { lock.className = t.incog ? "incog" : "ok"; lock.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`; lock.title = "Conexión segura" + (t.incog ? " · incógnito" : ""); }
   else { lock.className = "bad"; lock.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 8v5M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg>`; lock.title = "Conexión no segura"; }
   const z = $("#zoom"); z.style.display = t.zoom ? "block" : "none"; z.textContent = Math.round(Math.pow(1.2, t.zoom) * 100) + "%";
+  $("#bReader").style.display = web ? "" : "none";
+  $("#bStar").style.display = web ? "" : "none";
+  $("#bStar").classList.toggle("on", BM.some(b => b.url === u));
+  $("#bStar").innerHTML = BM.some(b => b.url === u) ? I.star.replace('fill="none"', 'fill="currentColor"') : I.star;
+  $("#shield").style.display = web && S.adblock !== false ? "" : "none";
+  $("#shn").textContent = t.blocked ? t.blocked : "";
+  $("#shield").classList.toggle("on", t.blocked > 0);
 }
-function bar(p){
+function bar(p) {
   const b = $("#progress");
-  if (p >= 100){ b.style.width = "100%"; setTimeout(() => { b.classList.remove("on"); setTimeout(() => b.style.width = "0", 400); }, 150); return; }
+  if (p >= 100) { b.style.width = "100%"; setTimeout(() => { b.classList.remove("on"); setTimeout(() => b.style.width = "0", 400); }, 150); return; }
   b.classList.add("on"); b.style.width = p + "%";
-  clearInterval(bar.i); bar.i = setInterval(() => { if (!active || !active.loading){ clearInterval(bar.i); return; } const w = parseFloat(b.style.width) || 0; if (w < 85) b.style.width = (w + (90 - w) * .08) + "%"; }, 200);
+  clearInterval(bar.i); bar.i = setInterval(() => { if (!active || !active.loading) { clearInterval(bar.i); return; } const w = parseFloat(b.style.width) || 0; if (w < 85) b.style.width = (w + (90 - w) * .08) + "%"; }, 200);
 }
-function go(text){ const t = active; const u = resolve(text); t.failed = ""; t.url = u; if (t.ready) t.wv.loadURL(u).catch(() => {}); else t.wv.src = u; t.wv.focus(); syncNav(); }
+function go(text, t = active) {
+  const u = resolve(text); t.failed = ""; t.url = u;
+  if (!t.wv) mount(t);
+  else if (t.ready) t.wv.loadURL(u).catch(() => {}); else t.wv.src = u;
+  t.wv.focus(); syncNav(); closeSugg();
+}
 
-$("#addr").onsubmit = e => { e.preventDefault(); go($("#url").value); };
+/* sugerencias: pestañas abiertas, marcadores, historial y búsquedas */
+let sIdx = -1, sItems = [], sSeq = 0, sTm;
+function closeSugg() { $("#sugg").classList.remove("on"); $("#addr").classList.remove("open"); sIdx = -1; sItems = []; }
+async function loadSugg() {
+  const q = $("#url").value.trim(), my = ++sSeq;
+  if (!q) { closeSugg(); return; }
+  const n = q.toLowerCase(), out = [];
+  out.push(looksUrl(q) && !/\s/.test(q) ? { k: "go", t: q, u: "", act: () => go(q) } : { k: "search", t: q, u: "buscar con limbo", act: () => go(q) });
+  tabs.filter(x => x !== active && ((x.title || "").toLowerCase().includes(n) || (x.url || "").toLowerCase().includes(n))).slice(0, 2).forEach(x => out.push({ k: "tab", t: x.title || x.url, u: "cambiar a esta pestaña", img: favURL(x.url), act: () => select(x) }));
+  BM.filter(b => (b.title || "").toLowerCase().includes(n) || b.url.toLowerCase().includes(n)).slice(0, 2).forEach(b => out.push({ k: "star", t: b.title || b.url, u: b.url.replace(/^https?:\/\/(www\.)?/, ""), img: favURL(b.url), act: () => go(b.url) }));
+  if (S.history !== false && !active.incog) {
+    try {
+      const hist = await L.get("history"); if (my !== sSeq) return;
+      const seen = new Set(out.map(o => o.u)), hits = [];
+      for (const h of hist) { if (hits.length >= 3) break; const s = (h.title + " " + h.url).toLowerCase(); if (s.includes(n) && !seen.has(h.url)) { seen.add(h.url); hits.push(h); } }
+      hits.sort((a, b) => (hostOf(a.url).startsWith(n) ? 0 : 1) - (hostOf(b.url).startsWith(n) ? 0 : 1));
+      hits.forEach(h => out.push({ k: "hist", t: h.title || h.url, u: h.url.replace(/^https?:\/\/(www\.)?/, ""), img: favURL(h.url), act: () => go(h.url) }));
+    } catch {}
+  }
+  paintSugg(out);
+  if (S.suggest === false || /^[a-z]+:\/\//i.test(q) || active.incog) return;
+  try {
+    const r = await L.fetch("https://api.bing.com/osjson.aspx?query=" + encodeURIComponent(q) + "&market=es-ES");
+    if (my !== sSeq || document.activeElement !== $("#url")) return;
+    const s = JSON.parse(r.text)[1].filter(x => x.toLowerCase() !== n).slice(0, 5);
+    const at = out.findIndex(o => o.k !== "search" && o.k !== "go");
+    const sug = s.map(x => ({ k: "search", t: x, u: "", act: () => go(x) }));
+    paintSugg(at < 0 ? [...out, ...sug] : [out[0], ...sug.slice(0, 4), ...out.slice(1)]);
+  } catch {}
+}
+function paintSugg(list) {
+  sItems = list; sIdx = -1;
+  const box = $("#sugg");
+  box.innerHTML = list.map((o, i) => `<div data-i="${i}">${o.img ? `<img src="${esc(o.img)}" onerror="this.outerHTML='${o.k === "star" ? "★" : "·"}'">` : o.k === "go" ? I.go : o.k === "tab" ? I.tab : o.k === "hist" ? I.clock : I.search}<span class="t">${esc(o.t)}</span><span class="u">${esc(o.u)}</span>${o.k === "tab" ? `<span class="k">pestaña</span>` : o.k === "star" ? `<span class="k">marcador</span>` : ""}</div>`).join("");
+  box.classList.toggle("on", list.length > 0); $("#addr").classList.toggle("open", list.length > 0);
+}
+$("#sugg").addEventListener("mousedown", e => { e.preventDefault(); const d = e.target.closest("[data-i]"); if (d) { const o = sItems[+d.dataset.i]; closeSugg(); o.act(); } });
+$("#url").addEventListener("input", () => { clearTimeout(sTm); sTm = setTimeout(loadSugg, 90); });
+$("#url").addEventListener("keydown", e => {
+  if (e.key === "Escape") { if ($("#sugg").classList.contains("on")) closeSugg(); else { $("#url").value = shown(active); active.wv && active.wv.focus(); } return; }
+  if (!sItems.length) return;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); sIdx = (sIdx + (e.key === "ArrowDown" ? 1 : -1) + sItems.length) % sItems.length; $$("#sugg [data-i]").forEach((d, i) => d.classList.toggle("on", i === sIdx)); }
+  if (e.key === "Enter" && e.altKey) { e.preventDefault(); const v = $("#url").value; closeSugg(); newTab(resolve(v)); }
+});
+$("#addr").onsubmit = e => { e.preventDefault(); if (sIdx >= 0 && sItems[sIdx]) { const o = sItems[sIdx]; closeSugg(); o.act(); } else go($("#url").value); };
 $("#url").addEventListener("focus", () => setTimeout(() => $("#url").select(), 0));
-$("#url").addEventListener("keydown", e => { if (e.key === "Escape"){ $("#url").value = shown(active); active.wv.focus(); } });
-$("#bBack").onclick = () => active.wv.goBack();
-$("#bFwd").onclick = () => active.wv.goForward();
-$("#bReload").onclick = () => active.loading ? active.wv.stop() : active.wv.reload();
-$("#bHome").onclick = () => go("");
+$("#url").addEventListener("blur", () => setTimeout(closeSugg, 150));
+$("#bBack").onclick = () => active.wv && active.wv.goBack();
+$("#bFwd").onclick = () => active.wv && active.wv.goForward();
+$("#bReload").onclick = () => active.wv && (active.loading ? active.wv.stop() : active.wv.reload());
 $("#newtab").onclick = () => newTab();
+$("#newtab").oncontextmenu = e => { e.preventDefault(); popMenu([["Nueva pestaña", "Ctrl T", () => newTab()], ["Nueva pestaña de incógnito", "Ctrl Mayús N", () => run("incognito")]], e.clientX, e.clientY); };
 $("#zoom").onclick = () => run("zoom-reset");
-$("#bMenu").onclick = e => { e.stopPropagation(); $("#menu").classList.toggle("on"); };
-document.addEventListener("click", () => $("#menu").classList.remove("on"));
-window.addEventListener("blur", () => $("#menu").classList.remove("on"));
-document.querySelectorAll("#menu button").forEach(b => b.onclick = () => { $("#menu").classList.remove("on"); run(b.dataset.c); });
+$("#bReader").onclick = () => run("reader");
+$("#bStar").onclick = () => run("bookmark");
+$("#shield").onclick = e => { const r = e.currentTarget.getBoundingClientRect(); popMenu([[`${active.blocked || 0} anuncios y rastreadores bloqueados aquí`, "", () => {}], null, ["Desactivar el bloqueador", "", async () => { await L.set("settings", { adblock: false }); toast("Bloqueador desactivado. Recarga la página para verla entera.", "Recargar", () => active.wv.reload()); }]], r.left - 120, r.bottom + 6); };
+$("#bMenu").onclick = e => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); mainMenu(r.right - 250, r.bottom + 4); };
+$("#dlb").onclick = () => run("downloads");
 $("#tabsbar").addEventListener("dblclick", e => { if (e.target.id === "tabs" || e.target.id === "tabsbar") newTab(); });
 $("#tabs").addEventListener("wheel", e => { $("#tabs").scrollLeft += e.deltaY; });
 
+function mainMenu(x, y) {
+  popMenu([
+    ["Nueva pestaña", "Ctrl T", () => run("new-tab")], ["Nueva pestaña de incógnito", "Ctrl Mayús N", () => run("incognito")], ["Reabrir pestaña cerrada", "Ctrl Mayús T", () => run("reopen")],
+    null,
+    ["Historial", "Ctrl H", () => run("history")], ["Marcadores", "Ctrl Mayús O", () => run("bookmarks")], ["Descargas", "Ctrl J", () => run("downloads")],
+    null,
+    ["Buscar en la página", "Ctrl F", () => run("find")], ["Modo lectura", "F9", () => run("reader")], ["Traducir página", "", () => run("translate")], ["Captura de pantalla", "Ctrl Mayús S", () => run("capture")],
+    [split ? "Salir de la vista dividida" : "Vista dividida", "", () => run("split")], ["Pantalla completa", "F11", () => run("fullscreen")],
+    null,
+    ["Paleta de comandos", "Ctrl K", () => run("palette")], ["Ajustes", "Ctrl ,", () => run("settings")], ["Acerca de Limbo", "", () => run("about")],
+  ], x, y);
+}
+
 /* ---------- buscar en la página ---------- */
-function openFind(){ $("#find").classList.add("on"); $("#findq").focus(); $("#findq").select(); }
-function closeFind(){ if (!$("#find").classList.contains("on")) return; $("#find").classList.remove("on"); $("#findn").textContent = ""; try{ active.wv.stopFindInPage("clearSelection"); }catch{} }
+function openFind() { $("#find").classList.add("on"); $("#findq").focus(); $("#findq").select(); }
+function closeFind() { if (!$("#find").classList.contains("on")) return; $("#find").classList.remove("on"); $("#findn").textContent = ""; try { active.wv.stopFindInPage("clearSelection"); } catch {} }
 $("#findq").addEventListener("input", () => { const q = $("#findq").value; if (q) active.wv.findInPage(q); else { active.wv.stopFindInPage("clearSelection"); $("#findn").textContent = ""; } });
-$("#findq").addEventListener("keydown", e => { if (e.key === "Enter"){ const q = $("#findq").value; if (q) active.wv.findInPage(q, {forward: !e.shiftKey, findNext: true}); } if (e.key === "Escape") closeFind(); });
-$("#fNext").onclick = () => { const q = $("#findq").value; if (q) active.wv.findInPage(q, {findNext: true}); };
-$("#fPrev").onclick = () => { const q = $("#findq").value; if (q) active.wv.findInPage(q, {forward: false, findNext: true}); };
+$("#findq").addEventListener("keydown", e => { if (e.key === "Enter") { const q = $("#findq").value; if (q) active.wv.findInPage(q, { forward: !e.shiftKey, findNext: true }); } if (e.key === "Escape") closeFind(); });
+$("#fNext").onclick = () => { const q = $("#findq").value; if (q) active.wv.findInPage(q, { findNext: true }); };
+$("#fPrev").onclick = () => { const q = $("#findq").value; if (q) active.wv.findInPage(q, { forward: false, findNext: true }); };
 $("#fClose").onclick = closeFind;
 
+/* ---------- paleta de comandos (Ctrl K) ---------- */
+const CMDS = [
+  ["Nueva pestaña", "new-tab", "Ctrl T"], ["Nueva pestaña de incógnito", "incognito", "Ctrl Mayús N"], ["Reabrir pestaña cerrada", "reopen", "Ctrl Mayús T"], ["Cerrar pestaña", "close-tab", "Ctrl W"],
+  ["Historial", "history", "Ctrl H"], ["Marcadores", "bookmarks", ""], ["Guardar en marcadores", "bookmark", "Ctrl D"], ["Descargas", "downloads", "Ctrl J"], ["Ajustes", "settings", "Ctrl ,"],
+  ["Modo lectura", "reader", "F9"], ["Traducir página al español", "translate", ""], ["Captura de pantalla", "capture", "Ctrl Mayús S"], ["Vista dividida", "split", ""], ["Pantalla completa", "fullscreen", "F11"],
+  ["Buscar en la página", "find", "Ctrl F"], ["Silenciar / activar sonido de la pestaña", "mute", ""], ["Fijar / desfijar pestaña", "pin", ""], ["Duplicar pestaña", "duplicate", ""],
+  ["Ver copia archivada (archive.org)", "archive", ""], ["Copiar dirección de la página", "copy-url", ""], ["Ver código fuente", "source", ""], ["Herramientas de desarrollo", "devtools", "F12"],
+  ["Acercar", "zoom-in", "Ctrl +"], ["Alejar", "zoom-out", "Ctrl −"], ["Restablecer zoom", "zoom-reset", "Ctrl 0"],
+  ["Bloqueador de anuncios: activar / desactivar", "toggle-adblock", ""], ["Webs en modo oscuro: activar / desactivar", "toggle-dark", ""],
+  ["Borrar historial", "clear-history", ""], ["Borrar cookies e inicios de sesión", "clear", ""], ["Buscar actualizaciones de Limbo", "updates", ""], ["Acerca de Limbo", "about", ""],
+];
+let pIdx = 0, pItems = [];
+function openPalette() { $("#pal").classList.add("on"); $("#palq").value = ""; drawPalette(); setTimeout(() => $("#palq").focus(), 10); }
+function closePalette() { $("#pal").classList.remove("on"); if (active && active.wv) active.wv.focus(); }
+function fuzzy(s, q) { s = s.toLowerCase(); q = q.toLowerCase(); if (s.includes(q)) return 2; let i = 0; for (const c of s) if (c === q[i]) i++; return i === q.length ? 1 : 0; }
+function drawPalette() {
+  const q = $("#palq").value.trim();
+  const cmds = CMDS.map(([n, c, k]) => ({ g: "Comandos", t: n, k, ic: I.cmd, act: () => run(c), s: q ? fuzzy(n, q) : 1 })).filter(x => x.s);
+  const tb = tabs.map(t => ({ g: "Pestañas abiertas", t: t.title || "Nueva pestaña", u: shown(t), img: isHome(t.url) ? "" : favURL(t.url), ic: I.tab, act: () => select(t), s: q ? Math.max(fuzzy(t.title || "", q), fuzzy(t.url, q)) : 1 })).filter(x => x.s);
+  const bm = BM.map(b => ({ g: "Marcadores", t: b.title || b.url, u: b.url, img: favURL(b.url), ic: I.star, act: () => go(b.url), s: q ? Math.max(fuzzy(b.title || "", q), fuzzy(b.url, q)) : 1 })).filter(x => x.s);
+  pItems = [...(q ? [{ g: "", t: `Buscar «${q}»`, ic: I.search, act: () => go(q), s: 3 }] : []), ...cmds.sort((a, b) => b.s - a.s).slice(0, q ? 8 : 40), ...tb.slice(0, 8), ...bm.slice(0, 8)];
+  let g = null, html = "";
+  pItems.forEach((it, i) => { if (it.g && it.g !== g) { g = it.g; html += `<div class="hd">${esc(g)}</div>`; } html += `<div class="it ${i === pIdx ? "on" : ""}" data-i="${i}"><span class="ic">${it.img ? `<img src="${esc(it.img)}" onerror="this.remove()">` : it.ic}</span><span class="t">${esc(it.t)}</span><span class="u">${esc(it.u || "")}</span>${it.k ? `<kbd>${esc(it.k)}</kbd>` : ""}</div>`; });
+  $("#pall").innerHTML = html || `<div class="hd">sin coincidencias</div>`;
+}
+$("#palq").addEventListener("input", () => { pIdx = 0; drawPalette(); });
+$("#palq").addEventListener("keydown", e => {
+  if (e.key === "Escape") { closePalette(); return; }
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); pIdx = (pIdx + (e.key === "ArrowDown" ? 1 : -1) + pItems.length) % pItems.length; drawPalette(); $("#pall .it.on")?.scrollIntoView({ block: "nearest" }); }
+  if (e.key === "Enter") { e.preventDefault(); const it = pItems[pIdx]; closePalette(); it && it.act(); }
+});
+$("#pall").addEventListener("click", e => { const d = e.target.closest("[data-i]"); if (d) { const it = pItems[+d.dataset.i]; closePalette(); it.act(); } });
+$("#pal").addEventListener("mousedown", e => { if (e.target.id === "pal") closePalette(); });
+
 /* ---------- órdenes ---------- */
-function run(c){ try{ runCmd(c); }catch(e){ console.warn(c, e); } }
-function runCmd(c){
-  const t = active, wv = t && t.wv;
-  switch (c){
+function openInternal(page) { const u = HOME + "#" + page; if (isHome(active.url) && !shown(active)) go(u); else { const ex = tabs.find(t => t.url === u); ex ? select(ex) : newTab(u); } }
+async function run(c, arg) { try { await runCmd(c, arg); } catch (e) { console.warn(c, e); } }
+async function runCmd(c, arg) {
+  const t = active, wv = t && t.wv, web = t && /^https?:/.test(t.url) && !isHome(t.url);
+  switch (c) {
     case "new-tab": newTab(); break;
+    case "incognito": newTab(arg && /^https?:/.test(arg) ? arg : HOME, true, { incog: true }); break;
     case "close-tab": closeTab(t); break;
-    case "reopen": if (closed.length) newTab(closed.pop()); break;
+    case "reopen": if (closed.length) newTab(closed.pop()); else toast("No hay pestañas cerradas que reabrir"); break;
     case "focus-address": $("#url").focus(); break;
-    case "reload": wv.reload(); break;
-    case "back": if (wv.canGoBack()) wv.goBack(); break;
-    case "forward": if (wv.canGoForward()) wv.goForward(); break;
+    case "reload": wv && wv.reload(); break;
+    case "back": if (wv && wv.canGoBack()) wv.goBack(); break;
+    case "forward": if (wv && wv.canGoForward()) wv.goForward(); break;
     case "home": go(""); break;
     case "find": openFind(); break;
-    case "escape": closeFind(); break;
-    case "fullscreen": window.limbo.toggleFullscreen(); break;
+    case "escape": closeFind(); closePalette(); $$(".menu").forEach(m => m.remove()); break;
+    case "fullscreen": L.toggleFullscreen(); break;
     case "next-tab": select(tabs[(tabs.indexOf(t) + 1) % tabs.length]); break;
     case "prev-tab": select(tabs[(tabs.indexOf(t) - 1 + tabs.length) % tabs.length]); break;
     case "zoom-in": t.zoom = Math.min(t.zoom + 0.5, 5); wv.setZoomLevel(t.zoom); syncNav(); break;
     case "zoom-out": t.zoom = Math.max(t.zoom - 0.5, -4); wv.setZoomLevel(t.zoom); syncNav(); break;
     case "zoom-reset": t.zoom = 0; wv.setZoomLevel(0); syncNav(); break;
-    case "about": $("#about").classList.add("on"); window.limbo.info().then(paintUpdate); break;
+    case "palette": $("#pal").classList.contains("on") ? closePalette() : openPalette(); break;
+    case "settings": openInternal("ajustes"); break;
+    case "history": openInternal("historial"); break;
+    case "bookmarks": openInternal("marcadores"); break;
+    case "downloads": openInternal("descargas"); break;
+    case "about": $("#about").classList.add("on"); paintUpdate(await L.info()); break;
     case "updates": $("#about").classList.add("on"); $("#aCheck").click(); break;
-    case "clear": if (confirm("¿Borrar todas las cookies, datos guardados e inicios de sesión de Limbo?")) window.limbo.clearData(); break;
-    default: if (/^tab-\d$/.test(c)){ const n = +c.slice(4); select(n === 9 ? tabs[tabs.length - 1] : tabs[n - 1]); }
+    case "clear": if (confirm("¿Borrar todas las cookies, datos guardados e inicios de sesión de Limbo?")) L.clearData(); break;
+    case "clear-data": L.clearData(); break;
+    case "clear-history": if (confirm("¿Borrar todo el historial?")) { await L.set("history", []); await L.set("searches", []); toast("Historial borrado"); } break;
+    case "toggle-adblock": await L.set("settings", { adblock: !S.adblock }); toast("Bloqueador " + (!S.adblock ? "activado" : "desactivado")); break;
+    case "toggle-dark": await L.set("settings", { darkWeb: !S.darkWeb }); toast("Modo oscuro en webs " + (!S.darkWeb ? "activado" : "desactivado")); break;
+    case "mute": mute(t); break;
+    case "pin": tabMenuAction(t, "pin"); break;
+    case "duplicate": newTab(t.url, true, { after: t, incog: t.incog }); break;
+    case "copy-url": navigator.clipboard.writeText(t.url).then(() => toast("Dirección copiada")); break;
+    case "archive": if (web) go("https://web.archive.org/web/2/" + t.url); break;
+    case "source": if (web) newTab("view-source:" + t.url); break;
+    case "devtools": wv && wv.openDevTools(); break;
+    case "download": if (arg && wv) wv.downloadURL(arg); break;
+    case "bookmark": {
+      if (!web) { toast("Solo se pueden guardar páginas web"); break; }
+      const i = BM.findIndex(b => b.url === t.url);
+      if (i >= 0) { BM.splice(i, 1); toast("Quitado de marcadores"); } else { BM.unshift({ url: t.url, title: t.title, t: Date.now() }); toast("Guardado en marcadores", "Ver marcadores", () => run("bookmarks")); }
+      await L.set("bookmarks", BM); syncNav(); break;
+    }
+    case "reader": {
+      if (!web || !wv) { toast("El modo lectura funciona en páginas web"); break; }
+      const html = await wv.executeJavaScript("document.documentElement.outerHTML");
+      const id = await L.handoff(html);
+      go(HOME + "#" + new URLSearchParams({ lector: "1", id, u: t.url }).toString()); break;
+    }
+    case "translate": if (web) go("https://translate.google.com/translate?sl=auto&tl=es&u=" + encodeURIComponent(t.url)); else toast("Solo se pueden traducir páginas web"); break;
+    case "capture": {
+      if (!wv) break;
+      const img = await wv.capturePage();
+      const name = "Limbo " + new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-") + ".png";
+      const file = await L.saveCapture(img.toDataURL(), name);
+      toast("Captura guardada en Descargas", "Ver", () => run("downloads"));
+      break;
+    }
+    case "split": {
+      if (split) { split = null; layout(); break; }
+      const other = tabs.filter(x => x !== t).slice(-1)[0] || newTab(HOME, false);
+      split = { a: t, b: tabs.length > 1 ? (tabs[tabs.indexOf(t) + 1] || tabs[tabs.indexOf(t) - 1]) : other };
+      mount(split.b); layout(); toast("Vista dividida · haz clic en un lado para usarlo"); break;
+    }
+    default: if (/^tab-\d$/.test(c)) { const n = +c.slice(4); select(n === 9 ? tabs[tabs.length - 1] : tabs[n - 1]); }
   }
 }
-window.limbo.on("cmd", run);
-window.limbo.on("open-tab", (url, focus) => newTab(url, focus));
-window.limbo.on("search-tab", q => newTab(HOME + "#" + new URLSearchParams({q}).toString(), true));
-window.limbo.on("win-fullscreen", on => { if (!on) document.body.classList.remove("fs"); });
-window.limbo.on("data-cleared", () => toast("Datos borrados. Se han cerrado todas las sesiones."));
-window.limbo.on("download", d => {
-  if (d.state === "start") toast("Descargando " + d.name + "…");
-  else if (d.state === "completed") toast("Descargado: " + d.name);
+function tabMenuAction(t, a) { if (a === "pin") { t.pinned = !t.pinned; t.el.classList.toggle("pin", t.pinned); tabs.splice(tabs.indexOf(t), 1); tabs.splice(tabs.filter(x => x.pinned).length, 0, t); tabs.forEach(x => $("#tabs").appendChild(x.el)); saveSession(); } }
+
+L.on("cmd", run);
+L.on("open-tab", (url, focus) => newTab(url, focus, { incog: active && active.incog && false }));
+L.on("search-tab", q => newTab(HOME + "#" + new URLSearchParams({ q }).toString(), true));
+L.on("win-fullscreen", on => { if (!on) document.body.classList.remove("fs"); });
+L.on("data-cleared", () => toast("Datos borrados. Se han cerrado todas las sesiones."));
+L.on("blocked", (wcid, n) => { const t = tabs.find(x => x.wcid === wcid); if (!t) return; t.blocked = n; if (t === active) syncNav(); });
+L.on("limbo:changed", async k => { if (k === "settings") S = await L.get("settings"); if (k === "bookmarks") BM = await L.get("bookmarks"); syncNav(); });
+let dls = {};
+L.on("download", d => {
+  if (d.state === "start") { toast("Descargando " + d.name + "…"); $("#dlb").classList.add("on"); }
+  else if (d.state === "completed") toast("Descargado: " + d.name, "Ver descargas", () => run("downloads"));
   else if (d.state === "cancelled") toast("Descarga cancelada");
   else toast("La descarga ha fallado: " + d.name);
+  if (d.state !== "start") { delete dls[d.name]; paintDl(); }
 });
+L.on("download-progress", d => { dls[d.name] = d; paintDl(); });
+function paintDl() { const all = Object.values(dls); const tot = all.reduce((a, b) => a + (b.total || 0), 0), got = all.reduce((a, b) => a + (b.got || 0), 0); $("#dlb b").style.width = (tot ? 100 * got / tot : 0) + "%"; $("#dlb").classList.add("on"); }
 
 /* ---------- actualizaciones ---------- */
 const UPD = {
-  "idle": "", "checking": "Buscando actualizaciones…", "up-to-date": "Limbo está al día.",
-  "downloading": "Descargando la versión {d}…", "downloading-engine": "Descargando el motor {d} (puede tardar un poco)…",
-  "ready": "La versión {d} está lista. Reinicia Limbo para usarla.", "engine-ready": "El motor {d} está listo. Reinicia Limbo para usarlo.",
-  "needs-engine": "Hay una versión nueva que necesita un motor más reciente; se está preparando.", "error": "No se ha podido comprobar ahora (sin conexión o GitHub no responde)."
+  idle: "", checking: "Buscando actualizaciones…", "up-to-date": "Limbo está al día.",
+  downloading: "Descargando la versión {d}…", "downloading-engine": "Descargando el motor {d} (puede tardar un poco)…",
+  ready: "La versión {d} está lista. Reinicia Limbo para usarla.", "engine-ready": "El motor {d} está listo. Reinicia Limbo para usarlo.",
+  "needs-engine": "Hay una versión nueva que necesita un motor más reciente; se está preparando.", error: "No se ha podido comprobar ahora (sin conexión o GitHub no responde).",
 };
 let ustate = {};
-function paintUpdate(st){
+function paintUpdate(st) {
   ustate = st || {};
   const b = $("#upd"), ready = /ready$/.test(ustate.status), busy = /^downloading/.test(ustate.status);
   b.className = ready || busy ? "on" + (busy ? " busy" : "") : "";
   b.querySelector("span").textContent = busy ? "Descargando actualización…" : "Reiniciar para actualizar";
-  b.title = (UPD[ustate.status] || "").replace("{d}", ustate.detail || "");
-  $("#aCore").textContent = ustate.core || "—"; $("#aEng").textContent = ustate.engine || "—"; $("#aRepo").textContent = ustate.repo ? ustate.repo : "—";
+  $("#aCore").textContent = ustate.core || "—"; $("#aEng").textContent = ustate.engine || "—"; $("#aRepo").textContent = ustate.repo || "—";
   $("#aSt").textContent = (UPD[ustate.status] || "").replace("{d}", ustate.detail || "");
   $("#aRestart").style.display = ready ? "" : "none";
-  if (ready && !paintUpdate.told){ paintUpdate.told = true; toast("Hay una versión nueva de Limbo lista. Pulsa «Reiniciar para actualizar»."); }
+  if (ready && !paintUpdate.told) { paintUpdate.told = true; toast("Hay una versión nueva de Limbo lista", "Reiniciar", () => L.restart()); }
 }
-$("#upd").onclick = () => { if (/ready$/.test(ustate.status)) window.limbo.restart(); };
-$("#aRestart").onclick = () => window.limbo.restart();
+$("#upd").onclick = () => { if (/ready$/.test(ustate.status)) L.restart(); };
+$("#aRestart").onclick = () => L.restart();
 $("#aClose").onclick = () => $("#about").classList.remove("on");
 $("#about").onclick = e => { if (e.target.id === "about") $("#about").classList.remove("on"); };
-$("#aCheck").onclick = async () => { paintUpdate({...ustate, status: "checking"}); paintUpdate(await window.limbo.checkUpdates()); };
-window.limbo.on("update", paintUpdate);
-window.limbo.info().then(paintUpdate).catch(() => {});
+$("#aCheck").onclick = async () => { paintUpdate({ ...ustate, status: "checking" }); paintUpdate(await L.checkUpdates()); };
+L.on("update", paintUpdate);
+L.info().then(paintUpdate).catch(() => {});
 
-newTab();
+/* ---------- arranque: reabrir la sesión anterior ---------- */
+(async () => {
+  try { S = await L.get("settings"); BM = await L.get("bookmarks"); } catch {}
+  let sess = [];
+  try { if (S.restore !== false) sess = (await L.get("session")) || []; } catch {}
+  sess = sess.filter(s => s && s.url && !/^(view-source|data):/.test(s.url));
+  if (sess.length) {
+    sess.forEach((s, i) => newTab(s.url, false, { lazy: true, title: s.title, pinned: s.pinned, after: tabs[tabs.length - 1] || null }));
+    const home = newTab(HOME, true);
+  } else newTab();
+})();
 </script>
 </body>
 </html>

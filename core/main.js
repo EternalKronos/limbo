@@ -1,29 +1,211 @@
 // Limbo — núcleo (se actualiza solo desde GitHub)
-const { app, BrowserWindow, Menu, ipcMain, clipboard, session, nativeImage } = require("electron");
+const { app, BrowserWindow, Menu, ipcMain, clipboard, session, nativeImage, nativeTheme, shell } = require("electron");
 const path = require("path");
+const fs = require("fs");
+const { pathToFileURL } = require("url");
 
 // Se presenta como un Chrome normal para que las webs (YouTube, Google…) funcionen igual
 const UA = `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${process.versions.chrome} Safari/537.36`;
 app.userAgentFallback = UA;
-app.setName("Limbo");
 if (process.platform === "win32") app.setAppUserModelId("Limbo");
 
+const CORE_URL = pathToFileURL(__dirname).href.replace(/\/$/, "") + "/";
 let win;
 const send = (ch, ...a) => win && !win.isDestroyed() && win.webContents.send(ch, ...a);
 
+/* =========================================================
+   Datos guardados (ajustes, historial, marcadores…) en un JSON
+   ========================================================= */
+const DATA_FILE = path.join(app.getPath("userData"), "limbo-data.json");
+const DEFAULTS = {
+  settings: {
+    source: "directo",        // directo | nube
+    region: "es",             // es | global
+    safe: "moderado",         // estricto | moderado | desactivado
+    newTab: false,            // abrir resultados en pestaña nueva
+    mixed: true,              // imágenes y vídeos dentro de "Todo"
+    city: "Murcia",           // ciudad por defecto para el tiempo
+    history: true,            // guardar historial de navegación
+    adblock: true,            // bloquear anuncios y rastreadores
+    darkWeb: true,            // pedir a las webs su modo oscuro
+    restore: true,            // reabrir las pestañas de la última vez
+    suggest: true,            // sugerencias al escribir
+  },
+  history: [], bookmarks: [], blocked: [], raised: [], session: [], searches: [],
+};
+let DB;
+try { DB = JSON.parse(fs.readFileSync(DATA_FILE, "utf8")); } catch { DB = {}; }
+for (const k in DEFAULTS) if (DB[k] === undefined) DB[k] = JSON.parse(JSON.stringify(DEFAULTS[k]));
+DB.settings = { ...DEFAULTS.settings, ...DB.settings };
+let saveT;
+const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { fs.writeFileSync(DATA_FILE + ".tmp", JSON.stringify(DB)); fs.renameSync(DATA_FILE + ".tmp", DATA_FILE); } catch {} }, 400); };
+app.on("will-quit", () => { clearTimeout(saveT); try { fs.writeFileSync(DATA_FILE, JSON.stringify(DB)); } catch {} });
+function broadcast(ch, ...a) { for (const w of require("electron").webContents.getAllWebContents()) { try { w.send(ch, ...a); } catch {} } }
+
+/* =========================================================
+   Seguridad: solo las páginas propias de Limbo usan estas funciones
+   ========================================================= */
+const isInternal = e => { const u = (e.senderFrame && e.senderFrame.url) || (e.sender && e.sender.getURL()) || ""; return u.startsWith(CORE_URL); };
+const guard = fn => async (e, ...a) => { if (!isInternal(e)) throw new Error("no permitido"); return fn(e, ...a); };
+
+/* =========================================================
+   Búsquedas directas: Limbo pide los datos él mismo
+   ========================================================= */
+const ALLOW = [
+  /(^|\.)yahoo\.com$/, /(^|\.)bing\.com$/, /(^|\.)bing\.net$/, /(^|\.)duckduckgo\.com$/, /^www\.youtube\.com$/,
+  /(^|\.)wikipedia\.org$/, /(^|\.)wiktionary\.org$/, /(^|\.)wikimedia\.org$/, /^www\.wikidata\.org$/,
+  /(^|\.)open-meteo\.com$/, /^api\.frankfurter\.app$/, /^news\.google\.com$/, /^r\.jina\.ai$/,
+  /^api\.github\.com$/, /^registry\.npmjs\.org$/, /^api\.npmjs\.org$/, /^pypi\.org$/, /^api\.coingecko\.com$/,
+  /^api\.mymemory\.translated\.net$/, /^wiby\.me$/, /^archive\.org$/, /^api\.ipify\.org$/, /^ipapi\.co$/,
+];
+const privateHost = h => /^(localhost|.*\.local|.*\.internal|0\.0\.0\.0|\[?::1\]?)$/i.test(h) ||
+  /^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h);
+let searchSes;
+function decode(buf, type) {
+  const cs = (/charset=([\w-]+)/i.exec(type || "") || [])[1] || "utf-8";
+  try { return new TextDecoder(cs).decode(buf); } catch { return new TextDecoder().decode(buf); }
+}
+async function rawFetch(url, { method = "GET", headers = {}, body, timeout = 15000 } = {}) {
+  const r = await Promise.race([
+    searchSes.fetch(url, { method, body, redirect: "follow", headers: { "Accept-Language": "es-ES,es;q=0.9,en;q=0.6", ...headers } }),
+    new Promise((_, no) => setTimeout(() => no(new Error("tiempo de espera agotado")), timeout)),
+  ]);
+  const buf = await r.arrayBuffer();
+  if (buf.byteLength > 8e6) throw new Error("respuesta demasiado grande");
+  return { status: r.status, url: r.url, type: r.headers.get("content-type") || "", text: decode(buf, r.headers.get("content-type")) };
+}
+// Yahoo (Europa) a veces pide aceptar cookies antes de buscar: se rechazan solas
+async function passConsent(res) {
+  if (!/consent\.(yahoo|youtube|google)\.com/.test(res.url)) return null;
+  const form = (/<form[^>]*method="?post"?[^>]*>([\s\S]*?)<\/form>/i.exec(res.text) || [])[0];
+  if (!form) return null;
+  const action = (/action="([^"]*)"/i.exec(form) || [])[1] || res.url;
+  const fields = new URLSearchParams();
+  for (const m of form.matchAll(/<input[^>]*type="hidden"[^>]*>/gi)) {
+    const n = (/name="([^"]+)"/.exec(m[0]) || [])[1], v = (/value="([^"]*)"/.exec(m[0]) || [])[1] || "";
+    if (n) fields.append(n, v.replace(/&amp;/g, "&"));
+  }
+  fields.append("reject", "reject");
+  return rawFetch(new URL(action.replace(/&amp;/g, "&"), res.url).href, { method: "POST", body: fields.toString(), headers: { "Content-Type": "application/x-www-form-urlencoded" } });
+}
+ipcMain.handle("limbo:fetch", guard(async (_e, { url, headers, any, method, body }) => {
+  const u = new URL(url);
+  if (u.protocol !== "https:" && !(any && u.protocol === "http:")) throw new Error("dirección no permitida");
+  if (!(ALLOW.some(r => r.test(u.hostname)) || (any && !privateHost(u.hostname)))) throw new Error("sitio no permitido: " + u.hostname);
+  let res = await rawFetch(url, { headers, method, body });
+  const after = await passConsent(res).catch(() => null);
+  if (after) res = /consent\./.test(after.url) ? after : await rawFetch(url, { headers });
+  return res;
+}));
+
+/* =========================================================
+   Almacén: ajustes, historial, marcadores, sitios bloqueados…
+   ========================================================= */
+ipcMain.handle("limbo:get", guard((_e, key) => key ? DB[key] : DB));
+ipcMain.handle("limbo:set", guard((_e, key, value) => {
+  if (!(key in DEFAULTS)) throw new Error("clave desconocida");
+  DB[key] = key === "settings" ? { ...DB.settings, ...value } : value;
+  save();
+  if (key === "settings") applySettings();
+  broadcast("limbo:changed", key);
+  return DB[key];
+}));
+function addHistory(url, title) {
+  if (!DB.settings.history || !/^https?:/.test(url)) return;
+  const now = Date.now(), last = DB.history[0];
+  if (last && last.url === url) { last.title = title || last.title; last.t = now; }
+  else DB.history.unshift({ url, title: title || "", t: now });
+  if (DB.history.length > 6000) DB.history.length = 6000;
+  save();
+}
+ipcMain.on("limbo:visit", (e, url, title, incognito) => { if (isInternal(e) && !incognito) addHistory(url, title); });
+ipcMain.on("limbo:session", (e, urls) => { if (isInternal(e)) { DB.session = urls.slice(0, 40); save(); } });
+ipcMain.on("limbo:search-log", (e, q) => {
+  if (!isInternal(e) || !DB.settings.history || !q) return;
+  DB.searches = [q, ...DB.searches.filter(x => x !== q)].slice(0, 200); save();
+});
+
+// Contenido de una página para el modo lectura (lo pasa la barra a la página de lectura)
+const handoff = new Map();
+ipcMain.handle("limbo:handoff-put", guard((_e, data) => { const id = Math.random().toString(36).slice(2); handoff.set(id, data); setTimeout(() => handoff.delete(id), 10 * 60e3); return id; }));
+ipcMain.handle("limbo:handoff-take", guard((_e, id) => handoff.get(id) || null));
+ipcMain.on("limbo:open-tab", (e, url, focus = true) => { if (isInternal(e)) send("open-tab", url, focus); });
+ipcMain.on("limbo:navigate-shell", (e, cmd, arg) => { if (isInternal(e)) send("cmd", cmd, arg); });
+ipcMain.handle("limbo:open-external-folder", guard(() => shell.openPath(app.getPath("downloads"))));
+ipcMain.handle("limbo:save-capture", guard(async (_e, dataUrl, name) => {
+  const file = path.join(app.getPath("downloads"), name);
+  fs.writeFileSync(file, Buffer.from(dataUrl.split(",")[1], "base64"));
+  return file;
+}));
+
+/* =========================================================
+   Bloqueador de anuncios y rastreadores (por dominios)
+   ========================================================= */
+const BUILTIN_ADS = ["doubleclick.net", "googlesyndication.com", "googleadservices.com", "google-analytics.com", "googletagmanager.com",
+  "adservice.google.com", "adnxs.com", "criteo.com", "criteo.net", "taboola.com", "outbrain.com", "scorecardresearch.com", "quantserve.com",
+  "amazon-adsystem.com", "adsrvr.org", "rubiconproject.com", "pubmatic.com", "openx.net", "casalemedia.com", "moatads.com",
+  "hotjar.com", "mixpanel.com", "segment.io", "facebook.net", "ads-twitter.com", "ads.linkedin.com", "bat.bing.com", "smartadserver.com",
+  "teads.tv", "yieldmo.com", "media.net", "zedo.com", "adform.net", "3lift.com", "sharethrough.com", "onetag-sys.com", "seedtag.com"];
+let adHosts = new Set(BUILTIN_ADS);
+const blockedCount = new Map();  // webContentsId → nº bloqueados
+const ADS_FILE = path.join(app.getPath("userData"), "adblock-hosts.txt");
+async function loadAdList() {
+  try {
+    const st = fs.existsSync(ADS_FILE) ? fs.statSync(ADS_FILE) : null;
+    if (!st || Date.now() - st.mtimeMs > 7 * 864e5) {
+      const r = await rawFetch("https://pgl.yoyo.org/adservers/serverlist.php?hostformat=nohtml&showintro=0&mimetype=plaintext", { timeout: 20000 });
+      if (r.status === 200 && r.text.length > 1000) fs.writeFileSync(ADS_FILE, r.text);
+    }
+    const list = fs.readFileSync(ADS_FILE, "utf8").split(/\r?\n/).map(s => s.trim()).filter(s => s && !s.startsWith("#"));
+    adHosts = new Set([...BUILTIN_ADS, ...list]);
+  } catch {}
+}
+function isAd(host) {
+  for (let h = host; h.includes("."); h = h.slice(h.indexOf(".") + 1)) if (adHosts.has(h)) return true;
+  return false;
+}
+function attachAdblock(ses) {
+  ses.webRequest.onBeforeRequest({ urls: ["http://*/*", "https://*/*"] }, (d, cb) => {
+    if (!DB.settings.adblock || d.resourceType === "mainFrame") return cb({});
+    let host = ""; try { host = new URL(d.url).hostname; } catch {}
+    if (host && isAd(host)) {
+      const id = d.webContentsId; if (id) { const n = (blockedCount.get(id) || 0) + 1; blockedCount.set(id, n); send("blocked", id, n); }
+      return cb({ cancel: true });
+    }
+    cb({});
+  });
+}
+
+/* =========================================================
+   Ajustes que afectan al navegador entero
+   ========================================================= */
+function applySettings() {
+  nativeTheme.themeSource = DB.settings.darkWeb ? "dark" : "system";
+}
+
+/* =========================================================
+   Ventana
+   ========================================================= */
 function createWindow() {
   win = new BrowserWindow({
     width: 1320, height: 860, minWidth: 640, minHeight: 420,
-    backgroundColor: "#0e0e10", title: "Limbo",
+    backgroundColor: "#0b0b0d", title: "Limbo",
     icon: nativeImage.createFromPath(path.join(__dirname, "icon.png")),
     titleBarStyle: "hidden",
-    titleBarOverlay: { color: "#0e0e10", symbolColor: "#9a9aa1", height: 40 },
+    titleBarOverlay: { color: "#0b0b0d", symbolColor: "#8d8d94", height: 40 },
     webPreferences: { preload: path.join(__dirname, "preload.js"), webviewTag: true, contextIsolation: true, sandbox: false },
   });
   win.setMenu(null);
   win.loadFile(path.join(__dirname, "shell.html"));
   win.on("enter-full-screen", () => send("win-fullscreen", true));
   win.on("leave-full-screen", () => send("win-fullscreen", false));
+  // Las pestañas reciben un pequeño "puente" que solo funciona en las páginas propias de Limbo
+  win.webContents.on("will-attach-webview", (_e, wp, params) => {
+    wp.preload = path.join(__dirname, "page-preload.js");
+    wp.contextIsolation = true; wp.nodeIntegration = false; wp.sandbox = true;
+    delete wp.preloadURL;
+    if (params.partition && !/^(persist:limbo|incognito)$/.test(params.partition)) params.partition = "persist:limbo";
+  });
 }
 
 // Atajos de teclado: funcionan tanto en la barra como dentro de las webs
@@ -31,19 +213,30 @@ function shortcut(input) {
   if (input.type !== "keyDown") return null;
   const c = input.control || input.meta, k = input.key.toLowerCase();
   if (c && input.shift && k === "t") return "reopen";
+  if (c && input.shift && k === "n") return "incognito";
+  if (c && input.shift && k === "p") return "palette";
+  if (c && input.shift && k === "s") return "capture";
   if (c && k === "t") return "new-tab";
   if (c && k === "w") return "close-tab";
-  if (c && (k === "l" || k === "k")) return "focus-address";
+  if (c && (k === "l" || k === "e")) return "focus-address";
+  if (c && k === "k") return "palette";
   if (c && k === "r" || k === "f5") return "reload";
   if (c && k === "f") return "find";
+  if (c && k === "d") return "bookmark";
+  if (c && k === "h") return "history";
+  if (c && input.shift && k === "o") return "bookmarks";
+  if (c && k === "j") return "downloads";
   if (c && k === "tab") return input.shift ? "prev-tab" : "next-tab";
   if (c && (k === "+" || k === "=")) return "zoom-in";
   if (c && k === "-") return "zoom-out";
   if (c && k === "0") return "zoom-reset";
+  if (c && k === ",") return "settings";
   if (input.alt && k === "arrowleft") return "back";
   if (input.alt && k === "arrowright") return "forward";
   if (input.alt && k === "home") return "home";
   if (k === "f11") return "fullscreen";
+  if (k === "f9") return "reader";
+  if (k === "f12") return "devtools";
   if (k === "escape") return "escape";
   if (c && /^[1-9]$/.test(k)) return "tab-" + k;
   return null;
@@ -60,6 +253,7 @@ app.on("web-contents-created", (_e, contents) => {
   });
 
   if (contents.getType() !== "webview") return;
+  contents.on("did-navigate", () => { blockedCount.set(contents.id, 0); send("blocked", contents.id, 0); });
 
   // Enlaces que abren ventana nueva → pestaña nueva dentro de Limbo
   contents.setWindowOpenHandler(({ url, disposition }) => {
@@ -69,25 +263,40 @@ app.on("web-contents-created", (_e, contents) => {
 
   // Menú del botón derecho
   contents.on("context-menu", (_e, p) => {
+    const internal = contents.getURL().startsWith(CORE_URL);
     const t = [];
-    if (p.linkURL) t.push(
+    if (p.linkURL && /^https?:/.test(p.linkURL)) t.push(
       { label: "Abrir enlace en pestaña nueva", click: () => send("open-tab", p.linkURL, false) },
+      { label: "Abrir enlace en pestaña de incógnito", click: () => send("cmd", "incognito", p.linkURL) },
       { label: "Copiar dirección del enlace", click: () => clipboard.writeText(p.linkURL) }, { type: "separator" });
     if (p.mediaType === "image" && p.srcURL) t.push(
       { label: "Abrir imagen en pestaña nueva", click: () => send("open-tab", p.srcURL, true) },
       { label: "Guardar imagen como…", click: () => contents.downloadURL(p.srcURL) },
-      { label: "Copiar imagen", click: () => contents.copyImageAt(p.x, p.y) }, { type: "separator" });
+      { label: "Copiar imagen", click: () => contents.copyImageAt(p.x, p.y) },
+      { label: "Buscar esta imagen en la web", click: () => send("open-tab", "https://www.bing.com/images/search?view=detailv2&iss=sbi&q=imgurl:" + encodeURIComponent(p.srcURL), true) },
+      { type: "separator" });
+    if (p.mediaType === "video") t.push(
+      { label: "Ver en ventana flotante", click: () => contents.executeJavaScript(`(()=>{const v=[...document.querySelectorAll('video')].find(v=>!v.paused)||document.querySelector('video');v&&v.requestPictureInPicture&&v.requestPictureInPicture().catch(()=>{})})()`, true) },
+      { type: "separator" });
     if (p.isEditable) t.push({ role: "undo", label: "Deshacer" }, { role: "redo", label: "Rehacer" }, { type: "separator" },
       { role: "cut", label: "Cortar" }, { role: "copy", label: "Copiar" }, { role: "paste", label: "Pegar" }, { role: "selectAll", label: "Seleccionar todo" });
-    else if (p.selectionText) t.push({ role: "copy", label: "Copiar" },
-      { label: `Buscar «${p.selectionText.trim().slice(0, 30)}» en Limbo`, click: () => send("search-tab", p.selectionText.trim()) });
+    else if (p.selectionText) {
+      const s = p.selectionText.trim().replace(/\s+/g, " ");
+      t.push({ role: "copy", label: "Copiar" },
+        { label: `Buscar «${s.slice(0, 28)}${s.length > 28 ? "…" : ""}»`, click: () => send("search-tab", s) },
+        { label: "Traducir al español", click: () => send("search-tab", "traducir " + s.slice(0, 450) + " al español") });
+    }
     if (!p.isEditable) {
       if (t.length && t[t.length - 1].type !== "separator") t.push({ type: "separator" });
       t.push(
         { label: "Atrás", enabled: contents.navigationHistory.canGoBack(), click: () => contents.navigationHistory.goBack() },
         { label: "Adelante", enabled: contents.navigationHistory.canGoForward(), click: () => contents.navigationHistory.goForward() },
-        { label: "Recargar", click: () => contents.reload() }, { type: "separator" },
-        { label: "Inspeccionar", click: () => contents.inspectElement(p.x, p.y) });
+        { label: "Recargar", click: () => contents.reload() });
+      if (!internal) t.push({ type: "separator" },
+        { label: "Modo lectura", click: () => send("cmd", "reader") },
+        { label: "Traducir página", click: () => send("cmd", "translate") },
+        { label: "Captura de pantalla", click: () => send("cmd", "capture") });
+      t.push({ type: "separator" }, { label: "Inspeccionar", click: () => contents.inspectElement(p.x, p.y) });
     }
     Menu.buildFromTemplate(t).popup({ window: win });
   });
@@ -97,20 +306,40 @@ ipcMain.on("set-fullscreen", (_e, on) => win && win.setFullScreen(!!on));
 ipcMain.on("toggle-fullscreen", () => win && win.setFullScreen(!win.isFullScreen()));
 ipcMain.on("set-title", (_e, t) => win && win.setTitle(t ? `${t} — Limbo` : "Limbo"));
 ipcMain.on("clear-data", async () => {
-  await session.fromPartition("persist:limbo").clearStorageData();
-  await session.fromPartition("persist:limbo").clearCache();
+  for (const p of ["persist:limbo", "persist:limbo-search"]) {
+    await session.fromPartition(p).clearStorageData();
+    await session.fromPartition(p).clearCache();
+  }
   send("data-cleared");
 });
 
-// Descargas: aviso en la barra
+// Descargas: aviso en la barra y lista
+const downloads = [];
+ipcMain.handle("limbo:downloads", guard(() => downloads));
+ipcMain.on("limbo:show-file", (e, p) => { if (isInternal(e) && downloads.some(d => d.path === p)) shell.showItemInFolder(p); });
+ipcMain.on("limbo:open-file", (e, p) => { if (isInternal(e) && downloads.some(d => d.path === p && d.state === "completed")) shell.openPath(p); });
+
 app.whenReady().then(() => {
-  const ses = session.fromPartition("persist:limbo");
-  ses.setUserAgent(UA);
-  ses.setPermissionRequestHandler((_wc, perm, cb) => cb(["fullscreen", "clipboard-sanitized-write", "media", "pointerLock"].includes(perm)));
-  ses.on("will-download", (_e, item) => {
-    send("download", { name: item.getFilename(), state: "start" });
-    item.once("done", (_ev, state) => send("download", { name: item.getFilename(), state, path: item.getSavePath() }));
-  });
+  searchSes = session.fromPartition("persist:limbo-search");
+  searchSes.setUserAgent(UA);
+  // YouTube en Europa pide aceptar cookies: se indica "rechazar" para poder buscar vídeos
+  searchSes.cookies.set({ url: "https://www.youtube.com", name: "SOCS", value: "CAI", domain: ".youtube.com", secure: true, expirationDate: Date.now() / 1000 + 3e7 }).catch(() => {});
+
+  for (const name of ["persist:limbo", "incognito"]) {
+    const ses = session.fromPartition(name);
+    ses.setUserAgent(UA);
+    ses.setPermissionRequestHandler((_wc, perm, cb) => cb(["fullscreen", "clipboard-sanitized-write", "media", "pointerLock", "geolocation", "notifications"].includes(perm) && (perm !== "notifications")));
+    attachAdblock(ses);
+    ses.on("will-download", (_e, item) => {
+      const d = { name: item.getFilename(), state: "progressing", path: "", total: item.getTotalBytes(), got: 0, t: Date.now() };
+      downloads.unshift(d); if (downloads.length > 50) downloads.length = 50;
+      send("download", { ...d, state: "start" });
+      item.on("updated", () => { d.got = item.getReceivedBytes(); d.path = item.getSavePath(); send("download-progress", { ...d }); });
+      item.once("done", (_ev, state) => { d.state = state; d.path = item.getSavePath(); d.got = item.getReceivedBytes(); send("download", { ...d }); });
+    });
+  }
+  applySettings();
+  loadAdList();
   createWindow();
 });
 

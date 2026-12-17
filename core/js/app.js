@@ -1,0 +1,545 @@
+"use strict";
+/* Limbo — página de inicio, resultados y páginas internas */
+
+const EXT = {
+  "!g": "https://www.google.com/search?q=", "!b": "https://search.brave.com/search?q=", "!ddg": "https://duckduckgo.com/?q=", "!bing": "https://www.bing.com/search?q=",
+  "!sp": "https://www.startpage.com/do/search?q=", "!yt": "https://www.youtube.com/results?search_query=", "!w": "https://es.wikipedia.org/w/index.php?search=",
+  "!wen": "https://en.wikipedia.org/w/index.php?search=", "!gh": "https://github.com/search?q=", "!so": "https://stackoverflow.com/search?q=", "!mdn": "https://developer.mozilla.org/es/search?q=",
+  "!a": "https://www.amazon.es/s?k=", "!r": "https://www.reddit.com/search/?q=", "!maps": "https://www.google.com/maps/search/", "!osm": "https://www.openstreetmap.org/search?query=",
+  "!rae": "https://dle.rae.es/", "!wr": "https://www.wordreference.com/es/en/translation.asp?spen=", "!imdb": "https://www.imdb.com/find/?q=", "!fa": "https://www.filmaffinity.com/es/search.php?stext=",
+  "!x": "https://x.com/search?q=", "!tw": "https://x.com/search?q=", "!ig": "https://www.instagram.com/explore/search/keyword/?q=", "!tt": "https://www.tiktok.com/search?q=", "!sc": "https://scholar.google.com/scholar?q=",
+  "!arxiv": "https://arxiv.org/search/?searchtype=all&query=", "!npm": "https://www.npmjs.com/search?q=", "!pypi": "https://pypi.org/search/?q=", "!wa": "https://www.wolframalpha.com/input?i=",
+  "!ia": "https://web.archive.org/web/*/", "!spotify": "https://open.spotify.com/search/", "!twitch": "https://www.twitch.tv/search?term=", "!wallapop": "https://es.wallapop.com/app/search?keywords=",
+  "!vinted": "https://www.vinted.es/catalog?search_text=", "!ali": "https://es.aliexpress.com/w/wholesale-", "!trad": "https://translate.google.com/?sl=auto&tl=es&text=", "!deepl": "https://www.deepl.com/translator#auto/es/",
+};
+const SVG_SEARCH = ICON.search;
+let cur = null;           // búsqueda actual
+let ctl = 0;              // contador para descartar respuestas viejas
+let IMGS = [];            // imágenes del visor
+let sel = -1;             // resultado seleccionado con el teclado
+
+/* ---------- arranque ---------- */
+document.addEventListener("DOMContentLoaded", async () => {
+  await loadSettings();
+  if (API) API.onChanged(async k => { if (k === "settings" || k === "blocked" || k === "raised") await loadSettings(); });
+  window.addEventListener("hashchange", route);
+  document.addEventListener("keydown", keys);
+  document.addEventListener("click", e => {
+    const q = e.target.closest("[data-q]"); if (q) { e.preventDefault(); search(q.dataset.q, q.dataset.t); return; }
+    const m = $(".menu"); if (m && !e.target.closest(".menu")) m.remove();
+  });
+  route();
+});
+
+function params() { return new URLSearchParams(location.hash.slice(1)); }
+function go(o) {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(o)) if (v !== undefined && v !== "" && v !== null && !(k === "t" && v === "web") && !(k === "p" && v === 1)) p.set(k, v);
+  const h = p.toString(); if (location.hash.slice(1) === h) route(); else location.hash = h;
+}
+function search(q, t) {
+  q = (q || "").trim(); if (!q) return;
+  const words = q.split(/\s+/), bang = words.find(w => EXT[w.toLowerCase()]);
+  if (bang) { const rest = words.filter(w => w !== bang).join(" "); location.href = EXT[bang.toLowerCase()] + encodeURIComponent(rest); return; }
+  if (/^(https?|file):\/\//i.test(q) || (/^[\w-]+(\.[\w-]+)+(:\d+)?(\/\S*)?$/.test(q) && !/\s/.test(q) && !/^\d+([.,]\d+)?$/.test(q))) { location.href = /^[a-z]+:\/\//i.test(q) ? q : "https://" + q; return; }
+  if (API) API.logSearch(q);
+  const p = params(); const keep = cur && cur.q !== q ? {} : Object.fromEntries([...p].filter(([k]) => !["q", "p"].includes(k)));
+  go({ ...keep, q, t: t || p.get("t") || "web" });
+}
+
+function route() {
+  const p = params(); closeOverlays();
+  const page = [...p.keys()][0] || "";
+  if (["ajustes", "historial", "marcadores", "descargas"].includes(page)) return renderPage(page);
+  if (p.get("lector") || p.get("id")) return renderReader(p.get("id"), p.get("u"));
+  const q = p.get("q");
+  if (!q) return renderStart();
+  cur = { q, t: p.get("t") || "web", f: { time: p.get("time") || "", lens: p.get("lens") || "", size: p.get("size") || "", color: p.get("color") || "", itype: p.get("itype") || "", dur: p.get("dur") || "", sort: p.get("sort") || "" } };
+  renderSerp();
+}
+
+/* =========================================================
+   Caja de búsqueda con sugerencias (historial + Bing)
+   ========================================================= */
+function attachSuggest(form, input, onPick) {
+  let box = null, items = [], idx = -1, tm, seq = 0;
+  const close = () => { if (box) box.remove(); box = null; form.classList.remove("open"); idx = -1; };
+  const paint = (list, q) => {
+    close(); items = list; if (!list.length) return;
+    box = document.createElement("div"); box.className = "sug";
+    const hi = s => { const i = s.toLowerCase().indexOf(q.toLowerCase()); return i === 0 && q ? esc(s.slice(0, q.length)) + "<b>" + esc(s.slice(q.length)) + "</b>" : esc(s); };
+    box.innerHTML = list.map((s, i) => `<div data-i="${i}">${s.h ? ICON.clock : SVG_SEARCH}<span class="t">${hi(s.q)}</span>${s.h ? `<span class="x" data-del="${i}">quitar</span>` : ""}</div>`).join("");
+    form.appendChild(box); form.classList.add("open");
+    box.onmousedown = async e => {
+      e.preventDefault();
+      const d = e.target.closest("[data-del]");
+      if (d) { const s = items[+d.dataset.del]; const all = (await API.get("searches")).filter(x => x !== s.q); await API.set("searches", all); input.dispatchEvent(new Event("input")); return; }
+      const el = e.target.closest("[data-i]"); if (el) { input.value = items[+el.dataset.i].q; close(); onPick(input.value); }
+    };
+  };
+  const load = async () => {
+    const q = input.value.trim(), my = ++seq;
+    let hist = [];
+    try { if (API && SET.history) hist = (await API.get("searches")).filter(s => !q || (s.toLowerCase().startsWith(q.toLowerCase()) && s !== q)).slice(0, q ? 3 : 6).map(s => ({ q: s, h: 1 })); } catch {}
+    if (my !== seq) return;
+    if (!q) { paint(hist, q); return; }
+    paint(hist, q);
+    if (!SET.suggest || /^[a-z]+:\/\//i.test(q)) return;
+    try { const s = await suggest(q); if (my !== seq || document.activeElement !== input) return; paint([...hist, ...s.filter(x => !hist.some(h => h.q === x) && x !== q).map(x => ({ q: x }))].slice(0, 9), q); } catch {}
+  };
+  input.addEventListener("input", () => { form.classList.toggle("has", !!input.value); clearTimeout(tm); tm = setTimeout(load, 110); });
+  input.addEventListener("focus", () => { if (!input.value) load(); });
+  input.addEventListener("blur", () => setTimeout(close, 120));
+  input.addEventListener("keydown", e => {
+    if (!box) return;
+    const n = items.length;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault(); idx = e.key === "ArrowDown" ? (idx + 1) % n : (idx - 1 + n) % n;
+      $$("[data-i]", box).forEach((d, i) => d.classList.toggle("on", i === idx)); input.value = items[idx].q;
+    } else if (e.key === "Escape") close();
+  });
+  form.addEventListener("submit", e => { e.preventDefault(); close(); onPick(input.value); });
+  const clr = $(".clear", form); if (clr) clr.onclick = () => { input.value = ""; form.classList.remove("has"); input.focus(); load(); };
+  form.classList.toggle("has", !!input.value);
+}
+const sboxHTML = (id, ph, val = "") => `<form class="sbox" id="${id}f" autocomplete="off">${SVG_SEARCH}<input id="${id}" placeholder="${esc(ph)}" value="${esc(val)}" spellcheck="false"><button type="button" class="clear" title="Borrar">${ICON.x}</button></form>`;
+
+/* =========================================================
+   Inicio
+   ========================================================= */
+async function renderStart() {
+  cur = null; document.title = "Nueva pestaña";
+  document.body.innerHTML = `<div id="start"><div class="logo">limbo<i>_</i></div>${sboxHTML("sq", "Busca o escribe una dirección")}<div class="tiles" id="tiles"></div>
+    <div class="starthint"><b>!yt</b> youtube · <b>!w</b> wikipedia · <b>!g</b> google · <b>Ctrl K</b> comandos · <b>Ctrl ,</b> ajustes</div></div>`;
+  const inp = $("#sq"); attachSuggest($("#sqf"), inp, v => search(v)); setTimeout(() => inp.focus(), 30);
+  if (!API) return;
+  const [hist, s] = await Promise.all([API.get("history"), API.get("settings")]);
+  const hidden = new Set(s.hiddenTiles || []), cnt = new Map(), since = Date.now() - 60 * 864e5;
+  for (const h of hist) { if (h.t < since) break; const k = host(h.url); if (!k || hidden.has(k)) continue; const c = cnt.get(k) || { n: 0, url: "https://" + new URL(h.url).hostname + "/", title: "" }; c.n++; cnt.set(k, c); }
+  const top = [...cnt.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, 8);
+  const defaults = ["youtube.com", "es.wikipedia.org", "github.com", "elpais.com"].filter(h => !hidden.has(h) && !cnt.has(h)).map(h => [h, { url: "https://" + (h.includes(".") && h.split(".").length > 2 ? h : "www." + h) + "/" }]);
+  const list = [...top, ...defaults].slice(0, 8);
+  $("#tiles").innerHTML = list.map(([h, c]) => `<a class="tile" href="${esc(c.url)}"><button class="rm" data-h="${esc(h)}" title="Quitar">×</button><span class="ic">${favIMG(c.url, "x").replace('class="x"', 'style="display:contents"')}</span><span>${esc(siteName(c.url) || h)}</span></a>`).join("");
+  $$(".tile .rm").forEach(b => b.onclick = async e => { e.preventDefault(); e.stopPropagation(); const st = await API.get("settings"); await API.set("settings", { hiddenTiles: [...(st.hiddenTiles || []), b.dataset.h] }); renderStart(); });
+}
+
+/* =========================================================
+   Resultados
+   ========================================================= */
+const TABS = [["web", "Todo", ICON.web], ["images", "Imágenes", ICON.img], ["videos", "Vídeos", ICON.play], ["news", "Noticias", ICON.news], ["wiki", "Wikipedia", ICON.book]];
+const TOOLS = {
+  web: [["time", "Fecha", [["", "Cualquier fecha"], ["d", "Último día"], ["w", "Última semana"], ["m", "Último mes"]]],
+    ["lens", "Lente", [["", "Sin lente"], ...Object.entries(LENSES).map(([k, v]) => [k, v.name])]]],
+  images: [["size", "Tamaño", [["", "Cualquier tamaño"], ["large", "Grande"], ["medium", "Mediano"], ["small", "Pequeño"], ["wallpaper", "Fondo de pantalla"]]],
+    ["color", "Color", [["", "Cualquier color"], ["color", "En color"], ["bw", "Blanco y negro"]]],
+    ["itype", "Tipo", [["", "Cualquier tipo"], ["photo", "Foto"], ["clipart", "Ilustración"], ["linedrawing", "Dibujo"], ["animatedgif", "GIF animado"], ["transparent", "Fondo transparente"]]],
+    ["time", "Fecha", [["", "Cualquier fecha"], ["d", "Último día"], ["w", "Última semana"], ["m", "Último mes"], ["y", "Último año"]]]],
+  videos: [["dur", "Duración", [["", "Cualquier duración"], ["short", "Menos de 4 min"], ["medium", "4–20 min"], ["long", "Más de 20 min"]]],
+    ["time", "Fecha", [["", "Cualquier fecha"], ["d", "Hoy"], ["w", "Esta semana"], ["m", "Este mes"], ["y", "Este año"]]]],
+  news: [["time", "Fecha", [["", "Cualquier fecha"], ["d", "Últimas 24 h"], ["w", "Última semana"], ["m", "Último mes"]]],
+    ["sort", "Orden", [["", "Más relevantes"], ["date", "Más recientes"]]]],
+  wiki: [],
+};
+function renderSerp() {
+  const my = ++ctl; sel = -1;
+  document.title = cur.q;
+  const tools = TOOLS[cur.t] || [], active = tools.some(([k]) => cur.f[k]);
+  document.body.innerHTML = `<div id="serp"><div class="head"><div class="row1">${sboxHTML("hq", "Buscar", cur.q)}</div>
+    <div class="tabs">${TABS.map(([k, n, ic]) => `<button class="tab ${k === cur.t ? "on" : ""}" data-tab="${k}">${ic}${n}</button>`).join("")}<span class="sp"></span>
+    ${tools.length ? `<button class="tools-btn ${active ? "on" : ""}" id="tb">${ICON.sliders}Herramientas</button>` : ""}</div>
+    <div class="tools ${active ? "" : "hide"}" id="tools">${tools.map(([k, label, opts]) => { const v = cur.f[k]; const o = opts.find(x => x[0] === v) || opts[0];
+      return `<label class="chip ${v ? "set" : ""}">${esc(v ? o[1] : label)} <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m6 9 6 6 6-6"/></svg><select data-f="${k}">${opts.map(([a, b]) => `<option value="${a}" ${a === v ? "selected" : ""}>${esc(b)}</option>`).join("")}</select></label>`; }).join("")}
+      ${active ? `<button class="chip" id="treset">Quitar filtros</button>` : ""}</div></div>
+    <div class="body ${cur.t === "web" || cur.t === "wiki" ? "" : "full"}" id="body"><main id="main"></main>${cur.t === "web" ? `<aside class="side" id="side"></aside>` : ""}</div></div><div id="pv"></div>`;
+  attachSuggest($("#hqf"), $("#hq"), v => search(v));
+  $$(".tab").forEach(b => b.onclick = () => go({ q: cur.q, t: b.dataset.tab }));
+  if ($("#tb")) $("#tb").onclick = () => { $("#tools").classList.toggle("hide"); $("#tb").classList.toggle("on"); };
+  $$("#tools select").forEach(s => s.onchange = () => go({ q: cur.q, t: cur.t, ...cur.f, [s.dataset.f]: s.value }));
+  if ($("#treset")) $("#treset").onclick = () => go({ q: cur.q, t: cur.t });
+  window.scrollTo(0, 0);
+  ({ web: renderWeb, images: renderImages, videos: renderVideos, news: renderNews, wiki: renderWiki }[cur.t] || renderWeb)(my);
+}
+const stale = my => my !== ctl;
+const skel = n => Array.from({ length: n }, (_, i) => `<div style="padding:14px 0 22px"><div style="display:flex;gap:11px;align-items:center;margin-bottom:10px"><div class="sk" style="width:28px;height:28px;border-radius:8px"></div><div><div class="sk" style="width:${110 + i * 13}px;height:10px;margin-bottom:6px"></div><div class="sk" style="width:${170 + i * 9}px;height:9px"></div></div></div><div class="sk" style="width:${72 - i * 4}%;height:17px;margin-bottom:10px"></div><div class="sk" style="width:96%;height:11px;margin-bottom:7px"></div><div class="sk" style="width:${58 + i * 5}%;height:11px"></div></div>`).join("");
+function errorBox(msg, retry) {
+  return `<div class="note"><div class="t">// sin resultados</div>${esc(msg)}<div class="row"><button class="btn" onclick="route()">Reintentar</button>
+    <a class="btn ghost" href="https://duckduckgo.com/?q=${encodeURIComponent(cur.q)}">DuckDuckGo ↗</a><a class="btn ghost" href="https://www.google.com/search?q=${encodeURIComponent(cur.q)}">Google ↗</a><a class="btn ghost" href="https://www.bing.com/search?q=${encodeURIComponent(cur.q)}">Bing ↗</a></div></div>`;
+}
+
+/* ---------- Todo ---------- */
+async function renderWeb(my) {
+  const main = $("#main"), side = $("#side");
+  main.innerHTML = `<div id="answers"></div><div id="res">${skel(6)}</div>`;
+  const ansP = runAnswers(cur.q, $("#answers"));
+  knowledge(cur.q).then(k => { if (!stale(my) && k) side.innerHTML = panelHTML(k); }).catch(() => {});
+  const extras = SET.mixed && !cur.f.lens ? {
+    images: imageSearch(cur.q, 1, { time: cur.f.time }).catch(() => []),
+    videos: videoSearch(cur.q, { time: cur.f.time }).catch(() => []),
+    news: newsSearch(cur.q, { time: cur.f.time }).catch(() => []),
+  } : null;
+  const t0 = performance.now();
+  let r;
+  try { r = await webSearch(cur.q, 1, cur.f); }
+  catch (e) {
+    if (stale(my)) return;
+    const had = await ansP;
+    let alt = []; try { alt = (await suggest(cur.q)).filter(s => norm(s) !== norm(cur.q)); } catch {}
+    $("#res").innerHTML = (alt.length ? `<div class="fix">¿Quisiste decir <a data-q="${esc(alt[0])}">${esc(alt[0])}</a>?</div>` : "") + (had ? "" : errorBox("No se han podido obtener resultados ahora mismo (" + e.message + "). Suele ser algo momentáneo."));
+    return;
+  }
+  if (stale(my)) return;
+  const secs = ((performance.now() - t0) / 1000).toFixed(2).replace(".", ",");
+  const st = { page: 1, seen: new Set(), n: 0, hidden: 0, done: false, loading: false };
+  const res = $("#res");
+  res.innerHTML = `<div class="meta"><span>${secs} s</span><span>fuente: ${esc(r.via)}</span>${cur.f.lens ? `<span>lente: ${esc(LENSES[cur.f.lens].name)}</span>` : ""}<span id="hidn"></span></div>` + (r.fix ? `<div class="fix">Mostrando resultados de <a data-q="${esc(r.fix)}">${esc(r.fix)}</a></div>` : "") + `<div id="list"></div><div id="more" class="loadmore"></div>`;
+  addResults(r.list, st);
+  // bloques de imágenes, vídeos y noticias intercalados, como en Google
+  if (extras) {
+    extras.images.then(imgs => { if (stale(my) || imgs.length < 4) return; const at = $$("#list .r")[1]; if (!at) return; IMGS = imgs; at.insertAdjacentHTML("afterend", imageStrip(imgs)); bindStrip(); });
+    extras.videos.then(v => { if (stale(my) || v.length < 3) return; const at = $$("#list .r")[4] || $$("#list .r").pop(); if (!at) return; at.insertAdjacentHTML("afterend", `<div class="blk"><div class="bh"><h4>${ICON.play}Vídeos</h4><a data-q="${esc(cur.q)}" data-t="videos">ver todos →</a></div><div class="vrow">${v.slice(0, 3).map(videoCard).join("")}</div></div>`); bindVideos(); });
+    extras.news.then(n => { if (stale(my)) return; const fresh = n.filter(x => Date.now() - x.date < 4 * 864e5); if (fresh.length < 3) return; const at = $$("#list .r")[7] || $$("#list .r").pop(); if (!at) return; at.insertAdjacentHTML("afterend", `<div class="blk"><div class="bh"><h4>${ICON.news}Noticias</h4><a data-q="${esc(cur.q)}" data-t="news">ver todas →</a></div><div class="newsrow">${fresh.slice(0, 3).map(x => `<a class="ncard" href="${esc(x.url)}"><div class="ns"><span>${esc(x.source)}</span><span>${esc(fmtDate(x.date))}</span></div><h3>${esc(x.title)}</h3></a>`).join("")}</div></div>`); });
+  }
+  // búsquedas relacionadas
+  suggest(cur.q).then(s => {
+    if (stale(my)) return; const rel = s.filter(x => norm(x) !== norm(cur.q)).slice(0, 8); if (!rel.length) return;
+    st.related = `<div class="related"><h4>Búsquedas relacionadas</h4><div class="grid">${rel.map(x => `<a data-q="${esc(x)}">${SVG_SEARCH}${esc(x)}</a>`).join("")}</div></div>`;
+    if (st.done) $("#more").outerHTML = st.related;
+  }).catch(() => {});
+  // más resultados al bajar (scroll infinito)
+  const io = new IntersectionObserver(async ents => {
+    if (!ents[0].isIntersecting || st.loading || st.done || stale(my)) return;
+    st.loading = true; $("#more").innerHTML = "cargando más resultados…";
+    try {
+      const nx = await webSearch(cur.q, st.page + 1, cur.f); if (stale(my)) return;
+      st.page++;
+      const before = st.n; $("#list").insertAdjacentHTML("beforeend", `<div class="pagebreak">página ${st.page}</div>`); addResults(nx.list, st);
+      if (st.n === before || st.page >= 10) throw 0;
+      $("#more").innerHTML = "";
+    } catch { st.done = true; const m = $("#more"); if (m) m.outerHTML = st.related || `<div class="loadmore">no hay más resultados</div>`; io.disconnect(); }
+    st.loading = false;
+  }, { rootMargin: "900px" });
+  io.observe($("#more"));
+}
+function addResults(list, st) {
+  const out = [];
+  for (const r of list) {
+    if (st.seen.has(r.url)) continue; st.seen.add(r.url);
+    const h = host(r.url);
+    if (BLOCKED.some(b => h === b || h.endsWith("." + b))) { st.hidden++; continue; }
+    r.raised = RAISED.some(b => h === b || h.endsWith("." + b));
+    out.push(r);
+  }
+  out.sort((a, b) => (b.raised ? 1 : 0) - (a.raised ? 1 : 0));
+  st.n += out.length;
+  $("#list").insertAdjacentHTML("beforeend", out.map(resultHTML).join(""));
+  if (st.hidden) $("#hidn").innerHTML = `<a href="#ajustes">${st.hidden} ocultos por tus sitios bloqueados</a>`;
+}
+function resultHTML(r) {
+  const tgt = SET.newTab ? ` target="_blank"` : "";
+  return `<article class="r" data-url="${esc(r.url)}">
+    <div class="src">${favIMG(r.url)}<div style="min-width:0"><div class="nm">${esc(siteName(r.url))}${r.raised ? `<span class="pin">priorizado</span>` : ""}</div><div class="pt">${esc(crumbs(r.url))}</div></div></div>
+    <h3><a href="${esc(r.url)}"${tgt}>${esc(r.title)}</a></h3>
+    ${r.snip || r.date ? `<p>${r.date ? `<span class="date">${esc(fmtDate(r.date))}</span>` : ""}${r.snip}</p>` : ""}
+    ${r.deep && r.deep.length ? `<div class="sub">${r.deep.map(d => `<a href="${esc(d.url)}"${tgt}>${esc(d.title)}</a>`).join("")}</div>` : ""}
+    <div class="act"><button class="ib" data-act="pv" title="Vista previa (espacio)">${ICON.eye}</button><button class="ib" data-act="nt" title="Abrir en pestaña nueva">${ICON.ext}</button><button class="ib" data-act="menu" title="Más">${ICON.more}</button></div>
+  </article>`;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  const r = b.closest("[data-url]"); if (!r) return;
+  e.preventDefault(); const url = r.dataset.url;
+  if (b.dataset.act === "pv") preview(url);
+  if (b.dataset.act === "nt") API ? API.openTab(url, false) : window.open(url);
+  if (b.dataset.act === "menu") resultMenu(url, b);
+});
+function resultMenu(url, anchor) {
+  $(".menu")?.remove();
+  const h = host(url), m = document.createElement("div"); m.className = "menu";
+  const items = [
+    [ICON.ext, "Abrir en pestaña nueva", () => API ? API.openTab(url) : window.open(url)],
+    [ICON.eye, "Vista previa", () => preview(url)],
+    [ICON.archive, "Ver copia archivada", () => location.href = "https://web.archive.org/web/2/" + url],
+    [ICON.link, "Copiar enlace", () => copyText(url)],
+    [ICON.site, "Buscar solo en " + h, () => search(cur.q + " site:" + h)],
+    null,
+    [ICON.up, "Priorizar " + h, async () => { if (!API) return; await API.set("raised", [...new Set([...RAISED, h])]); await loadSettings(); toast(h + " aparecerá primero"); route(); }],
+    [ICON.ban, "No mostrar " + h, async () => { if (!API) return; await API.set("blocked", [...new Set([...BLOCKED, h])]); await loadSettings(); $$(`.r`).filter(x => host(x.dataset.url) === h || host(x.dataset.url).endsWith("." + h)).forEach(x => x.remove()); toast(h + " no volverá a salir", "Deshacer", async () => { await API.set("blocked", BLOCKED.filter(b => b !== h)); await loadSettings(); route(); }); }],
+  ];
+  m.innerHTML = items.map((it, i) => it ? `<button data-i="${i}">${it[0]}${esc(it[1])}</button>` : "<hr>").join("");
+  document.body.appendChild(m);
+  const rc = anchor.getBoundingClientRect();
+  m.style.left = Math.min(rc.right - m.offsetWidth, innerWidth - m.offsetWidth - 10) + "px";
+  m.style.top = (rc.bottom + m.offsetHeight + 8 > innerHeight ? rc.top - m.offsetHeight - 4 : rc.bottom + 4) + "px";
+  m.onclick = e => { const b = e.target.closest("[data-i]"); if (b) { m.remove(); items[+b.dataset.i][2](); } };
+}
+function panelHTML(k) {
+  return `<div class="panel">${k.img ? `<img class="pimg" src="${esc(k.img)}" alt="" onerror="this.remove()">` : ""}<div class="in"><h2>${esc(k.title)}</h2><div class="k">${esc(k.desc)}</div><p>${esc(k.text.length > 520 ? k.text.slice(0, 517).replace(/\s\S*$/, "") + "…" : k.text)}</p>
+    ${k.facts && k.facts.length ? `<dl class="facts">${k.facts.map(f => `<div><dt>${esc(f.label)}</dt><dd style="margin:0">${f.link ? `<a href="${esc(f.value)}" style="border-bottom:1px solid var(--line2)">${esc(host(f.value))}</a>` : esc(f.value)}</dd></div>`).join("")}</dl>` : ""}
+    <div class="links" style="margin-top:14px"><a href="${esc(k.url)}">Wikipedia</a><a data-q="${esc(k.title)}" data-t="images">Imágenes</a><a data-q="${esc(k.title)}" data-t="news">Noticias</a>${k.item ? `<a href="https://www.wikidata.org/wiki/${esc(k.item)}">Wikidata</a>` : ""}</div></div></div>`;
+}
+
+/* ---------- imágenes ---------- */
+function imageStrip(imgs) {
+  return `<div class="blk"><div class="bh"><h4>${ICON.img}Imágenes</h4><a data-q="${esc(cur.q)}" data-t="images">ver todas →</a></div><div class="strip">${imgs.slice(0, 7).map((m, i) => `<div class="im" data-img="${i}" style="flex-grow:${(m.w / m.h).toFixed(2)}"><img src="${esc(m.thumb)}" alt="${esc(m.title)}" loading="lazy" referrerpolicy="no-referrer"></div>`).join("")}</div></div>`;
+}
+function bindStrip() { $$("[data-img]").forEach(el => el.onclick = () => lightbox(+el.dataset.img)); }
+async function renderImages(my) {
+  const main = $("#main");
+  main.innerHTML = `<div class="igrid" id="ig">${Array.from({ length: 18 }, (_, i) => `<div class="it sk" style="width:${160 + (i * 37) % 140}px"></div>`).join("")}</div><div id="more" class="loadmore"></div>`;
+  IMGS = []; let page = 0, done = false, loading = false;
+  const load = async () => {
+    if (loading || done) return; loading = true;
+    try {
+      const imgs = await imageSearch(cur.q, page + 1, cur.f); if (stale(my)) return;
+      if (!page) $("#ig").innerHTML = "";
+      const fresh = imgs.filter(m => !IMGS.some(x => x.full === m.full)); if (!fresh.length) throw new Error("fin");
+      const start = IMGS.length; IMGS.push(...fresh); page++;
+      $("#ig").insertAdjacentHTML("beforeend", fresh.map((m, i) => `<div class="it" data-img="${start + i}" style="width:${Math.round(190 * m.w / m.h)}px;flex-grow:${Math.round(100 * m.w / m.h)}"><img src="${esc(m.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" onload="this.classList.add('ok')"><div class="cap">${esc(m.title)}<span>${esc(host(m.page))}</span></div></div>`).join(""));
+      $$("#ig [data-img]").forEach(el => el.onclick = () => lightbox(+el.dataset.img));
+      if (page >= 12) throw new Error("fin");
+    } catch (e) { if (!page && !stale(my)) main.innerHTML = errorBox("No se han podido cargar imágenes (" + e.message + ")."); done = true; const m = $("#more"); if (m && page) m.textContent = "no hay más imágenes"; }
+    loading = false;
+  };
+  await load();
+  const io = new IntersectionObserver(e => { if (e[0].isIntersecting) load(); }, { rootMargin: "1200px" });
+  if ($("#more")) io.observe($("#more"));
+}
+function lightbox(i) {
+  const m = IMGS[i]; if (!m) return;
+  let lb = $("#lb"); if (!lb) { lb = document.createElement("div"); lb.id = "lb"; document.body.appendChild(lb); document.body.style.overflow = "hidden"; }
+  lb.dataset.i = i;
+  lb.innerHTML = `<div class="stage"><img src="${esc(m.thumb)}" alt="" referrerpolicy="no-referrer"><button class="nav prev" ${i ? "" : "disabled"}>${ICON.arrowL}</button><button class="nav next">${ICON.arrowR}</button></div>
+    <aside><button class="ib close" title="Cerrar (Esc)">${ICON.x}</button><div style="display:flex;gap:10px;align-items:center;margin-top:24px">${favIMG(m.page)}<div class="hst">${esc(host(m.page))}</div></div>
+    <div class="ttl">${esc(m.title)}</div>${m.info ? `<div class="hst">${esc(m.info)}</div>` : ""}
+    <div class="bts"><a class="btn" href="${esc(m.page)}">Visitar la página</a><a class="btn ghost" href="${esc(m.full)}">Ver imagen a tamaño completo</a>
+    <button class="btn ghost" id="lbc">${ICON.link}Copiar enlace de la imagen</button><button class="btn ghost" id="lbd">${ICON.dl}Descargar</button>
+    <a class="btn ghost" href="https://www.bing.com/images/search?view=detailv2&iss=sbi&q=imgurl:${encodeURIComponent(m.full)}">Buscar imágenes similares ↗</a></div>
+    <div class="hst" style="margin-top:auto">← → para moverte · Esc para cerrar</div></aside>`;
+  const big = new Image(); big.referrerPolicy = "no-referrer"; big.onload = () => { const im = $(".stage img", lb); if (im && +lb.dataset.i === i) im.src = m.full; }; big.src = m.full;
+  $(".prev", lb).onclick = () => lightbox(i - 1); $(".next", lb).onclick = () => lightbox(i + 1);
+  $(".close", lb).onclick = closeOverlays; $("#lbc", lb).onclick = () => copyText(m.full);
+  $("#lbd", lb).onclick = () => { API ? API.shell("download", m.full) : window.open(m.full); toast("Descargando imagen…"); };
+  $(".stage", lb).onclick = e => { if (e.target.classList.contains("stage")) closeOverlays(); };
+}
+
+/* ---------- vídeos ---------- */
+function videoCard(v) {
+  return `<a class="vc" href="${esc(v.url)}"${SET.newTab ? ' target="_blank"' : ""} data-mv="${esc(v.moving)}"><div class="th"><img src="${esc(v.thumb)}" alt="" loading="lazy">${v.moving ? `<img class="mv" alt="">` : ""}${v.dur ? `<span class="dur">${esc(v.dur)}</span>` : ""}${v.live ? `<span class="live">EN DIRECTO</span>` : ""}</div>
+    <div class="vt">${esc(v.title)}</div><div class="vm">${esc(v.channel)}<br>${esc([v.views, v.ago].filter(Boolean).join(" · "))}</div></a>`;
+}
+function bindVideos() {
+  $$(".vc[data-mv]").forEach(a => {
+    if (a.dataset.bound) return; a.dataset.bound = 1;
+    const mv = $(".mv", a); if (!mv) return;
+    a.addEventListener("mouseenter", () => { if (!mv.src) { mv.onload = () => mv.classList.add("ok"); mv.src = a.dataset.mv; } else mv.classList.add("ok"); });
+    a.addEventListener("mouseleave", () => mv.classList.remove("ok"));
+  });
+}
+async function renderVideos(my) {
+  const main = $("#main");
+  main.innerHTML = `<div class="vgrid">${Array.from({ length: 12 }, () => `<div><div class="sk" style="aspect-ratio:16/9;border-radius:10px"></div><div class="sk" style="height:13px;width:90%;margin-top:10px"></div><div class="sk" style="height:10px;width:50%;margin-top:7px"></div></div>`).join("")}</div>`;
+  try {
+    const v = await videoSearch(cur.q, cur.f); if (stale(my)) return;
+    if (!v.length) throw new Error("sin vídeos");
+    main.innerHTML = `<div class="meta"><span>${v.length} vídeos</span><span>fuente: youtube</span><a href="https://www.youtube.com/results?search_query=${encodeURIComponent(cur.q)}">ver más en YouTube ↗</a></div><div class="vgrid">${v.map(videoCard).join("")}</div>`;
+    bindVideos();
+  } catch (e) { if (!stale(my)) main.innerHTML = errorBox("No se han podido cargar vídeos (" + e.message + ")."); }
+}
+
+/* ---------- noticias ---------- */
+async function renderNews(my) {
+  const main = $("#main"); main.style.maxWidth = "820px";
+  main.innerHTML = skel(6);
+  try {
+    const n = await newsSearch(cur.q, cur.f); if (stale(my)) return;
+    if (!n.length) throw new Error("sin noticias");
+    main.innerHTML = `<div class="meta"><span>${n.length} noticias</span><span>fuentes: ${[...new Set(n.map(x => x.via + " news"))].join(" · ")}</span></div>` + n.map(x => `<a class="nc" href="${esc(x.url)}"${SET.newTab ? ' target="_blank"' : ""}><div class="nb"><div class="ns">${favIMG(x.url)}<span>${esc(x.source || siteName(x.url))}</span><span class="ago">${esc(fmtDate(x.date))}</span></div><h3>${esc(x.title)}</h3>${x.desc ? `<p>${esc(x.desc)}</p>` : ""}</div>${x.image ? `<div class="ni"><img src="${esc(x.image)}" alt="" loading="lazy" onerror="this.parentNode.remove()"></div>` : ""}</a>`).join("");
+  } catch (e) { if (!stale(my)) main.innerHTML = errorBox("No se han podido cargar noticias (" + e.message + ")."); }
+}
+
+/* ---------- Wikipedia ---------- */
+async function renderWiki(my) {
+  const main = $("#main"); main.innerHTML = skel(6);
+  try {
+    const w = await wikiSearch(cur.q); if (stale(my)) return;
+    if (!w.list.length) throw new Error("sin artículos");
+    main.innerHTML = `<div class="meta"><span>es.wikipedia.org</span></div>` + w.list.map(x => `<article class="r" data-url="${esc(x.url)}" style="display:flex;gap:16px"><div style="flex:1;min-width:0"><div class="src">${favIMG(x.url)}<div><div class="nm">Wikipedia</div><div class="pt">${esc(crumbs(x.url))}</div></div></div><h3><a href="${esc(x.url)}">${esc(x.title)}</a></h3><p>${esc(x.extract)}</p></div>${x.thumb ? `<img src="${esc(x.thumb)}" alt="" style="width:96px;height:96px;object-fit:cover;border-radius:10px;border:1px solid var(--line);flex:none;margin-top:34px">` : ""}<div class="act"><button class="ib" data-act="pv" title="Vista previa">${ICON.eye}</button><button class="ib" data-act="nt" title="Abrir en pestaña nueva">${ICON.ext}</button></div></article>`).join("");
+  } catch (e) { if (!stale(my)) main.innerHTML = errorBox("Wikipedia no responde (" + e.message + ")."); }
+}
+
+/* =========================================================
+   Vista previa (lectura limpia sin salir de los resultados)
+   ========================================================= */
+const OK_TAGS = new Set("A ABBR B BLOCKQUOTE BR CAPTION CODE DD DEL DFN DIV DL DT EM FIGCAPTION FIGURE H1 H2 H3 H4 H5 H6 HR I IMG INS KBD LI MARK OL P PICTURE PRE Q S SAMP SECTION SMALL SOURCE SPAN STRONG SUB SUP TABLE TBODY TD TFOOT TH THEAD TIME TR U UL ARTICLE HEADER FOOTER MAIN ASIDE".split(" "));
+function sanitize(html, base) {
+  const d = new DOMParser().parseFromString(`<div>${html}</div>`, "text/html"), root = d.body.firstChild;
+  (function walk(el) {
+    for (const c of [...el.children]) {
+      if (!OK_TAGS.has(c.tagName)) { if (/^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED|FORM|INPUT|BUTTON|SELECT|TEXTAREA|SVG|MATH|LINK|META|NOSCRIPT|TEMPLATE|CANVAS|VIDEO|AUDIO)$/.test(c.tagName)) { c.remove(); continue; } c.replaceWith(...c.childNodes); continue; }
+      for (const a of [...c.attributes]) {
+        const n = a.name.toLowerCase();
+        if (n === "href" || n === "src" || n === "srcset") {
+          if (n === "srcset") { c.removeAttribute(a.name); continue; }
+          try { const u = new URL(a.value, base); if (!/^https?:$/.test(u.protocol)) c.removeAttribute(a.name); else c.setAttribute(n, u.href); } catch { c.removeAttribute(a.name); }
+        } else if (!["alt", "title", "colspan", "rowspan", "datetime"].includes(n)) c.removeAttribute(a.name);
+      }
+      if (c.tagName === "IMG") { c.setAttribute("loading", "lazy"); c.setAttribute("referrerpolicy", "no-referrer"); }
+      walk(c);
+    }
+  })(root);
+  return root.innerHTML;
+}
+function readable(html, url) {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const b = doc.createElement("base"); b.href = url; doc.head.prepend(b);
+  // las imágenes perezosas suelen guardar la dirección real en data-src
+  $$("img", doc).forEach(i => { const s = i.getAttribute("data-src") || i.getAttribute("data-lazy-src") || i.getAttribute("data-original"); if (s && (!i.getAttribute("src") || /data:|blank|placeholder/.test(i.getAttribute("src")))) i.setAttribute("src", s); });
+  const art = new Readability(doc, { charThreshold: 300 }).parse();
+  if (!art || !art.content) return null;
+  return { title: art.title || doc.title, byline: art.byline || "", site: art.siteName || host(url), html: sanitize(art.content, url), len: art.length || 0, date: art.publishedTime ? new Date(art.publishedTime) : null };
+}
+async function preview(url) {
+  const pv = $("#pv"); if (!pv) return;
+  pv.innerHTML = `<div class="pvh"><button class="ib" id="pvx" title="Cerrar (Esc)">${ICON.x}</button><div class="u">${esc(url)}</div><a class="btn" href="${esc(url)}">Abrir</a><button class="btn ghost" id="pvt">${ICON.ext}</button></div><div class="pvb"><div class="sk" style="width:70%;height:30px;margin-bottom:16px"></div>${Array.from({ length: 8 }, (_, i) => `<div class="sk" style="width:${94 - (i % 3) * 9}%;height:13px;margin-bottom:11px"></div>`).join("")}</div>`;
+  pv.classList.add("on");
+  $("#pvx").onclick = closeOverlays; $("#pvt").onclick = () => API ? API.openTab(url) : window.open(url);
+  try {
+    const html = await net(url, { any: true, cloud: SET.source === "nube" });
+    const a = readable(html, url); if (!a) throw new Error("esta página no tiene un texto principal que mostrar");
+    if (!pv.classList.contains("on")) return;
+    $(".pvb", pv).innerHTML = `<div class="art"><h1 style="font-size:30px">${esc(a.title)}</h1><div class="byline"><span>${esc(a.site)}</span>${a.byline ? `<span>${esc(a.byline)}</span>` : ""}${a.date && !isNaN(a.date) ? `<span>${esc(fmtDate(a.date))}</span>` : ""}<span>${Math.max(1, Math.round(a.len / 1100))} min de lectura</span></div>${a.html}</div>`;
+  } catch (e) { $(".pvb", pv).innerHTML = `<div class="note"><div class="t">// sin vista previa</div>${esc(e.message)}.<div class="row"><a class="btn" href="${esc(url)}">Abrir la página</a></div></div>`; }
+}
+function closeOverlays() {
+  $("#pv")?.classList.remove("on");
+  if ($("#lb")) { $("#lb").remove(); document.body.style.overflow = ""; }
+  $(".menu")?.remove();
+}
+
+/* =========================================================
+   Teclado: j/k o flechas para moverse, Intro abre, espacio = vista previa
+   ========================================================= */
+function keys(e) {
+  const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+  if (e.key === "Escape") { if ($("#lb") || $("#pv.on") || $(".menu")) { closeOverlays(); e.preventDefault(); } else if (typing) document.activeElement.blur(); return; }
+  if ($("#lb")) { const i = +$("#lb").dataset.i; if (e.key === "ArrowLeft" && i > 0) lightbox(i - 1); if (e.key === "ArrowRight") lightbox(i + 1); return; }
+  if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === "/") { const i = $("#hq") || $("#sq"); if (i) { e.preventDefault(); i.focus(); i.select(); } return; }
+  const rs = $$("#list .r, #main > .r");
+  if (!rs.length) return;
+  if (e.key === "j" || e.key === "ArrowDown" && sel >= 0 || e.key === "k" || e.key === "ArrowUp" && sel >= 0) {
+    e.preventDefault(); sel = Math.max(0, Math.min(rs.length - 1, sel + (e.key === "j" || e.key === "ArrowDown" ? 1 : -1)));
+    rs.forEach((r, i) => r.classList.toggle("sel", i === sel)); rs[sel].scrollIntoView({ block: "center", behavior: "smooth" });
+    if ($("#pv.on")) preview(rs[sel].dataset.url);
+  } else if (sel >= 0 && e.key === "Enter") { e.preventDefault(); const u = rs[sel].dataset.url; if (e.shiftKey && API) API.openTab(u); else location.href = u; }
+  else if (sel >= 0 && e.key === " ") { e.preventDefault(); if ($("#pv.on")) closeOverlays(); else preview(rs[sel].dataset.url); }
+}
+
+/* =========================================================
+   Lectura (modo lectura de páginas abiertas)
+   ========================================================= */
+async function renderReader(id, url) {
+  document.body.innerHTML = `<div class="reader"><div class="sk" style="width:70%;height:36px;margin-bottom:18px"></div>${Array.from({ length: 10 }, (_, i) => `<div class="sk" style="width:${94 - (i % 3) * 8}%;height:15px;margin-bottom:12px"></div>`).join("")}</div>`;
+  try {
+    let html = id && API ? await API.take(id) : null;
+    if (!html && url) html = await net(url, { any: true });
+    if (!html) throw new Error("No queda nada que leer: vuelve a abrir el modo lectura desde la página");
+    const a = readable(html, url); if (!a) throw new Error("Esta página no tiene un texto principal que se pueda leer así");
+    document.title = a.title;
+    let size = +(localStorage.getItem("rsize") || 19);
+    document.body.innerHTML = `<div class="rtools"><button class="btn ghost" id="rm" title="Letra más pequeña">A−</button><button class="btn ghost" id="rp" title="Letra más grande">A+</button><a class="btn ghost" href="${esc(url)}">Ver original</a></div>
+      <div class="reader"><div class="art" id="art"><h1>${esc(a.title)}</h1><div class="byline"><span>${esc(a.site)}</span>${a.byline ? `<span>${esc(a.byline)}</span>` : ""}${a.date && !isNaN(a.date) ? `<span>${esc(fmtDate(a.date))}</span>` : ""}<span>${Math.max(1, Math.round(a.len / 1100))} min de lectura</span></div>${a.html}</div></div>`;
+    const setSize = () => { $("#art").style.fontSize = size + "px"; try { localStorage.setItem("rsize", size); } catch {} };
+    $("#rm").onclick = () => { size = Math.max(14, size - 1); setSize(); }; $("#rp").onclick = () => { size = Math.min(28, size + 1); setSize(); }; setSize();
+  } catch (e) { document.body.innerHTML = `<div class="reader"><div class="note"><div class="t">// modo lectura</div>${esc(e.message)}.<div class="row">${url ? `<a class="btn" href="${esc(url)}">Volver a la página</a>` : ""}</div></div></div>`; }
+}
+
+/* =========================================================
+   Páginas internas: ajustes, historial, marcadores, descargas
+   ========================================================= */
+async function renderPage(page) {
+  cur = null;
+  if (!API) { document.body.innerHTML = `<div class="page"><h1>${page}</h1><p class="lead">Solo disponible dentro de Limbo.</p></div>`; return; }
+  ({ ajustes: pageSettings, historial: pageHistory, marcadores: pageBookmarks, descargas: pageDownloads })[page]();
+}
+async function pageSettings() {
+  document.title = "Ajustes";
+  const s = await API.get("settings"), blocked = await API.get("blocked"), raised = await API.get("raised"), info = await API.info().catch(() => ({}));
+  const sw = (k, t, d) => `<div class="opt"><div class="l"><b>${t}</b><span>${d}</span></div><button class="sw ${s[k] ? "on" : ""}" data-k="${k}"></button></div>`;
+  const selx = (k, t, d, opts) => `<div class="opt"><div class="l"><b>${t}</b><span>${d}</span></div><select data-k="${k}">${opts.map(([v, n]) => `<option value="${v}" ${s[k] === v ? "selected" : ""}>${n}</option>`).join("")}</select></div>`;
+  const lst = (arr, key, empty) => arr.length ? `<div class="list">${arr.map(h => `<div class="it">${favIMG("https://" + h)}<div class="tt"><b>${esc(h)}</b></div><button class="ib" data-rm="${key}" data-h="${esc(h)}" title="Quitar">${ICON.x}</button></div>`).join("")}</div>` : `<div class="dim" style="font-size:13.5px;padding:8px 0">${empty}</div>`;
+  document.body.innerHTML = `<div class="page"><h1>ajustes</h1><p class="lead">Todo se guarda solo en este ordenador.</p>
+    <div class="sec"><h2>Búsqueda</h2>
+      ${selx("source", "Cómo busca Limbo", "Directo es más rápido y trae imágenes y vídeos. Por la nube, tu conexión no habla con los buscadores.", [["directo", "Directo"], ["nube", "Por la nube"]])}
+      ${selx("region", "Región de los resultados", "Prioriza resultados de España o del mundo entero.", [["es", "España"], ["global", "Global"]])}
+      ${selx("safe", "Búsqueda segura", "Filtra contenido para adultos en resultados e imágenes.", [["estricto", "Estricta"], ["moderado", "Moderada"], ["desactivado", "Desactivada"]])}
+      ${sw("mixed", "Imágenes, vídeos y noticias en «Todo»", "Muestra bloques mezclados entre los resultados, como Google.")}
+      ${sw("suggest", "Sugerencias al escribir", "Las sugerencias vienen de Bing; tu historial de búsquedas no sale del ordenador.")}
+      ${sw("newTab", "Abrir resultados en pestaña nueva", "Si no, se abren en la misma pestaña.")}
+      <div class="opt"><div class="l"><b>Ciudad para el tiempo</b><span>Se usa cuando buscas «tiempo» sin decir dónde.</span></div><input type="text" data-k="city" value="${esc(s.city)}"></div>
+    </div>
+    <div class="sec"><h2>Navegación</h2>
+      ${sw("adblock", "Bloquear anuncios y rastreadores", "Usa una lista pública de más de 3.000 dominios de publicidad y rastreo.")}
+      ${sw("darkWeb", "Webs en modo oscuro", "Pide a las webs que tengan modo oscuro que lo usen (YouTube, GitHub, Wikipedia…).")}
+      ${sw("history", "Guardar historial", "Webs visitadas y búsquedas, solo en este ordenador. Las pestañas de incógnito nunca guardan nada.")}
+      ${sw("restore", "Reabrir las pestañas al arrancar", "Limbo vuelve a abrir lo que tenías abierto.")}
+    </div>
+    <div class="sec"><h2>Sitios priorizados</h2>${lst(raised, "raised", "Ninguno. Usa el menú ⋯ de un resultado para priorizar un sitio.")}</div>
+    <div class="sec"><h2>Sitios bloqueados</h2>${lst(blocked, "blocked", "Ninguno. Usa el menú ⋯ de un resultado para que un sitio no vuelva a salir.")}</div>
+    <div class="sec"><h2>Privacidad</h2>
+      <div class="opt"><div class="l"><b>Historial</b><span>Borra las webs visitadas y las búsquedas guardadas.</span></div><button class="btn" id="clh">Borrar historial</button></div>
+      <div class="opt"><div class="l"><b>Cookies e inicios de sesión</b><span>Cierra todas las sesiones y borra los datos de las webs.</span></div><button class="btn" id="clc">Borrar datos de webs</button></div>
+    </div>
+    <div class="sec"><h2>Limbo</h2><div class="opt"><div class="l"><b>Versión ${esc(info.core || "—")} · motor ${esc(info.engine || "—")}</b><span>Se actualiza solo desde github.com/${esc(info.repo || "EternalKronos/limbo")}</span></div><button class="btn" id="upd">Buscar actualizaciones</button></div></div>
+    <div class="sec"><h2>Atajos de teclado</h2><div class="kv" style="font-size:12.5px;grid-template-columns:auto 1fr;gap:8px 20px">
+      ${[["Ctrl T / Ctrl W", "nueva pestaña / cerrar"], ["Ctrl Mayús T", "reabrir pestaña cerrada"], ["Ctrl Mayús N", "pestaña de incógnito"], ["Ctrl K", "paleta de comandos"], ["Ctrl L", "ir a la barra"], ["Ctrl D", "guardar en marcadores"], ["Ctrl H / Ctrl J", "historial / descargas"], ["Ctrl F", "buscar en la página"], ["F9", "modo lectura"], ["Ctrl Mayús S", "captura de pantalla"], ["j / k", "moverse por los resultados"], ["Espacio", "vista previa del resultado"], ["/", "ir al buscador"]].map(([a, b]) => `<span>${a}</span><span style="color:var(--mut)">${b}</span>`).join("")}
+    </div></div></div>`;
+  $$(".sw").forEach(b => b.onclick = async () => { b.classList.toggle("on"); await API.set("settings", { [b.dataset.k]: b.classList.contains("on") }); toast("Guardado"); });
+  $$("select[data-k], input[data-k]").forEach(x => x.onchange = async () => { await API.set("settings", { [x.dataset.k]: x.value }); toast("Guardado"); });
+  $$("[data-rm]").forEach(b => b.onclick = async () => { const k = b.dataset.rm; await API.set(k, (await API.get(k)).filter(h => h !== b.dataset.h)); await loadSettings(); pageSettings(); });
+  $("#clh").onclick = async () => { if (!confirm("¿Borrar todo el historial y las búsquedas guardadas?")) return; await API.set("history", []); await API.set("searches", []); toast("Historial borrado"); };
+  $("#clc").onclick = () => { if (confirm("¿Borrar cookies, datos de webs e inicios de sesión?")) API.shell("clear-data"); };
+  $("#upd").onclick = () => API.shell("updates");
+}
+async function pageHistory() {
+  document.title = "Historial";
+  const hist = await API.get("history");
+  document.body.innerHTML = `<div class="page"><h1>historial</h1><p class="lead">${hist.length} páginas guardadas solo en este ordenador.</p><input class="search-in" id="hf" placeholder="Buscar en el historial"><div class="row" style="display:flex;gap:8px;margin-bottom:10px"><button class="btn ghost" id="hc">Borrar todo</button></div><div class="list" id="hl"></div></div>`;
+  const draw = () => {
+    const f = norm($("#hf").value); let day = "", html = "";
+    hist.forEach((h, i) => {
+      if (f && !norm(h.title + " " + h.url).includes(f)) return;
+      const d = new Date(h.t), ds = d.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" });
+      if (ds !== day) { day = ds; html += `<div class="day">${esc(ds)}</div>`; }
+      html += `<div class="it">${favIMG(h.url)}<a class="tt" href="${esc(h.url)}"><b>${esc(h.title || h.url)}</b><span>${esc(crumbs(h.url))}</span></a><span class="tm">${d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}</span><button class="ib" data-del="${i}" title="Quitar">${ICON.x}</button></div>`;
+    });
+    $("#hl").innerHTML = html || `<div class="dim" style="padding:20px 10px">Nada por aquí.</div>`;
+    $$("[data-del]").forEach(b => b.onclick = async () => { hist.splice(+b.dataset.del, 1); await API.set("history", hist); draw(); });
+  };
+  $("#hf").oninput = draw; draw(); $("#hf").focus();
+  $("#hc").onclick = async () => { if (!confirm("¿Borrar todo el historial?")) return; await API.set("history", []); hist.length = 0; draw(); };
+}
+async function pageBookmarks() {
+  document.title = "Marcadores";
+  const bm = await API.get("bookmarks");
+  document.body.innerHTML = `<div class="page"><h1>marcadores</h1><p class="lead">Guarda cualquier página con Ctrl D o la estrella de la barra.</p><input class="search-in" id="bf" placeholder="Buscar en marcadores"><div class="list" id="bl"></div></div>`;
+  const draw = () => {
+    const f = norm($("#bf").value);
+    $("#bl").innerHTML = bm.map((b, i) => f && !norm(b.title + " " + b.url).includes(f) ? "" : `<div class="it">${favIMG(b.url)}<a class="tt" href="${esc(b.url)}"><b>${esc(b.title || b.url)}</b><span>${esc(crumbs(b.url))}</span></a><button class="ib" data-ren="${i}" title="Renombrar">✎</button><button class="ib" data-del="${i}" title="Quitar">${ICON.x}</button></div>`).join("") || `<div class="dim" style="padding:20px 10px">Aún no hay marcadores.</div>`;
+    $$("[data-del]").forEach(b => b.onclick = async () => { bm.splice(+b.dataset.del, 1); await API.set("bookmarks", bm); draw(); });
+    $$("[data-ren]").forEach(b => b.onclick = async () => { const x = bm[+b.dataset.ren]; const t = prompt("Nombre del marcador", x.title); if (t != null) { x.title = t; await API.set("bookmarks", bm); draw(); } });
+  };
+  $("#bf").oninput = draw; draw();
+}
+async function pageDownloads() {
+  document.title = "Descargas";
+  document.body.innerHTML = `<div class="page"><h1>descargas</h1><p class="lead">Lo que has descargado en esta sesión de Limbo.</p><div class="list" id="dl"></div></div>`;
+  const draw = async () => {
+    const d = await API.downloads();
+    $("#dl").innerHTML = d.map(x => `<div class="it"><span class="fav">${ICON.dl}</span><div class="tt"><b>${esc(x.name)}</b><span>${x.state === "completed" ? "completada" : x.state === "progressing" ? (x.total ? Math.round(100 * x.got / x.total) + "% de " + fmtNum(Math.round(x.total / 1024)) + " KB" : fmtNum(Math.round(x.got / 1024)) + " KB") : x.state === "cancelled" ? "cancelada" : "falló"}</span>${x.state === "progressing" && x.total ? `<div class="prog"><i style="width:${100 * x.got / x.total}%"></i></div>` : ""}</div>${x.state === "completed" ? `<button class="btn ghost" data-open="${esc(x.path)}">Abrir</button><button class="btn ghost" data-show="${esc(x.path)}">Mostrar en carpeta</button>` : ""}</div>`).join("") || `<div class="dim" style="padding:20px 10px">No hay descargas todavía.</div>`;
+    $$("[data-open]").forEach(b => b.onclick = () => API.openFile(b.dataset.open));
+    $$("[data-show]").forEach(b => b.onclick = () => API.showFile(b.dataset.show));
+    if (d.some(x => x.state === "progressing") && location.hash === "#descargas") setTimeout(draw, 800);
+  };
+  draw();
+}

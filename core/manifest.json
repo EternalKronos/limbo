@@ -1,5 +1,5 @@
 {
-  "version": "1.0.1",
+  "version": "1.1.0",
   "minEngine": "1.0.0",
   "engine": {
     "version": "1.0.0",
@@ -7,6 +7,7 @@
     "sha256": "6c16ca8bfb5964711ecf3c49e3bd0a73eb0c53e5d1a76db5bbd4d25fa50121b3"
   },
   "files": {
+    "css/limbo.css": "eaff4f89a6ffdef607f9093ab9b46dfa5c4993ea48cede211de84e8181a38b1a",
     "fonts/ibm-plex-mono-latin-400-normal.woff2": "7ced53420784c93cecccb7c27237594f0e41e5a7990581565f0aef8eda9e9d2f",
     "fonts/ibm-plex-mono-latin-500-normal.woff2": "6e618344335cc436ffd25deba4f4cb5a60ca6c3a4832e67f236ca43922f74eea",
     "fonts/ibm-plex-sans-latin-400-normal.woff2": "3b646991d30055a93a4ecc499713d4347953a74a947ecab435ab72070cbdab0e",
@@ -16,10 +17,17 @@
     "fonts/source-serif-4-latin-400-normal.woff2": "02194deb92d3975dd30e11a3824a1f1db32b48c93654e60560cb81ce8e7b5f95",
     "fonts/source-serif-4-latin-600-normal.woff2": "f2b7e1cf1d277b7608231868135648f8ad8e2b58d8e97ca088bee15dc357bee7",
     "fonts.css": "fbc432c5e9589bb049f8e671d75e4793cea7c2c1e83141bc45aa905e6cd97fab",
-    "home.html": "90ff138240956ac41d27dbd02fd6e2b958c656793e6472501ab9ee96b14fb34e",
+    "home.html": "c1ee0f03a8c5ac1eee8e5c9b1956bf15e4fda6c4d17c59fdf4c2ea5965886df9",
     "icon.png": "0962d9e002291f2ffd36d3e7a3d57e1e8b32123987c021d1af7ab107630f7a89",
-    "main.js": "e9e0726f7848ec0cdc71ee60a2ecbd5d58a29fd773161fe79dbb7e657d04d9b9",
-    "preload.js": "0442e15affa8a0cd723c336fafd722391ab03127b0b1dd5e1bcf2230652575c1",
-    "shell.html": "788d7b68d6feba168811043e590ab4f30f442d4a462c3a82e765a3e91e9a3ad3"
+    "js/answers.js": "b5c68420a59475537be4806ec15e099839196ebcec5452f626f702c17e5c0c00",
+    "js/app.js": "175f796b81daa0a68c14517c48990558619419314c1106fb90b19c3ba388088a",
+    "js/sources.js": "64555c93efd20d9c0142e95b9b1fdbf41d1c52e74551fad0b2520f0b8df76a7a",
+    "js/util.js": "b5c742a7777ca01f3a0ae2b02016ca4809a65f7e5658911b2d073caca0255766",
+    "main.js": "71d145e9dbfc0d972462b9052335e8fa492dd14be95bf96a3465136a40ac7ba3",
+    "page-preload.js": "859813db961ca718abe7bc30be70bb8ff5b59862796ea08dae54c8355bfb15a8",
+    "preload.js": "f6d87567fab7d2037c703da7053d13a30866e4de2d8d80479e786be427eac2e3",
+    "shell.html": "46ef9a2a53e9d89fe640b11744daf9d9d7ccd2660296a1254ea0521732551900",
+    "vendor/Readability.js": "34dcab3d0832d0019f02990eed6b6124e029e8c32b9f0c6f2550544ff8dff174",
+    "vendor/qrcode.js": "79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c"
   }
 }
