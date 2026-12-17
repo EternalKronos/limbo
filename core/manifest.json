@@ -1,10 +1,10 @@
 {
-  "version": "1.0.0",
+  "version": "1.0.1",
   "minEngine": "1.0.0",
   "engine": {
     "version": "1.0.0",
     "url": "https://github.com/EternalKronos/limbo/releases/download/engine-1.0.0/Limbo.exe",
-    "sha256": ""
+    "sha256": "6c16ca8bfb5964711ecf3c49e3bd0a73eb0c53e5d1a76db5bbd4d25fa50121b3"
   },
   "files": {
     "fonts/ibm-plex-mono-latin-400-normal.woff2": "7ced53420784c93cecccb7c27237594f0e41e5a7990581565f0aef8eda9e9d2f",
@@ -20,6 +20,6 @@
     "icon.png": "0962d9e002291f2ffd36d3e7a3d57e1e8b32123987c021d1af7ab107630f7a89",
     "main.js": "e9e0726f7848ec0cdc71ee60a2ecbd5d58a29fd773161fe79dbb7e657d04d9b9",
     "preload.js": "0442e15affa8a0cd723c336fafd722391ab03127b0b1dd5e1bcf2230652575c1",
-    "shell.html": "b570a267b025512129393cdeef88f11b373d38cdc25890368538fb9562e19222"
+    "shell.html": "788d7b68d6feba168811043e590ab4f30f442d4a462c3a82e765a3e91e9a3ad3"
   }
 }

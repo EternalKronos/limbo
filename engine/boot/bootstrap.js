@@ -151,7 +151,9 @@ app.whenReady().then(async () => {
     catch (e) { log("núcleo roto", m.version, e.stack); }
   }
   if (!loaded) { state.core = "?"; require(path.join(DIR.bundled, "main.js")); }
-  set(state.status === "checking" ? "checking" : state.status, state.detail);
+  // si la actualización ya se ha aplicado en este arranque, no hay nada pendiente
+  if (state.status === "ready" && !newer(state.detail, state.core)) set("up-to-date", state.core);
+  else set(state.status, state.detail);
 
   // Buscar actualizaciones cada 20 minutos mientras Limbo está abierto
   setInterval(sync, 20 * 60 * 1000);

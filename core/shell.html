@@ -139,7 +139,7 @@ webview:not(.on){visibility:hidden;pointer-events:none}
   <div class="lg">limbo<i>_</i></div><div style="font:12px var(--mono);color:var(--dim);margin-bottom:18px">navegador propio · se actualiza solo</div>
   <div class="row"><span>versión</span><b id="aCore">—</b></div>
   <div class="row"><span>motor</span><b id="aEng">—</b></div>
-  <div class="row"><span>actualizaciones</span><b id="aRepo">—</b></div>
+  <div class="row"><span>origen</span><b id="aRepo">—</b></div>
   <div class="st" id="aSt"></div>
   <div class="bt"><button id="aCheck">Buscar actualizaciones</button><button id="aRestart" style="display:none">Reiniciar y actualizar</button><button id="aClose" style="margin-left:auto">Cerrar</button></div>
 </div></div>
@@ -348,7 +348,7 @@ function paintUpdate(st){
   b.className = ready || busy ? "on" + (busy ? " busy" : "") : "";
   b.querySelector("span").textContent = busy ? "Descargando actualización…" : "Reiniciar para actualizar";
   b.title = (UPD[ustate.status] || "").replace("{d}", ustate.detail || "");
-  $("#aCore").textContent = ustate.core || "—"; $("#aEng").textContent = ustate.engine || "—"; $("#aRepo").textContent = ustate.repo ? "github · " + ustate.repo : "—";
+  $("#aCore").textContent = ustate.core || "—"; $("#aEng").textContent = ustate.engine || "—"; $("#aRepo").textContent = ustate.repo ? ustate.repo : "—";
   $("#aSt").textContent = (UPD[ustate.status] || "").replace("{d}", ustate.detail || "");
   $("#aRestart").style.display = ready ? "" : "none";
   if (ready && !paintUpdate.told){ paintUpdate.told = true; toast("Hay una versión nueva de Limbo lista. Pulsa «Reiniciar para actualizar»."); }
