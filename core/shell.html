@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Limbo</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+:root{--bg:#0e0e10;--surface:#151518;--raise:#1d1d22;--line:#26262b;--line2:#34343b;--txt:#e7e5e1;--mut:#9a9aa1;--dim:#62626a;--acc:#cfc6b0;--ok:#8fa58a;--bad:#b98a7e;
+  --mono:"IBM Plex Mono",Consolas,monospace;--sans:"IBM Plex Sans","Segoe UI",sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:13px var(--sans);overflow:hidden;user-select:none;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+#chrome{position:relative;z-index:5;background:var(--bg)}
+body.fs #chrome{display:none}
+
+/* fila de pestañas (también es la barra de título que arrastra la ventana) */
+#tabsbar{height:40px;display:flex;align-items:flex-end;gap:2px;padding:0 150px 0 10px;-webkit-app-region:drag}
+body.mac #tabsbar{padding-left:84px;padding-right:10px}
+.brand{font:500 14px var(--mono);color:var(--txt);align-self:center;margin:0 12px 0 4px;letter-spacing:-.02em}
+.brand i{font-style:normal;color:var(--acc)}
+#tabs{display:flex;align-items:flex-end;gap:2px;min-width:0;flex:0 1 auto;overflow:hidden}
+.tab{-webkit-app-region:no-drag;position:relative;display:flex;align-items:center;gap:8px;height:32px;width:220px;min-width:48px;flex:0 1 220px;
+  padding:0 8px 0 12px;border-radius:9px 9px 0 0;color:var(--mut);cursor:default;transition:background .12s,color .12s}
+.tab:hover{background:var(--surface);color:var(--txt)}
+.tab.on{background:var(--surface);color:var(--txt)}
+.tab.on:before,.tab.on:after{content:"";position:absolute;bottom:0;width:9px;height:9px;background:radial-gradient(circle at var(--p) 0,transparent 8.5px,var(--surface) 9px)}
+.tab.on:before{left:-9px;--p:0}.tab.on:after{right:-9px;--p:100%}
+.tab .fav{width:15px;height:15px;flex:none;display:grid;place-items:center;border-radius:4px;font:500 10px var(--mono);color:var(--mut);background:var(--raise);overflow:hidden}
+.tab .fav img{width:15px;height:15px;object-fit:contain}
+.tab .fav.load{background:none;border:1.5px solid var(--line2);border-top-color:var(--txt);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.tab .tt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px;
+  -webkit-mask-image:linear-gradient(90deg,#000 85%,transparent)}
+.tab .x{width:20px;height:20px;flex:none;border:0;background:none;border-radius:5px;display:grid;place-items:center;color:var(--dim);cursor:pointer;opacity:0}
+.tab:hover .x,.tab.on .x{opacity:1}
+.tab .x:hover{background:var(--line2);color:var(--txt)}
+.tab .snd{font-size:10px;color:var(--mut)}
+#newtab{-webkit-app-region:no-drag;width:30px;height:30px;margin:0 0 1px 4px;border:0;background:none;border-radius:8px;color:var(--mut);cursor:pointer;display:grid;place-items:center;flex:none}
+#newtab:hover{background:var(--surface);color:var(--txt)}
+
+/* barra de navegación */
+#nav{height:46px;display:flex;align-items:center;gap:4px;padding:0 10px;background:var(--surface);border-bottom:1px solid var(--line);position:relative}
+.ib{width:32px;height:32px;border:0;background:none;border-radius:8px;display:grid;place-items:center;color:var(--mut);cursor:pointer;flex:none}
+.ib:hover:not(:disabled){background:var(--raise);color:var(--txt)}
+.ib:disabled{opacity:.3;cursor:default}
+#addr{flex:1;display:flex;align-items:center;gap:10px;height:34px;margin:0 6px;padding:0 12px;background:var(--bg);border:1px solid var(--line);border-radius:9px;transition:border-color .15s}
+#addr:focus-within{border-color:var(--line2)}
+#lock{width:14px;flex:none;display:grid;place-items:center;color:var(--dim)}
+#lock.ok{color:var(--ok)}#lock.bad{color:var(--bad)}
+#url{flex:1;min-width:0;height:100%;border:0;outline:0;background:none;color:var(--txt);font:13.5px var(--sans);user-select:text}
+#url::placeholder{color:var(--dim)}
+#zoom{font:11px var(--mono);color:var(--dim);display:none;cursor:pointer}
+#progress{position:absolute;left:0;bottom:-1px;height:2px;width:0;background:var(--acc);opacity:0;transition:width .3s ease,opacity .4s}
+#progress.on{opacity:.8}
+
+/* menú */
+#menu{position:absolute;right:10px;top:44px;width:250px;background:var(--raise);border:1px solid var(--line2);border-radius:11px;padding:6px;display:none;box-shadow:0 12px 40px #0008;z-index:20}
+#menu.on{display:block}
+#menu button{display:flex;justify-content:space-between;width:100%;border:0;background:none;text-align:left;padding:8px 10px;border-radius:7px;color:var(--txt);cursor:pointer;font-size:13px}
+#menu button:hover{background:var(--line)}
+#menu kbd{font:11px var(--mono);color:var(--dim)}
+#menu hr{border:0;border-top:1px solid var(--line);margin:5px 4px}
+
+/* contenido */
+#views{position:absolute;left:0;right:0;bottom:0;top:86px;background:var(--bg)}
+body.fs #views{top:0}
+webview{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--bg)}
+webview:not(.on){visibility:hidden;pointer-events:none}
+
+/* buscar en la página */
+#find{position:absolute;right:16px;top:96px;z-index:10;display:none;align-items:center;gap:6px;padding:6px 6px 6px 12px;background:var(--raise);border:1px solid var(--line2);border-radius:10px;box-shadow:0 10px 30px #0007}
+#find.on{display:flex}
+#find input{width:200px;border:0;outline:0;background:none;color:var(--txt);font:13px var(--sans);user-select:text}
+#findn{font:11px var(--mono);color:var(--dim);min-width:44px;text-align:right}
+
+#upd{display:none;align-items:center;gap:7px;height:28px;padding:0 11px;margin-left:2px;border-radius:8px;border:1px solid var(--line2);background:var(--raise);
+  color:var(--txt);font:12px var(--mono);cursor:pointer;flex:none;white-space:nowrap}
+#upd.on{display:flex}#upd:hover{border-color:var(--acc)}
+#upd i{width:6px;height:6px;border-radius:50%;background:var(--acc);font-style:normal}
+#upd.busy{cursor:default;color:var(--mut)}#upd.busy i{animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.2}}
+#about{position:absolute;inset:0;z-index:40;display:none;place-items:center;background:#0009}
+#about.on{display:grid}
+#about .card{width:380px;padding:28px;background:var(--raise);border:1px solid var(--line2);border-radius:14px;box-shadow:0 20px 60px #000a}
+#about .lg{font:500 30px var(--mono);letter-spacing:-.02em;margin-bottom:4px}#about .lg i{font-style:normal;color:var(--acc)}
+#about .row{display:flex;justify-content:space-between;font:12.5px var(--mono);color:var(--mut);padding:7px 0;border-bottom:1px solid var(--line)}
+#about .row b{color:var(--txt);font-weight:500}
+#about .st{font-size:13px;color:var(--mut);margin:16px 0 18px;line-height:1.5;min-height:20px}
+#about .bt{display:flex;gap:8px}#about button{height:34px;padding:0 14px;border-radius:8px;border:1px solid var(--line2);background:var(--surface);color:var(--txt);cursor:pointer}
+#about button:hover{border-color:var(--acc)}
+#toast{position:absolute;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);opacity:0;z-index:30;padding:10px 16px;background:var(--raise);border:1px solid var(--line2);
+  border-radius:10px;font:12px var(--mono);color:var(--mut);transition:all .25s;pointer-events:none;max-width:70%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#toast.on{opacity:1;transform:translateX(-50%)}
+</style>
+</head>
+<body>
+<div id="chrome">
+  <div id="tabsbar">
+    <div class="brand">limbo<i>_</i></div>
+    <div id="tabs"></div>
+    <button id="newtab" title="Nueva pestaña (Ctrl+T)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></button>
+  </div>
+  <div id="nav">
+    <button class="ib" id="bBack" title="Atrás (Alt+←)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
+    <button class="ib" id="bFwd" title="Adelante (Alt+→)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    <button class="ib" id="bReload" title="Recargar (Ctrl+R)"><svg id="icoReload" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+    <button class="ib" id="bHome" title="Inicio (Alt+Inicio)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg></button>
+    <form id="addr" autocomplete="off">
+      <span id="lock"></span>
+      <input id="url" spellcheck="false" placeholder="Busca con limbo o escribe una dirección">
+      <span id="zoom" title="Restablecer zoom"></span>
+    </form>
+    <button id="upd"><i></i><span>Actualizar Limbo</span></button>
+    <button class="ib" id="bMenu" title="Menú"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg></button>
+    <div id="progress"></div>
+    <div id="menu">
+      <button data-c="new-tab">Nueva pestaña <kbd>Ctrl+T</kbd></button>
+      <button data-c="reopen">Reabrir pestaña cerrada <kbd>Ctrl+Mayús+T</kbd></button>
+      <hr>
+      <button data-c="find">Buscar en la página <kbd>Ctrl+F</kbd></button>
+      <button data-c="zoom-in">Acercar <kbd>Ctrl++</kbd></button>
+      <button data-c="zoom-out">Alejar <kbd>Ctrl+−</kbd></button>
+      <button data-c="fullscreen">Pantalla completa <kbd>F11</kbd></button>
+      <hr>
+      <button data-c="clear">Borrar cookies e inicios de sesión</button>
+      <hr>
+      <button data-c="updates">Buscar actualizaciones</button>
+      <button data-c="about">Acerca de Limbo</button>
+    </div>
+  </div>
+</div>
+<div id="views"></div>
+<div id="find"><input id="findq" placeholder="Buscar en la página"><span id="findn"></span>
+  <button class="ib" id="fPrev"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 15l6-6 6 6"/></svg></button>
+  <button class="ib" id="fNext"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>
+  <button class="ib" id="fClose"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div id="toast"></div>
+<div id="about"><div class="card">
+  <div class="lg">limbo<i>_</i></div><div style="font:12px var(--mono);color:var(--dim);margin-bottom:18px">navegador propio · se actualiza solo</div>
+  <div class="row"><span>versión</span><b id="aCore">—</b></div>
+  <div class="row"><span>motor</span><b id="aEng">—</b></div>
+  <div class="row"><span>actualizaciones</span><b id="aRepo">—</b></div>
+  <div class="st" id="aSt"></div>
+  <div class="bt"><button id="aCheck">Buscar actualizaciones</button><button id="aRestart" style="display:none">Reiniciar y actualizar</button><button id="aClose" style="margin-left:auto">Cerrar</button></div>
+</div></div>
+
+<script>
+"use strict";
+const HOME = window.limbo.home;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+if (window.limbo.platform === "darwin") document.body.classList.add("mac");
+
+const tabs = []; let active = null; let seq = 0; const closed = [];
+const isHome = u => (u || "").startsWith(HOME);
+const looksUrl = s => /^(https?|file):\/\//i.test(s) || /^localhost(:\d+)?(\/|$)/.test(s) || /^[\w-]+(\.[\w-]+)+(:\d+)?(\/\S*)?$/.test(s) || /^\d{1,3}(\.\d{1,3}){3}(:\d+)?/.test(s);
+function resolve(text){
+  text = text.trim(); if (!text) return HOME;
+  if (looksUrl(text) && !/\s/.test(text)) return /^[a-z]+:\/\//i.test(text) ? text : (/^(localhost|\d)/.test(text) ? "http://" : "https://") + text;
+  return HOME + "#" + new URLSearchParams({q: text}).toString();
+}
+function shown(t){
+  const u = t.url || "";
+  if (t.failed) return t.failed;
+  if (isHome(u)){ const p = new URLSearchParams(u.split("#")[1] || ""); return p.get("u") || p.get("q") || ""; }
+  return u;
+}
+function toast(msg){ const el = $("#toast"); el.textContent = msg; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 3200); }
+
+/* ---------- pestañas ---------- */
+function newTab(url = HOME, focus = true, after = active){
+  const id = ++seq;
+  const wv = document.createElement("webview");
+  wv.setAttribute("partition", "persist:limbo");
+  wv.setAttribute("allowpopups", "");
+  wv.setAttribute("webpreferences", "contextIsolation=yes");
+  wv.setAttribute("src", url);
+  const el = document.createElement("div");
+  el.className = "tab";
+  el.innerHTML = `<span class="fav load"></span><span class="tt">Nueva pestaña</span><button class="x" title="Cerrar (Ctrl+W)"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+  const t = {id, wv, el, url, title: "", fav: "", loading: true, failed: "", ready: false, zoom: 0};
+  const idx = after ? tabs.indexOf(after) + 1 : tabs.length;
+  tabs.splice(idx, 0, t);
+  const ref = tabs[idx + 1]; $("#tabs").insertBefore(el, ref ? ref.el : null);
+  $("#views").appendChild(wv);
+
+  el.addEventListener("mousedown", e => { if (e.button === 1){ e.preventDefault(); closeTab(t); } else if (!e.target.closest(".x")) select(t); });
+  el.querySelector(".x").onclick = e => { e.stopPropagation(); closeTab(t); };
+
+  wv.addEventListener("dom-ready", () => { t.ready = true; if (t.zoom) wv.setZoomLevel(t.zoom); if (t === active) syncNav(); });
+  wv.addEventListener("did-start-loading", () => { t.loading = true; t.failed = ""; paintTab(t); if (t === active){ syncNav(); bar(25); } });
+  wv.addEventListener("did-stop-loading", () => { t.loading = false; paintTab(t); if (t === active){ syncNav(); bar(100); } });
+  wv.addEventListener("did-navigate", e => { t.url = e.url; t.fav = ""; if (t === active) syncNav(); paintTab(t); });
+  wv.addEventListener("did-navigate-in-page", e => { if (e.isMainFrame){ t.url = e.url; if (t === active) syncNav(); } });
+  wv.addEventListener("page-title-updated", e => { t.title = e.title; paintTab(t); if (t === active) window.limbo.title(t.title); });
+  wv.addEventListener("page-favicon-updated", e => { t.fav = (e.favicons || [])[0] || ""; paintTab(t); });
+  wv.addEventListener("enter-html-full-screen", () => { document.body.classList.add("fs"); window.limbo.fullscreen(true); });
+  wv.addEventListener("leave-html-full-screen", () => { document.body.classList.remove("fs"); window.limbo.fullscreen(false); });
+  wv.addEventListener("media-started-playing", () => { t.sound = true; paintTab(t); });
+  wv.addEventListener("media-paused", () => { t.sound = false; paintTab(t); });
+  wv.addEventListener("found-in-page", e => { const r = e.result; if (r.finalUpdate) $("#findn").textContent = r.matches ? `${r.activeMatchOrdinal}/${r.matches}` : "0/0"; });
+  wv.addEventListener("did-fail-load", e => {
+    if (!e.isMainFrame || e.errorCode === -3) return;
+    t.failed = e.validatedURL; t.title = "No se pudo abrir"; paintTab(t);
+    const msg = {"-105":"No se encuentra la dirección. Revisa que esté bien escrita.","-106":"No hay conexión a internet.","-102":"La web ha rechazado la conexión.","-118":"La web tarda demasiado en responder.","-137":"No se encuentra la dirección.","-200":"El certificado de seguridad de esta web no es válido."}[e.errorCode] || e.errorDescription;
+    wv.executeJavaScript(`document.open();document.write(${JSON.stringify(errorPage(e.validatedURL, msg, e.errorCode))});document.close();`).catch(() => {});
+    if (t === active) syncNav();
+  });
+
+  if (focus || !active) select(t);
+  paintTab(t);
+  return t;
+}
+function errorPage(url, msg, code){
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>No se pudo abrir</title><style>body{margin:0;height:100vh;display:grid;place-items:center;background:#0e0e10;color:#e7e5e1;font-family:"IBM Plex Sans","Segoe UI",sans-serif}
+  .b{max-width:520px;padding:24px}.c{font:12px "IBM Plex Mono",Consolas,monospace;color:#62626a;margin-bottom:14px}h1{font-weight:500;font-size:24px;margin:0 0 10px}p{color:#9a9aa1;line-height:1.6;margin:0 0 6px}.u{font:12px Consolas,monospace;color:#62626a;word-break:break-all;margin-top:16px}button{margin-top:22px;height:36px;padding:0 16px;border-radius:8px;border:1px solid #33333a;background:#151518;color:#e7e5e1;cursor:pointer}</style></head>
+  <body><div class="b"><div class="c">// error ${esc(code)}</div><h1>No se ha podido abrir la página</h1><p>${esc(msg)}</p><div class="u">${esc(url)}</div><button onclick="location.href=${esc(JSON.stringify(url))}">Reintentar</button></div></body></html>`;
+}
+function paintTab(t){
+  const fav = t.el.querySelector(".fav"), tt = t.el.querySelector(".tt");
+  let title = t.title || (isHome(t.url) ? "Nueva pestaña" : t.url);
+  if (isHome(t.url) && /^limbo$/i.test(title)) title = "Nueva pestaña";
+  title = title.replace(/\s—\s(nimbo|limbo)$/i, "");
+  tt.textContent = title; t.el.title = title;
+  fav.className = "fav" + (t.loading ? " load" : "");
+  if (t.loading) fav.innerHTML = "";
+  else if (isHome(t.url)) fav.innerHTML = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#cfc6b0" stroke-width="3"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`;
+  else if (t.fav){ fav.innerHTML = `<img src="${esc(t.fav)}">`; fav.querySelector("img").onerror = function(){ fav.textContent = hostOf(t.url).charAt(0) || "·"; }; }
+  else fav.textContent = hostOf(t.url).charAt(0) || "·";
+  t.el.querySelector(".tt").textContent = (t.sound ? "♪ " : "") + title;
+}
+const hostOf = u => { try{ return new URL(u).hostname.replace(/^www\./, ""); }catch{ return ""; } };
+function select(t){
+  if (!t) return;
+  active = t;
+  tabs.forEach(x => { x.el.classList.toggle("on", x === t); x.wv.classList.toggle("on", x === t); });
+  t.el.scrollIntoView({block: "nearest", inline: "nearest"});
+  window.limbo.title(t.title);
+  syncNav(); closeFind();
+  if (isHome(t.url) && !shown(t)) setTimeout(() => $("#url").focus(), 30); else t.wv.focus();
+}
+function closeTab(t){
+  const i = tabs.indexOf(t); if (i < 0) return;
+  if (!isHome(t.url)) closed.push(t.failed || t.url);
+  tabs.splice(i, 1); t.el.remove(); t.wv.remove();
+  if (!tabs.length){ newTab(); return; }
+  if (active === t) select(tabs[Math.min(i, tabs.length - 1)]);
+}
+
+/* ---------- barra ---------- */
+function syncNav(){
+  const t = active; if (!t) return;
+  const wv = t.wv, ok = t.ready;
+  $("#bBack").disabled = !(ok && wv.canGoBack());
+  $("#bFwd").disabled = !(ok && wv.canGoForward());
+  $("#icoReload").innerHTML = t.loading ? `<path d="M6 6l12 12M18 6L6 18"/>` : `<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>`;
+  $("#bReload").title = t.loading ? "Detener" : "Recargar (Ctrl+R)";
+  if (document.activeElement !== $("#url")) $("#url").value = shown(t);
+  const u = t.failed || t.url, lock = $("#lock");
+  if (isHome(u) && !t.failed){ lock.className = ""; lock.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`; lock.title = "limbo"; }
+  else if (/^https:/.test(u) && !t.failed){ lock.className = "ok"; lock.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`; lock.title = "Conexión segura"; }
+  else { lock.className = "bad"; lock.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 8v5M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg>`; lock.title = "Conexión no segura"; }
+  const z = $("#zoom"); z.style.display = t.zoom ? "block" : "none"; z.textContent = Math.round(Math.pow(1.2, t.zoom) * 100) + "%";
+}
+function bar(p){
+  const b = $("#progress");
+  if (p >= 100){ b.style.width = "100%"; setTimeout(() => { b.classList.remove("on"); setTimeout(() => b.style.width = "0", 400); }, 150); return; }
+  b.classList.add("on"); b.style.width = p + "%";
+  clearInterval(bar.i); bar.i = setInterval(() => { if (!active || !active.loading){ clearInterval(bar.i); return; } const w = parseFloat(b.style.width) || 0; if (w < 85) b.style.width = (w + (90 - w) * .08) + "%"; }, 200);
+}
+function go(text){ const t = active; const u = resolve(text); t.failed = ""; t.url = u; if (t.ready) t.wv.loadURL(u).catch(() => {}); else t.wv.src = u; t.wv.focus(); syncNav(); }
+
+$("#addr").onsubmit = e => { e.preventDefault(); go($("#url").value); };
+$("#url").addEventListener("focus", () => setTimeout(() => $("#url").select(), 0));
+$("#url").addEventListener("keydown", e => { if (e.key === "Escape"){ $("#url").value = shown(active); active.wv.focus(); } });
+$("#bBack").onclick = () => active.wv.goBack();
+$("#bFwd").onclick = () => active.wv.goForward();
+$("#bReload").onclick = () => active.loading ? active.wv.stop() : active.wv.reload();
+$("#bHome").onclick = () => go("");
+$("#newtab").onclick = () => newTab();
+$("#zoom").onclick = () => run("zoom-reset");
+$("#bMenu").onclick = e => { e.stopPropagation(); $("#menu").classList.toggle("on"); };
+document.addEventListener("click", () => $("#menu").classList.remove("on"));
+window.addEventListener("blur", () => $("#menu").classList.remove("on"));
+document.querySelectorAll("#menu button").forEach(b => b.onclick = () => { $("#menu").classList.remove("on"); run(b.dataset.c); });
+$("#tabsbar").addEventListener("dblclick", e => { if (e.target.id === "tabs" || e.target.id === "tabsbar") newTab(); });
+$("#tabs").addEventListener("wheel", e => { $("#tabs").scrollLeft += e.deltaY; });
+
+/* ---------- buscar en la página ---------- */
+function openFind(){ $("#find").classList.add("on"); $("#findq").focus(); $("#findq").select(); }
+function closeFind(){ if (!$("#find").classList.contains("on")) return; $("#find").classList.remove("on"); $("#findn").textContent = ""; try{ active.wv.stopFindInPage("clearSelection"); }catch{} }
+$("#findq").addEventListener("input", () => { const q = $("#findq").value; if (q) active.wv.findInPage(q); else { active.wv.stopFindInPage("clearSelection"); $("#findn").textContent = ""; } });
+$("#findq").addEventListener("keydown", e => { if (e.key === "Enter"){ const q = $("#findq").value; if (q) active.wv.findInPage(q, {forward: !e.shiftKey, findNext: true}); } if (e.key === "Escape") closeFind(); });
+$("#fNext").onclick = () => { const q = $("#findq").value; if (q) active.wv.findInPage(q, {findNext: true}); };
+$("#fPrev").onclick = () => { const q = $("#findq").value; if (q) active.wv.findInPage(q, {forward: false, findNext: true}); };
+$("#fClose").onclick = closeFind;
+
+/* ---------- órdenes ---------- */
+function run(c){ try{ runCmd(c); }catch(e){ console.warn(c, e); } }
+function runCmd(c){
+  const t = active, wv = t && t.wv;
+  switch (c){
+    case "new-tab": newTab(); break;
+    case "close-tab": closeTab(t); break;
+    case "reopen": if (closed.length) newTab(closed.pop()); break;
+    case "focus-address": $("#url").focus(); break;
+    case "reload": wv.reload(); break;
+    case "back": if (wv.canGoBack()) wv.goBack(); break;
+    case "forward": if (wv.canGoForward()) wv.goForward(); break;
+    case "home": go(""); break;
+    case "find": openFind(); break;
+    case "escape": closeFind(); break;
+    case "fullscreen": window.limbo.toggleFullscreen(); break;
+    case "next-tab": select(tabs[(tabs.indexOf(t) + 1) % tabs.length]); break;
+    case "prev-tab": select(tabs[(tabs.indexOf(t) - 1 + tabs.length) % tabs.length]); break;
+    case "zoom-in": t.zoom = Math.min(t.zoom + 0.5, 5); wv.setZoomLevel(t.zoom); syncNav(); break;
+    case "zoom-out": t.zoom = Math.max(t.zoom - 0.5, -4); wv.setZoomLevel(t.zoom); syncNav(); break;
+    case "zoom-reset": t.zoom = 0; wv.setZoomLevel(0); syncNav(); break;
+    case "about": $("#about").classList.add("on"); window.limbo.info().then(paintUpdate); break;
+    case "updates": $("#about").classList.add("on"); $("#aCheck").click(); break;
+    case "clear": if (confirm("¿Borrar todas las cookies, datos guardados e inicios de sesión de Limbo?")) window.limbo.clearData(); break;
+    default: if (/^tab-\d$/.test(c)){ const n = +c.slice(4); select(n === 9 ? tabs[tabs.length - 1] : tabs[n - 1]); }
+  }
+}
+window.limbo.on("cmd", run);
+window.limbo.on("open-tab", (url, focus) => newTab(url, focus));
+window.limbo.on("search-tab", q => newTab(HOME + "#" + new URLSearchParams({q}).toString(), true));
+window.limbo.on("win-fullscreen", on => { if (!on) document.body.classList.remove("fs"); });
+window.limbo.on("data-cleared", () => toast("Datos borrados. Se han cerrado todas las sesiones."));
+window.limbo.on("download", d => {
+  if (d.state === "start") toast("Descargando " + d.name + "…");
+  else if (d.state === "completed") toast("Descargado: " + d.name);
+  else if (d.state === "cancelled") toast("Descarga cancelada");
+  else toast("La descarga ha fallado: " + d.name);
+});
+
+/* ---------- actualizaciones ---------- */
+const UPD = {
+  "idle": "", "checking": "Buscando actualizaciones…", "up-to-date": "Limbo está al día.",
+  "downloading": "Descargando la versión {d}…", "downloading-engine": "Descargando el motor {d} (puede tardar un poco)…",
+  "ready": "La versión {d} está lista. Reinicia Limbo para usarla.", "engine-ready": "El motor {d} está listo. Reinicia Limbo para usarlo.",
+  "needs-engine": "Hay una versión nueva que necesita un motor más reciente; se está preparando.", "error": "No se ha podido comprobar ahora (sin conexión o GitHub no responde)."
+};
+let ustate = {};
+function paintUpdate(st){
+  ustate = st || {};
+  const b = $("#upd"), ready = /ready$/.test(ustate.status), busy = /^downloading/.test(ustate.status);
+  b.className = ready || busy ? "on" + (busy ? " busy" : "") : "";
+  b.querySelector("span").textContent = busy ? "Descargando actualización…" : "Reiniciar para actualizar";
+  b.title = (UPD[ustate.status] || "").replace("{d}", ustate.detail || "");
+  $("#aCore").textContent = ustate.core || "—"; $("#aEng").textContent = ustate.engine || "—"; $("#aRepo").textContent = ustate.repo ? "github · " + ustate.repo : "—";
+  $("#aSt").textContent = (UPD[ustate.status] || "").replace("{d}", ustate.detail || "");
+  $("#aRestart").style.display = ready ? "" : "none";
+  if (ready && !paintUpdate.told){ paintUpdate.told = true; toast("Hay una versión nueva de Limbo lista. Pulsa «Reiniciar para actualizar»."); }
+}
+$("#upd").onclick = () => { if (/ready$/.test(ustate.status)) window.limbo.restart(); };
+$("#aRestart").onclick = () => window.limbo.restart();
+$("#aClose").onclick = () => $("#about").classList.remove("on");
+$("#about").onclick = e => { if (e.target.id === "about") $("#about").classList.remove("on"); };
+$("#aCheck").onclick = async () => { paintUpdate({...ustate, status: "checking"}); paintUpdate(await window.limbo.checkUpdates()); };
+window.limbo.on("update", paintUpdate);
+window.limbo.info().then(paintUpdate).catch(() => {});
+
+newTab();
+</script>
+</body>
+</html>

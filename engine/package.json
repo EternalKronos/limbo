@@ -1,0 +1,49 @@
+{
+  "name": "limbo",
+  "productName": "Limbo",
+  "version": "1.0.0",
+  "description": "Limbo — navegador propio que se actualiza solo",
+  "author": "Mario",
+  "main": "boot/bootstrap.js",
+  "scripts": {
+    "build": "node ../tools/build.js"
+  },
+  "devDependencies": {
+    "electron": "^45.8.1",
+    "electron-builder": "^26.18.0",
+    "pe-library": "^2.0.3",
+    "resedit": "^3.1.1"
+  },
+  "build": {
+    "appId": "es.mario.limbo",
+    "productName": "Limbo",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "boot/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "icon.ico",
+      "signAndEditExecutable": false
+    },
+    "portable": {
+      "artifactName": "Limbo.exe",
+      "unpackDirName": "Limbo"
+    },
+    "compression": "maximum",
+    "electronLanguages": [
+      "es",
+      "en-US"
+    ]
+  }
+}

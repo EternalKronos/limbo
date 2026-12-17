@@ -1,0 +1,25 @@
+{
+  "version": "1.0.0",
+  "minEngine": "1.0.0",
+  "engine": {
+    "version": "1.0.0",
+    "url": "https://github.com/EternalKronos/limbo/releases/download/engine-1.0.0/Limbo.exe",
+    "sha256": ""
+  },
+  "files": {
+    "fonts/ibm-plex-mono-latin-400-normal.woff2": "7ced53420784c93cecccb7c27237594f0e41e5a7990581565f0aef8eda9e9d2f",
+    "fonts/ibm-plex-mono-latin-500-normal.woff2": "6e618344335cc436ffd25deba4f4cb5a60ca6c3a4832e67f236ca43922f74eea",
+    "fonts/ibm-plex-sans-latin-400-normal.woff2": "3b646991d30055a93a4ecc499713d4347953a74a947ecab435ab72070cbdab0e",
+    "fonts/ibm-plex-sans-latin-500-normal.woff2": "0717336fb31fcdcde4b8deb3675bb4a0f7f6d484864afcd6751ac29975962203",
+    "fonts/ibm-plex-sans-latin-600-normal.woff2": "8960851d691c054ed38e259bdcf1a6190d157b4203ed5bb32c632a863fb8ec2f",
+    "fonts/source-serif-4-latin-400-italic.woff2": "882b7c150c29f29d4f8daae6b8dcae8662aac7f28ca34b34615305154136ecfd",
+    "fonts/source-serif-4-latin-400-normal.woff2": "02194deb92d3975dd30e11a3824a1f1db32b48c93654e60560cb81ce8e7b5f95",
+    "fonts/source-serif-4-latin-600-normal.woff2": "f2b7e1cf1d277b7608231868135648f8ad8e2b58d8e97ca088bee15dc357bee7",
+    "fonts.css": "fbc432c5e9589bb049f8e671d75e4793cea7c2c1e83141bc45aa905e6cd97fab",
+    "home.html": "90ff138240956ac41d27dbd02fd6e2b958c656793e6472501ab9ee96b14fb34e",
+    "icon.png": "0962d9e002291f2ffd36d3e7a3d57e1e8b32123987c021d1af7ab107630f7a89",
+    "main.js": "e9e0726f7848ec0cdc71ee60a2ecbd5d58a29fd773161fe79dbb7e657d04d9b9",
+    "preload.js": "0442e15affa8a0cd723c336fafd722391ab03127b0b1dd5e1bcf2230652575c1",
+    "shell.html": "b570a267b025512129393cdeef88f11b373d38cdc25890368538fb9562e19222"
+  }
+}
