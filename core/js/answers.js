@@ -1614,6 +1614,17 @@ const ANSWERS = [
     };
     inp.oninput = draw; $(".fdp", el).onclick = () => { inp.value = x.g; draw(); }; draw();
   } },
+  { id: "flight", test: q => {
+    const AL = { IB: "Iberia", I2: "Iberia Express", VY: "Vueling", FR: "Ryanair", UX: "Air Europa", U2: "easyJet", BA: "British Airways", LH: "Lufthansa", AF: "Air France", KL: "KLM", TP: "TAP Air Portugal", AZ: "ITA Airways", EK: "Emirates", QR: "Qatar Airways", TK: "Turkish Airlines", DL: "Delta", AA: "American Airlines", UA: "United", W6: "Wizz Air", V7: "Volotea", YW: "Air Nostrum", NT: "Binter", LX: "Swiss", OS: "Austrian", SK: "SAS", AY: "Finnair", EI: "Aer Lingus", LS: "Jet2", BY: "TUI", DY: "Norwegian", EW: "Eurowings", SN: "Brussels Airlines", LO: "LOT", AT: "Royal Air Maroc", EY: "Etihad", AV: "Avianca", LA: "LATAM", AM: "Aeroméxico", CM: "Copa" };
+    const t = q.trim().toUpperCase().replace(/[¿?]/g, ""), m = t.match(/^(?:VUELO|FLIGHT|ESTADO DEL VUELO|FLIGHT STATUS)?\s*([A-Z][A-Z0-9])\s?(\d{1,4})$/);
+    const kw = /^(VUELO|FLIGHT|ESTADO)/.test(t);
+    if (!m || (!AL[m[1]] && !kw) || (!kw && m[2].length < 3)) return null;   // sin «vuelo», solo códigos de 3–4 cifras (LA28 no es un vuelo)
+    return { code: m[1] + m[2], al: AL[m[1]] || "" };
+  }, run: (m, el) => {
+    const c = m.code.toLowerCase();
+    el.innerHTML = card("vuelo", `<div style="font:500 26px var(--mono);letter-spacing:.06em">${esc(m.code)}</div><div class="sm" style="margin:4px 0 0">${m.al ? esc(m.al) + " · " : ""}Limbo no tiene acceso directo a los datos de vuelos en tiempo real; estas webs lo muestran (horario, retrasos, puerta y el avión en el mapa).</div>
+      <div class="row"><a class="btn" href="https://www.flightradar24.com/data/flights/${esc(c)}">Flightradar24</a><a class="copy" href="https://www.flightaware.com/live/flight/${esc(m.code)}">FlightAware</a><a class="copy" data-q="${esc((m.al ? m.al + " " : "") + "vuelo " + m.code + " estado")}">buscar en la web</a></div>`);
+  } },
   { id: "money", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
     if (/^(calculadora de )?(inter[eé]s compuesto|compound interest( calculator)?)$/.test(t)) return { k: "ci" };

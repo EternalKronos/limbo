@@ -1,5 +1,5 @@
 {
-  "version": "1.92.0",
+  "version": "1.93.0",
   "minEngine": "1.0.0",
   "engine": {
     "version": "1.0.0",
@@ -19,8 +19,8 @@
     "fonts.css": "fbc432c5e9589bb049f8e671d75e4793cea7c2c1e83141bc45aa905e6cd97fab",
     "home.html": "fc8804950e0c14fe7eb673f2c630915408a7555992f6887a4c0dc20ad40210ee",
     "icon.png": "0962d9e002291f2ffd36d3e7a3d57e1e8b32123987c021d1af7ab107630f7a89",
-    "js/answers.js": "5dd76cb9060bd9053c0b529e80409b508b0c761c80faf8dfebba4daaec6e9b61",
-    "js/app.js": "3135f022bb330e16ae767f93567fb796d60a5584c4c742dc515534ec7bc9eee6",
+    "js/answers.js": "afe7c704217c4947c2d9c0accf27a23c84b872bced40a1b8d3c703b860c146e7",
+    "js/app.js": "6f130a6e8a02345e8bb81ac20e4144cc32bd2fe3721d00561b2343c152642117",
     "js/cas.js": "bb9755cac4cf377177e237dfc2eefc8550f7b4febb8fe6583210550e9b9a4f6e",
     "js/complex.js": "1a222654e8319e8efd5c93fe6c72f3256b52447746f93ca51694d6438912b91d",
     "js/econ.js": "dfeb174a8ef776ad78994feacda5f36477ee9d75320c427b7fb18f6bf2a080e6",
