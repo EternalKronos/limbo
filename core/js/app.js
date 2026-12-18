@@ -74,6 +74,12 @@ function route() {
    ========================================================= */
 function attachSuggest(form, input, onPick) {
   let box = null, items = [], idx = -1, tm, seq = 0;
+  // pegar o soltar una imagen en la caja: Limbo lee su texto para buscarlo
+  const fromImage = file => { if (!file || !API || !/^image\//.test(file.type)) return false; const r = new FileReader(); r.onload = () => API.shell("ocr-image", { data: r.result, here: true }); r.readAsDataURL(file); return true; };
+  input.addEventListener("paste", e => { const it = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith("image/")); if (it && fromImage(it.getAsFile())) e.preventDefault(); });
+  form.addEventListener("dragover", e => { if ([...(e.dataTransfer?.items || [])].some(i => i.type.startsWith("image/"))) { e.preventDefault(); form.classList.add("drop"); } });
+  form.addEventListener("dragleave", () => form.classList.remove("drop"));
+  form.addEventListener("drop", e => { form.classList.remove("drop"); const f = [...(e.dataTransfer?.files || [])].find(x => x.type.startsWith("image/")); if (f) { e.preventDefault(); fromImage(f); } });
   const close = () => { if (box) box.remove(); box = null; form.classList.remove("open"); idx = -1; };
   const paint = (list, q) => {
     close(); items = list; if (!list.length) return;
@@ -1211,6 +1217,7 @@ const NEWS = [
     ["Tus palabras, resaltadas", "Al abrir un resultado, lo que buscaste queda marcado en la página. El lápiz de la barra salta de una coincidencia a otra."],
     ["Subrayar y repasar", "Selecciona texto en cualquier web, clic derecho → «Subrayar». Se queda marcado al volver, sale al buscar y en Subrayados puedes repasarlos como tarjetas: Limbo oculta una palabra clave y te los vuelve a preguntar más espaciados cuanto mejor te los sabes."],
     ["Resumir y Ponme a prueba", "En el modo lectura (F9), «Resumir» marca las frases más importantes y «Ponme a prueba» te hace preguntas con huecos sobre ellas, con el texto difuminado."],
+    ["Buscar con una foto", "Pega una imagen (Ctrl V) o suéltala en la caja de búsqueda: Limbo lee el texto que tenga, te deja corregirlo y lo busca. Perfecto para una captura de un ejercicio o una foto de los apuntes."],
     ["Copiar texto de imágenes", "Ctrl Mayús X y arrastra sobre cualquier cosa: una foto, un PDF escaneado, una diapositiva, un vídeo pausado. Limbo lee el texto y lo copia, y desde ahí puedes buscarlo o traducirlo. También con clic derecho en una imagen → «Copiar el texto de la imagen». Funciona en español e inglés y, tras la primera vez (descarga 9 MB), sin internet."],
     ["Diccionario de inglés", "En webs en inglés, doble clic en una palabra → «Definir»: significado, pronunciación con audio, ejemplos y traducción."],
     ["Velocidad de los vídeos", "En cualquier web con vídeo (YouTube, clases grabadas, Moodle…), Ctrl Mayús . lo acelera y Ctrl Mayús , lo frena, de 0,25× a 4×. La pestaña recuerda la velocidad para los siguientes vídeos. También desde el botón de lo que suena."],

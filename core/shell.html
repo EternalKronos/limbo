@@ -699,7 +699,7 @@ function ocrTidy(t) {
     .replace(/([^\n.:;!?»"”)\]])\n(?=[\p{Ll}(¿¡«"“\d])/gu, "$1 ")   // une líneas del mismo párrafo
     .replace(/\n{3,}/g, "\n\n").trim();
 }
-async function ocrShow(url) {
+async function ocrShow(url, here = null) {
   const m = $("#ocrm"), ta = $("#ocrt"), st = $("#ocrs"), my = ++ocrN;
   m.classList.add("on", "busy"); ta.value = ""; ta.style.height = ""; $("#ocrn").textContent = "";
   st.textContent = window.Tesseract ? "Leyendo…" : "Preparando el lector (la primera vez descarga 9 MB)…";
@@ -707,7 +707,7 @@ async function ocrShow(url) {
   $("#ocrx").onclick = close; m.onmousedown = e => { if (e.target === m) close(); };
   m.onkeydown = e => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
   $("#ocrc").onclick = () => { L.copy(ta.value); st.textContent = "Copiado"; };
-  $("#ocrq").onclick = () => { const q = (ta.value.slice(ta.selectionStart, ta.selectionEnd) || ta.value).replace(/\s+/g, " ").trim().slice(0, 300); if (q) { close(); newTab(HOME + "#" + new URLSearchParams({ q }).toString(), true); } };
+  $("#ocrq").onclick = () => { const q = (ta.value.slice(ta.selectionStart, ta.selectionEnd) || ta.value).replace(/\s+/g, " ").trim().slice(0, 300); if (q) { close(); if (here && tabs.includes(here)) { select(here); go(q, here); } else newTab(HOME + "#" + new URLSearchParams({ q }).toString(), true); } };
   $("#ocrtr").onclick = () => { const q = (ta.value.slice(ta.selectionStart, ta.selectionEnd) || ta.value).replace(/\s+/g, " ").trim().slice(0, 450); if (q) { close(); newTab(HOME + "#" + new URLSearchParams({ q: "traducir " + q + " al español" }).toString(), true); } };
   try {
     const w = await ocrWorker(); if (my !== ocrN) return;
@@ -1284,7 +1284,7 @@ async function runCmd(c, arg) {
       if (!P.on || P.cur !== "notas") { P.on = true; P.cur = "notas"; paintPanel(); pSave(); }
       ta.scrollTop = ta.scrollHeight; toast("Añadido a tus notas"); break;
     }
-    case "ocr-image": if (arg) ocrShow(arg); else toast("No se ha podido abrir esa imagen"); break;
+    case "ocr-image": if (arg && arg.data) ocrShow(arg.data, arg.here ? t : null); else if (arg) ocrShow(arg); else toast("No se ha podido abrir esa imagen"); break;
     case "capture-full": {
       if (!web || !t.wcid) { toast("Solo se pueden capturar páginas web"); break; }
       toast("Capturando la página entera…");
