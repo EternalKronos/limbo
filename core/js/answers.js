@@ -219,6 +219,51 @@ function plot(el, exprs) {
 }
 
 /* ---------- ecuaciones ---------- */
+// Ecuaciones de grado 1 y 2 con coeficientes racionales: pasos exactos, con fracciones y raíces simplificadas
+function exactSolve(eq) {
+  const [l, r] = eq.split("="); if (r === undefined) return null;
+  let P; try { P = CAS.expand(CAS.simp(CAS.add(CAS.parse(l), CAS.mul(CAS.N(-1), CAS.parse(r)))), true); } catch { return null; }
+  const co = { 0: [0, 1], 1: [0, 1], 2: [0, 1] };
+  for (const t of P.k === "+" ? P.a : [P]) {
+    const [c, rest] = CAS.split(t); let n;
+    if (rest.k === "n") n = 0; else if (rest.k === "x") n = 1; else if (rest.k === "^" && rest.b.k === "x" && rest.e.k === "n" && rest.e.r[1] === 1) n = rest.e.r[0]; else return null;
+    if (n < 0 || n > 2) return null; co[n] = CAS.rAdd(co[n], c);
+  }
+  const [c, b, a] = [co[0], co[1], co[2]], rH = CAS.rH, z = x => x[0] === 0, F = CAS.frac, R = CAS.R, mul = CAS.rMul, neg = CAS.rNeg, add = CAS.rAdd;
+  const P2 = P.k === "n" ? null : P, L = [], line = (l, x) => L.push(`<div class="cl"><span>${l}</span><b>${x}</b></div>`);
+  if (P2) line("", CAS.H(P2) + " = 0");
+  if (z(a)) {
+    if (z(b)) return { kind: z(c) ? "identidad" : "sin solución", lines: L, sols: [], text: z(c) ? "Se cumple para todo <i>x</i>" : "No tiene solución" };
+    const x = mul(neg(c), R(b[1], b[0]));
+    if (!(b[0] === 1 && b[1] === 1)) { line("", `${b[0] === -1 && b[1] === 1 ? "−" : rH(b)}<i>x</i> = ${rH(neg(c))}`); if (b[1] === 1 && c[1] === 1 && x[1] === 1 && Math.abs(b[0]) !== 1) line("", `<i>x</i> = ${F(rH(neg(c)), rH(b))}`); }
+    return { kind: "primer grado", lines: L, sols: [rH(x)], approx: x[1] !== 1 ? [x[0] / x[1]] : null };
+  }
+  const D = add(mul(b, b), neg(mul([4, 1], mul(a, c))));
+  line("<i>a</i> = " + rH(a) + ", <i>b</i> = " + rH(b) + ", <i>c</i> = " + rH(c), "");
+  const par = x => x[0] < 0 ? "(" + rH(x) + ")" : rH(x);
+  line("Δ = <i>b</i><sup>2</sup> − 4<i>ac</i> =", `${par(b)}<sup>2</sup> − 4·${par(a)}·${par(c)} = ${rH(D)}`);
+  const twoA = mul([2, 1], a), A = mul(neg(b), R(twoA[1], twoA[0]));
+  line("<i>x</i> =", `${F("−<i>b</i> ± √Δ", "2<i>a</i>")} = ${F(`${rH(neg(b))} ± √${D[1] === 1 ? (D[0] < 0 ? "(" + rH(D) + ")" : rH(D)) : "(" + rH(D) + ")"}`, rH(twoA))}`);
+  if (z(D)) return { kind: "segundo grado", lines: L, sols: [rH(A)], note: "Δ = 0 → una solución doble" };
+  // √|Δ| = (k/q)·√m
+  const absD = D[0] < 0 ? neg(D) : D, exact = CAS.rRoot(absD, [1, 2]);
+  let k = 1, m = absD[0] * absD[1], q = absD[1];
+  if (exact) m = 1; else { for (let f = Math.floor(Math.sqrt(m)); f > 1; f--) if (m % (f * f) === 0) { k = f; m /= f * f; break; } }
+  const Bcoef = exact ? mul(exact, R(Math.abs(twoA[1]), Math.abs(twoA[0]))) : mul(R(k, q), R(Math.abs(twoA[1]), Math.abs(twoA[0])));
+  if (D[0] > 0) {
+    if (exact) {
+      const x1 = add(A, neg(Bcoef)), x2 = add(A, Bcoef);
+      return { kind: "segundo grado", lines: L, sols: [rH(x1), rH(x2)], approx: [x1, x2].some(x => x[1] !== 1) ? [x1[0] / x1[1], x2[0] / x2[1]] : null };
+    }
+    const den = Bcoef[1] * A[1] / CAS.gcd(Bcoef[1], A[1]), An = A[0] * den / A[1], Bn = Bcoef[0] * den / Bcoef[1];
+    const surd = (Bn === 1 ? "" : Bn) + "√" + m, num = (An ? An + " ± " : "±") + surd;
+    if (k !== 1 || q !== 1) line("√" + rH(D) + " =", (q === 1 ? k : F(k, q)) + "√" + m);
+    const v = Math.sqrt(m) * Bcoef[0] / Bcoef[1], a0 = A[0] / A[1];
+    return { kind: "segundo grado", lines: L, exactForm: den === 1 ? num.replace(/-/g, "−") : F(num.replace(/-/g, "−"), den), sols: [CAS.numH(a0 - v), CAS.numH(a0 + v)], approxOnly: true };
+  }
+  const reH = z(A) ? "" : rH(A) + " ", imH = (Bcoef[0] === Bcoef[1] && m === 1 ? "" : Bcoef[1] === 1 ? Bcoef[0] : F(Bcoef[0], Bcoef[1])) + (m === 1 ? "" : "√" + m) + "<i>i</i>";
+  return { kind: "segundo grado", lines: L, note: "Δ < 0 → no hay soluciones reales; las complejas son:", sols: [reH + "− " + imH, reH + "+ " + imH] };
+}
 function solveEq(eq) {
   const [l, r] = eq.split("="); const f = compile("(" + l + ")-(" + (r || "0") + ")");
   const F = x => f({ x });
@@ -930,6 +975,15 @@ const ANSWERS = [
     if (!/=/.test(s) || !/x/i.test(s) || (s.match(/=/g) || []).length !== 1 || /^(y|f\(x\))\s*=/i.test(s)) return null;
     try { const r = solveEq(s.toLowerCase()); return { s, r }; } catch { return null; }
   }, run: (m, el) => {
+    const ex = exactSolve(m.s.toLowerCase());
+    if (ex) {
+      const sub = i => ex.sols.length > 1 ? "<sub>" + (i + 1) + "</sub>" : "";
+      el.innerHTML = card("ecuación · " + ex.kind, `<div class="cas">${ex.lines.join("")}${ex.note ? `<div class="cl"><span>${ex.note}</span></div>` : ""}
+        ${ex.exactForm ? `<div class="cl cbig"><span><i>x</i> =</span><b>${ex.exactForm}</b></div>` : ""}
+        ${ex.sols.length ? ex.sols.map((v, i) => `<div class="cl${ex.exactForm ? "" : " cbig"}"><span><i>x</i>${sub(i)} ${ex.approxOnly ? "≈" : "="}</span><b>${v}${ex.approx ? `<span class="ca"> ≈ ${CAS.numH(ex.approx[i])}</span>` : ""}</b></div>`).join("") : `<div class="cl cbig"><b>${ex.text}</b></div>`}</div>
+        <div class="row"><button class="btn ghost" data-q="graficar ${esc(m.s.split("=").map(x => "(" + x + ")").join("-"))}">Ver gráfica</button></div>`);
+      return;
+    }
     const r = m.r;
     el.innerHTML = card("ecuación · " + r.kind, `<div style="font:15px var(--mono);color:var(--mut);margin-bottom:10px">${esc(m.s)}</div>
       ${r.steps.map(x => `<div style="font:14px/1.9 var(--mono);color:var(--mut)">${esc(x)}</div>`).join("")}

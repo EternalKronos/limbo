@@ -261,5 +261,5 @@ const CAS = (() => {
   const numH = v => { if (!Number.isFinite(v)) return "no existe"; const r = Math.round(v * 1e6) / 1e6; return String(r).replace("-", "−").replace(".", ","); };
   const valH = (n, x) => { const ex = Array.isArray(x) ? evR(n, x) : null; return ex ? rH(ex) : numH(ev(n, Array.isArray(x) ? rVal(x) : x)); };
 
-  return { parse, simp, d: n => expand(simp(d(expand(simp(n), false))), false), integ: n => integ(expand(simp(n), true)), expand, ev, evR, H, rH, text, valH, numH, hasX, N, X, add, mul, pw, R, fromDec, rVal, rNeg, rMul, rAdd, isN, split };
+  return { frac, rRoot, gcd, parse, simp, d: n => expand(simp(d(expand(simp(n), false))), false), integ: n => integ(expand(simp(n), true)), expand, ev, evR, H, rH, text, valH, numH, hasX, N, X, add, mul, pw, R, fromDec, rVal, rNeg, rMul, rAdd, isN, split };
 })();
