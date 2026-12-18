@@ -769,7 +769,7 @@ const ANSWERS = [
   } },
   { id: "suvat", test: q => /^(suvat|ecuaciones? (de )?(la )?cinem[aá]tica|f[oó]rmulas? (de )?(la )?cinem[aá]tica|(ecuaciones|f[oó]rmulas) del (mrua|m\.r\.u\.a\.?)|mrua|m\.r\.u\.a\.?|movimiento rectil[ií]neo uniformemente acelerado|calculadora (de )?cinem[aá]tica|kinematics equations|ca[ií]da libre|tiro vertical|lanzamiento vertical|free fall)$/i.test(q.trim()) ? {} : null, run: (m, el) => {
     const V = [["s", "desplazamiento", "m"], ["u", "velocidad inicial", "m/s"], ["v", "velocidad final", "m/s"], ["a", "aceleración", "m/s²"], ["t", "tiempo", "s"]];
-    el.innerHTML = card("SUVAT · cinemática con aceleración constante", `<div class="sv">${V.map(([k, n, u]) => `<label><b>${k}</b><span>${n}</span><input data-k="${k}" inputmode="decimal" placeholder="?" spellcheck="false"><i>${u}</i></label>`).join("")}</div>
+    el.innerHTML = card("cinemática · aceleración constante (MRUA)", `<div class="sv">${V.map(([k, n, u]) => `<label><b>${k}</b><span>${n}</span><input data-k="${k}" inputmode="decimal" placeholder="?" spellcheck="false"><i>${u}</i></label>`).join("")}</div>
       <div class="row" style="gap:6px;margin-top:10px"><button class="btn ghost" id="svg">a = −9,81 (caída)</button><button class="btn ghost" id="svc">Borrar</button><span class="sm" style="margin:0 0 0 auto">rellena 3 y calcula las otras 2</span></div>
       <div id="svo" class="svo"></div>
       <div class="sm svf">v = u + at · s = ut + ½at² · s = vt − ½at² · v² = u² + 2as · s = ½(u + v)t</div>`);
@@ -953,7 +953,7 @@ const ANSWERS = [
   } },
   { id: "proj", test: q => /^(proyectil(es)?|tiro (parab[oó]lico|oblicuo|horizontal)|lanzamiento (de proyectiles|parab[oó]lico|oblicuo|horizontal)|projectiles?( motion)?|calculadora de (proyectiles|tiro parab[oó]lico))$/i.test(q.trim()) ? { horiz: /horizontal/i.test(q) } : null, run: (m, el) => {
     const V = [["u", "velocidad inicial", "m/s", ""], ["th", "ángulo", "°", m.horiz ? "0" : ""], ["h", "altura inicial", "m", "0"], ["g", "gravedad", "m/s²", "9,81"]];
-    el.innerHTML = card("física · proyectiles con SUVAT", `<div class="sv" style="grid-template-columns:repeat(4,1fr)">${V.map(([k, n, u, d]) => `<label><b>${k === "th" ? "θ" : k}</b><span>${n}</span><input data-k="${k}" inputmode="decimal" value="${d}" placeholder="?" spellcheck="false"><i>${u}</i></label>`).join("")}</div>
+    el.innerHTML = card("física · tiro parabólico", `<div class="sv" style="grid-template-columns:repeat(4,1fr)">${V.map(([k, n, u, d]) => `<label><b>${k === "th" ? "θ" : k}</b><span>${n}</span><input data-k="${k}" inputmode="decimal" value="${d}" placeholder="?" spellcheck="false"><i>${u}</i></label>`).join("")}</div>
       <div class="cas" id="po" style="margin-top:12px"></div><div class="sm" style="margin-top:6px">Hacia arriba positivo, a = −g en vertical y sin aceleración en horizontal.</div>`);
     const v = k => { const s = $(`[data-k=${k}]`, el).value.trim().replace(",", "."); return s === "" || !isFinite(+s) ? null : +s; };
     const f = x => fmt(Math.round(x * 1000) / 1000).replace(/^-/, "−"), line = (l, r, big) => `<div class="cl${big ? " cbig" : ""}"><span>${l}</span><b>${r}</b></div>`, hd = t => `<div class="cl" style="margin-top:12px"><span style="font:11.5px var(--mono)">${t}</span></div>`;
@@ -1208,7 +1208,7 @@ const ANSWERS = [
         Hh += hd(`${nh} baja y ${nl} sube · segunda ley de Newton para cada una`) + line(`${nh}:`, `${f(mh)} · ${f(g)} − <i>T</i> = ${fa(mh)}<i>a</i>`) + line(`${nl}:`, `<i>T</i> − ${f(ml)} · ${f(g)} = ${fa(ml)}<i>a</i>`)
           + line("sumando:", `${f(mh * g)} − ${f(ml * g)} = ${fa(m1 + m2)}<i>a</i>`) + line("<i>a</i> =", `${CAS.frac(f((mh - ml) * g), f(m1 + m2))} = ${f(a)} m/s<sup>2</sup>`, true)
           + line("<i>T</i> =", `${f(ml)} · (${f(g)} + ${f(a)}) = ${f(T)} N`, true) + hd("fuerza sobre la polea (las dos cuerdas tiran hacia abajo)") + line("2<i>T</i> =", `${f(2 * T)} N`);
-        if (h) { const v2 = Math.sqrt(2 * a * h), tt = Math.sqrt(2 * h / a); Hh += hd(`${nh} baja ${f(h)} m (SUVAT, <i>u</i> = 0)`) + line("<i>v</i><sup>2</sup> = 2<i>as</i> →", `<i>v</i> = √(2 · ${f(a)} · ${f(h)}) = ${f(v2)} m/s`) + line("<i>s</i> = ½<i>at</i><sup>2</sup> →", `<i>t</i> = √(${CAS.frac("2 · " + f(h), f(a))}) = ${f(tt)} s`); }
+        if (h) { const v2 = Math.sqrt(2 * a * h), tt = Math.sqrt(2 * h / a); Hh += hd(`${nh} baja ${f(h)} m (MRUA, <i>u</i> = 0)`) + line("<i>v</i><sup>2</sup> = 2<i>as</i> →", `<i>v</i> = √(2 · ${f(a)} · ${f(h)}) = ${f(v2)} m/s`) + line("<i>s</i> = ½<i>at</i><sup>2</sup> →", `<i>t</i> = √(${CAS.frac("2 · " + f(h), f(a))}) = ${f(tt)} s`); }
         o.innerHTML = Hh; draw({ dir }); return;
       }
       const th = num("th") || 0, mu = num("mu") || 0; if (th < 0 || th >= 90) { o.innerHTML = `<div class="sm">La inclinación tiene que estar entre 0° y 90°.</div>`; draw(null); return; }
@@ -1229,7 +1229,7 @@ const ANSWERS = [
       }
       const ang = 90 - th, Fp = 2 * T * Math.cos(ang / 2 * Math.PI / 180);
       Hh += hd("fuerza de la cuerda sobre la polea") + line(`las dos tensiones forman ${f(ang)}° →`, `2<i>T</i> cos ${f(ang / 2)}° = ${f(Fp)} N${th ? "" : " (= <i>T</i>√2)"}`);
-      if (h && dir === 1) { const v2 = Math.sqrt(2 * a * h), tt = Math.sqrt(2 * h / a); Hh += hd(`B llega al suelo (${f(h)} m, SUVAT con <i>u</i> = 0)`) + line("<i>v</i><sup>2</sup> = 2<i>as</i> →", `<i>v</i> = √(2 · ${f(a)} · ${f(h)}) = ${f(v2)} m/s`) + line("<i>s</i> = ½<i>at</i><sup>2</sup> →", `<i>t</i> = √(${CAS.frac("2 · " + f(h), f(a))}) = ${f(tt)} s`) + line("", "después la cuerda se afloja y A sigue solo (frenado por el rozamiento si lo hay)"); }
+      if (h && dir === 1) { const v2 = Math.sqrt(2 * a * h), tt = Math.sqrt(2 * h / a); Hh += hd(`B llega al suelo (${f(h)} m, MRUA con <i>u</i> = 0)`) + line("<i>v</i><sup>2</sup> = 2<i>as</i> →", `<i>v</i> = √(2 · ${f(a)} · ${f(h)}) = ${f(v2)} m/s`) + line("<i>s</i> = ½<i>at</i><sup>2</sup> →", `<i>t</i> = √(${CAS.frac("2 · " + f(h), f(a))}) = ${f(tt)} s`) + line("", "después la cuerda se afloja y A sigue solo (frenado por el rozamiento si lo hay)"); }
       o.innerHTML = Hh; draw({ th, dir });
     };
     el.addEventListener("click", e => { const b = e.target.closest("[data-mode]"); if (!b) return; $$("input[data-k]", el).forEach(i => vals[i.dataset.k] = i.value); mode = b.dataset.mode; fields(); calc(); });
@@ -1572,57 +1572,6 @@ const ANSWERS = [
         const check = give => { const a = inp.value.trim().toLowerCase().replace(/\s+/g, " "), good = cur.v.replace(/ \(.*\)/, "").split("/").concat(cur.v.replace(/\(|\)/g, "")).map(x => x.trim()); n++; const right = !give && good.some(g => g === a || g.replace(/^(\w+)\/(\w+) (.*)$/, "$1 $3") === a || g.replace(/^(\w+)\/(\w+) (.*)$/, "$2 $3") === a); if (right) ok++;
           $(".phr2", list).innerHTML = (right ? "✓ " : "✗ ") + "<b>" + esc(cur.v) + "</b>"; setTimeout(next, right ? 900 : 2200); };
         $(".phok", list).onclick = () => check(false); $(".phsk", list).onclick = () => check(true); inp.onkeydown = e => { if (e.key === "Enter") check(false); };
-      };
-      next();
-    };
-  } },
-  { id: "econgloss", test: q => {
-    const E = window.ECON; if (!E) return null; const t = norm(q.trim().replace(/[¿?]/g, ""));
-    if (/^(economics (glossary|key terms|keywords|definitions|vocabulary)|glosario (de )?(economia|economics)|terminos de economia|vocabulario de economia|definiciones de economia|economics unit 1( definitions| glossary)?)$/.test(t)) return { i: -1 };
-    const m = t.match(/^(?:definition of |define |what is (?:an? |the )?|que es (?:el |la |un |una )?|definicion de )?(.+?)(?: definition| definicion| in economics| en economia| economics| economia)$/) || t.match(/^(?:definition of|define|definicion de) (.+)$/);
-    if (!m) return null; const w = m[1].replace(/^(the|el|la|los|las) /, "");
-    const i = E.findIndex(x => norm(x.en) === w || norm(x.en.replace(/ \(.*\)/, "")) === w || norm(x.es) === w || norm(x.en).replace(/s$/, "") === w.replace(/s$/, "") || (x.en.match(/\((\w+)\)/) || [])[1]?.toLowerCase() === w);
-    return i >= 0 ? { i } : null;
-  }, run: (m, el) => {
-    const E = window.ECON, row = (x, big) => `<div class="egl${big ? " big1" : ""}"><b>${esc(x.en)}</b><span>${esc(x.es)}</span><p>${esc(x.d)}</p></div>`;
-    el.innerHTML = card("economics · glosario (Unit 1 · Markets in action)", `${m.i >= 0 ? row(E[m.i], true) : ""}<div class="row" style="margin-top:${m.i >= 0 ? 12 : 0}px;gap:8px"><input class="egs" placeholder="busca en inglés o en español: elasticity, externalidad…" spellcheck="false" style="flex:1;min-width:180px;border-radius:10px;border:1px solid var(--line2);background:var(--bg);color:var(--txt);padding:9px 12px;outline:0;font-size:14.5px"><button class="copy egq">repasar (test)</button></div><div class="egl0" style="margin-top:6px${m.i >= 0 ? ";display:none" : ""}"></div>${m.i >= 0 ? `<div class="row"><button class="copy egall">ver los ${E.length} términos</button></div>` : ""}`);
-    const list = $(".egl0", el), s = $(".egs", el);
-    const paint = () => { const t = norm(s.value.trim()); const L = E.filter(x => !t || norm(x.en + " " + x.es + " " + x.d).includes(t)); list.innerHTML = `<div class="sm" style="margin:6px 0">${L.length} de ${E.length} términos</div>` + L.map(x => row(x)).join(""); };
-    const showAll = () => { list.style.display = ""; const b2 = $(".egall", el); if (b2) b2.parentNode.remove(); };
-    s.oninput = () => { showAll(); paint(); }; paint(); const ba = $(".egall", el); if (ba) ba.onclick = showAll;
-    $(".egq", el).onclick = () => { showAll();
-      let ok = 0, n = 0;
-      const next = () => {
-        const pick = [...E].sort(() => Math.random() - .5).slice(0, 4), ans = pick[0], opts = [...pick].sort(() => Math.random() - .5);
-        list.innerHTML = `<div style="padding:10px 0"><div class="sm" style="margin:0 0 6px">¿Qué término es?</div><div style="font:17px/1.5 var(--serif);color:var(--txt)">${esc(ans.d)}</div></div><div class="egopts">${opts.map(o => `<button class="copy" data-t="${esc(o.en)}">${esc(o.en)}</button>`).join("")}</div><div class="sm egr" style="min-height:20px;margin-top:8px"></div><div class="sm">llevas ${ok} de ${n}</div>`;
-        $$(".egopts button", list).forEach(bt => bt.onclick = () => { n++; const good = bt.dataset.t === ans.en; if (good) ok++; $$(".egopts button", list).forEach(x => { x.disabled = true; if (x.dataset.t === ans.en) x.classList.add("on"); }); $(".egr", list).innerHTML = (good ? "✓ " : "✗ era ") + `<b>${esc(ans.en)}</b> · ${esc(ans.es)}`; setTimeout(next, good ? 1000 : 2400); });
-      };
-      next();
-    };
-  } },
-  { id: "wordform", test: q => {
-    const W = window.WORDFAM; if (!W) return null; const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
-    if (/^(word formation|word families|word family|familias de palabras( en ingl[eé]s)?|cpe word formation|use of english part 3)$/.test(t)) return { f: null };
-    const m = t.match(/^(?:word formation|word family(?: of)?|familia de palabras de|derivados de|derivatives of|forms of)\s+([a-z-]+)$/) || t.match(/^([a-z-]+)\s+(?:word family|word formation|derivatives)$/);
-    if (!m) return null; const f = W.find(x => x.root === m[1] || x.forms.some(y => y.w === m[1]));
-    return f ? { f, w: m[1] } : null;
-  }, run: (m, el) => {
-    const W = window.WORDFAM, P = { v: "verb", n: "noun", a: "adjective", d: "adverb" }, PES = { v: "verbo", n: "sustantivo", a: "adjetivo", d: "adverbio" };
-    const neg = w => /^(un|in|im|il|ir|dis|mis)/.test(w) && !/^(inform|interact|international|interest|imagin|immov|indescr|insect|ill)/.test(w) || /less$/.test(w) && false;
-    const fam = f => `<div class="wf"><div class="wfr">${esc(f.root.toUpperCase())}</div><div class="wff">${["v", "n", "a", "d"].map(p => { const L = f.forms.filter(x => x.p === p); return L.length ? `<div><span>${PES[p]}</span>${L.map(x => `<b class="${neg(x.w) ? "ng" : ""}${m.w === x.w ? " me" : ""}">${esc(x.w)}</b>`).join("")}</div>` : ""; }).join("")}</div></div>`;
-    el.innerHTML = card("inglés · word formation (familias de palabras)", `${m.f ? fam(m.f) : ""}<div class="row" style="margin-top:${m.f ? 12 : 0}px;gap:8px"><input class="wfs" placeholder="busca una palabra: succeed, rely, patient…" spellcheck="false" style="flex:1;min-width:180px;border-radius:10px;border:1px solid var(--line2);background:var(--bg);color:var(--txt);padding:9px 12px;outline:0;font-size:14.5px"><button class="copy wfq">practicar</button></div><div class="wfl"${m.f ? ' style="display:none"' : ""}></div><div class="sm" style="margin-top:8px">En rojo apagado, las formas negativas (un-, in-, im-, ir-, il-, dis-, mis-), que en el examen suelen ser la trampa.</div>`);
-    const list = $(".wfl", el), s = $(".wfs", el);
-    const paint = () => { const t = s.value.trim().toLowerCase(); const L = W.filter(f => !t || f.root.includes(t) || f.forms.some(x => x.w.includes(t))); list.innerHTML = `<div class="sm" style="margin:8px 0">${L.length} familias</div>` + L.map(fam).join(""); };
-    s.oninput = () => { list.style.display = ""; paint(); }; paint();
-    $(".wfq", el).onclick = () => {
-      list.style.display = ""; let ok = 0, n = 0;
-      const next = () => {
-        const f = W[Math.floor(Math.random() * W.length)], cands = f.forms.filter(x => x.w !== f.root), target = cands[Math.floor(Math.random() * cands.length)], ng = neg(target.w);
-        const good = f.forms.filter(x => x.p === target.p && neg(x.w) === ng && x.w !== f.root).map(x => x.w);
-        list.innerHTML = `<div style="padding:12px 0 6px"><div class="sm" style="margin:0">Escribe un <b>${PES[target.p]}${ng ? " negativo" : ""}</b> (${P[target.p]}) de:</div><div style="font:500 26px var(--mono);letter-spacing:.05em;margin-top:4px">${esc(f.root.toUpperCase())}</div></div><div class="row"><input class="wfa" spellcheck="false" autocomplete="off" style="flex:1;border-radius:10px;border:1px solid var(--line2);background:var(--bg);color:var(--txt);padding:9px 12px;outline:0;font:15px var(--mono)"><button class="btn wfok">comprobar</button><button class="copy wfsk">no lo sé</button></div><div class="sm wfr2" style="min-height:20px"></div><div class="sm">llevas ${ok} de ${n}</div>`;
-        const inp = $(".wfa", list); inp.focus();
-        const check = give => { const a = inp.value.trim().toLowerCase(); n++; const right = !give && good.includes(a); if (right) ok++; $(".wfr2", list).innerHTML = (right ? "✓ " : "✗ ") + "vale: <b>" + good.map(esc).join(", ") + "</b>"; setTimeout(next, right ? 1000 : 2600); };
-        $(".wfok", list).onclick = () => check(false); $(".wfsk", list).onclick = () => check(true); inp.onkeydown = e => { if (e.key === "Enter") check(false); };
       };
       next();
     };
@@ -2044,18 +1993,6 @@ const ANSWERS = [
       next();
     };
   } },
-  { id: "stoic", test: q => {
-    const t = norm(q.trim().replace(/[¿?]/g, "")); if (!window.STOIC) return null;
-    const m = t.match(/^(?:una )?(?:frase|cita|reflexion|quote)(?:s)?(?: del dia)? (?:estoica|estoicas|del estoicismo|de marco aurelio|de seneca|de epicteto|stoic)$|^(?:stoic quote|estoicismo frase|frase estoica del dia)$/);
-    if (!m) return null; const who = /marco aurelio/.test(t) ? "Marco Aurelio" : /seneca/.test(t) ? "Séneca" : /epicteto/.test(t) ? "Epicteto" : "";
-    return { who };
-  }, run: (m, el) => {
-    const L = window.STOIC.filter(x => !m.who || x[1] === m.who);
-    const show = () => { const [txt, who, src] = L[Math.floor(Math.random() * L.length)];
-      el.innerHTML = card("estoicismo", `<blockquote style="margin:4px 0 0;font:italic 22px/1.45 var(--serif);color:var(--txt)">«${esc(txt)}»</blockquote><div class="sm" style="margin-top:8px">— ${esc(who)}, <i>${esc(src)}</i></div><div class="row"><button class="copy sto">otra</button><button class="copy stc">copiar</button></div><div class="sm" style="margin-top:4px">Traducción propia del texto clásico.</div>`);
-      $(".sto", el).onclick = show; $(".stc", el).onclick = () => copyText(`«${txt}» — ${who}, ${src}`); };
-    show();
-  } },
   { id: "ineqfrac", test: q => {
     const t = q.trim().replace(/^(resolver|resuelve|solve|inecuaci[oó]n)\s*:?\s*/i, "").replace(/\s+/g, "").replace(/−/g, "-").replace(/≤/g, "<=").replace(/≥/g, ">=");
     const m = t.match(/^(.+?)(<=|>=|<|>)0$/); if (!m) return null;
@@ -2140,35 +2077,6 @@ const ANSWERS = [
     else { res = rep ? BigInt(n) ** BigInt(n) : F(n); H = line(`P<sub>${n}</sub> = ${n}! =`, B(res), true); why = "Se ordenan todos los elementos."; }
     el.innerHTML = card("combinatoria · " + kind + (rep ? " con repetición" : ""), `<div class="cas">${H}</div><div class="sm" style="margin-top:6px">${why} ¿Importa el orden? Variaciones o permutaciones. ¿No importa? Combinaciones.</div>`);
   } },
-  { id: "exams", test: q => {
-    const t = q.trim().replace(/[¿?]/g, "");
-    if (/^(mis ex[aá]menes|ex[aá]menes|cuenta atr[aá]s (de |para )?(los )?ex[aá]menes|calendario de ex[aá]menes|pr[oó]ximos ex[aá]menes|my exams)$/i.test(t)) return {};
-    const m = t.match(/^(?:a[ñn]adir|apuntar|apunta|nuevo|a[ñn]ade|guardar)\s+(?:un\s+)?examen\s+(?:de\s+)?(.+?)\s+(?:el\s+(?:d[ií]a\s+)?)?(\d{1,2})\s*(?:[\/\-.]|de\s+)\s*(\d{1,2}|[a-záéíóú]+)(?:\s*(?:[\/\-.]|de\s+)\s*(\d{2,4}))?$/i);
-    if (!m) return null;
-    const MES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"], mo = /^\d+$/.test(m[3]) ? +m[3] : MES.findIndex(x => x.startsWith(m[3].toLowerCase().slice(0, 3))) + 1;
-    if (!(mo >= 1 && mo <= 12)) return null; const now = new Date(); let y = m[4] ? +m[4] : now.getFullYear(); if (y < 100) y += 2000;
-    let d = new Date(y, mo - 1, +m[2]); if (!m[4] && d < new Date(now.getFullYear(), now.getMonth(), now.getDate())) d = new Date(y + 1, mo - 1, +m[2]);
-    if (d.getMonth() !== mo - 1) return null;
-    return { add: { name: m[1].trim(), date: d.getFullYear() + "-" + String(mo).padStart(2, "0") + "-" + String(+m[2]).padStart(2, "0") } };
-  }, run: async (m, el) => {
-    if (!API) throw new Error("sin almacenamiento");
-    const load = async () => ((await API.get("settings")).exams || []).filter(x => x && x.date);
-    const save = async L => API.set("settings", { exams: L.sort((a, b) => a.date.localeCompare(b.date)) });
-    if (m.add) { const L = await load(); L.push(m.add); await save(L); }
-    const days = s => { const [y, mo, d] = s.split("-").map(Number), t = new Date(y, mo - 1, d), n = new Date(); n.setHours(0, 0, 0, 0); return Math.round((t - n) / 864e5); };
-    const fd = s => { const [y, mo, d] = s.split("-").map(Number); return new Date(y, mo - 1, d).toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short", year: y !== new Date().getFullYear() ? "numeric" : undefined }); };
-    const paint = async () => {
-      const L = await load(), up = L.filter(x => days(x.date) >= 0), past = L.filter(x => days(x.date) < 0);
-      el.innerHTML = card("organizarte · exámenes", `${m.add ? `<div class="sm" style="margin:0 0 8px">Apuntado: <b>${esc(m.add.name)}</b>, ${esc(fd(m.add.date))}.</div>` : ""}
-        <div class="exl">${up.length ? up.map(x => { const dd = days(x.date); return `<div class="exi"><b>${esc(x.name)}</b><span>${esc(fd(x.date))}</span><em class="${dd <= 3 ? "soon" : ""}">${dd === 0 ? "hoy" : dd === 1 ? "mañana" : "faltan " + dd + " días"}</em><button class="ib exd" data-k="${esc(x.name + "|" + x.date)}" title="Quitar">×</button></div>`; }).join("") : `<div class="sm">No tienes exámenes apuntados.</div>`}</div>
-        <div class="row" style="gap:6px"><input class="exn" placeholder="asignatura" style="flex:1;min-width:140px"><input class="exdt" type="date" style="width:160px;color-scheme:dark"><button class="btn exa">Añadir</button></div>
-        <div class="sm" style="margin-top:6px">Salen en la página de inicio con los días que faltan. También puedes escribir en la barra «añadir examen Física 15/01».${past.length ? ` <a class="exclr">Borrar los ${past.length} ya pasados</a>` : ""}</div>`);
-      $$(".exd", el).forEach(bt => bt.onclick = async () => { const L2 = (await load()).filter(x => x.name + "|" + x.date !== bt.dataset.k); await save(L2); m.add = null; paint(); });
-      $(".exa", el).onclick = async () => { const n = $(".exn", el).value.trim(), d = $(".exdt", el).value; if (!n || !d) return; const L2 = await load(); L2.push({ name: n, date: d }); await save(L2); m.add = { name: n, date: d }; paint(); };
-      const cl = $(".exclr", el); if (cl) cl.onclick = async () => { await save((await load()).filter(x => days(x.date) >= 0)); m.add = null; paint(); };
-    };
-    await paint();
-  } },
   { id: "uncert", test: q => {
     let t = q.trim().replace(/^(?:incertidumbre(?:s)?(?: de)?|uncertaint(?:y|ies)(?: of| in)?|error(?:es)? (?:absoluto|relativo)s?(?: de)?|propagaci[oó]n de errores(?: de)?)\s*:?\s*/i, "");
     if (!/±|\+\/-|\+-/.test(t)) return null;
@@ -2251,7 +2159,7 @@ const ANSWERS = [
     A.oninput = B.oninput = run; run();
   } },
   { id: "wordcount", test: q => /^(contador de palabras|contar palabras|cu[aá]ntas palabras( tiene)?|contador de caracteres|word counter|word count|character count(er)?)$/i.test(q.trim().replace(/[¿?]/g, "")) ? {} : null, run: (m, el) => {
-    const TG = [["", "sin objetivo"], ["240-280", "CPE · Part 1 (240–280)"], ["280-320", "CPE · Part 2 (280–320)"], ["220-260", "C1 Advanced (220–260)"]];
+    const TG = [["", "sin límite"], ["100-150", "100–150 palabras"], ["250-300", "250–300 palabras"], ["500-600", "500–600 palabras"], ["900-1100", "unas 1000 palabras"]];
     el.innerHTML = card("texto · contador de palabras", `<textarea class="wct" rows="8" spellcheck="true" placeholder="Pega o escribe tu texto" style="width:100%;resize:vertical;border-radius:10px;border:1px solid var(--line2);background:var(--bg);color:var(--txt);padding:10px 12px;outline:0;font:15px/1.55 var(--serif)"></textarea>
       <div class="row" style="gap:6px;margin-top:8px"><select class="wcg">${TG.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select><input class="wcr" placeholder="o tu límite: 150-200" style="width:170px"></div><div class="wco" style="margin-top:10px"></div>`);
     const ta = $(".wct", el), o = $(".wco", el), g = $(".wcg", el), cu = $(".wcr", el);
@@ -2344,7 +2252,7 @@ const ANSWERS = [
     return { next: !!m[2], kind: (m[3] || "festivo").replace(/s$/, ""), y: y ? +y : null, cc: CO[rest] || "ES", reg: CO[rest] ? null : rest };
   }, run: async (m, el) => {
     const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    let reg = m.cc === "ES" ? holReg(m.reg || "") || holReg(SET.city || "") : null;
+    let reg = m.cc === "ES" ? holReg(m.reg || "") || myCity("").split(",").map(holReg).find(Boolean) || null : null;
     let y = m.y || now.getFullYear();
     const get = async yy => (await net(`https://date.nager.at/api/v3/PublicHolidays/${yy}/${m.cc}`, { json: true })) || [];
     let list = await get(y);
@@ -2673,7 +2581,7 @@ const ANSWERS = [
     if (m && m[1].split(" ").length <= 4) return { city: m[1] };
     return null;
   }, run: async (m, el) => {
-    const g = await geocode(m.city || SET.city || "Madrid");
+    const g = await geocode(m.city || myCity());
     const p = new URLSearchParams({ latitude: g.lat, longitude: g.lon, current: "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,precipitation,is_day", hourly: "temperature_2m,precipitation_probability", daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max", timezone: "auto", forecast_days: "7" });
     const w = await net("https://api.open-meteo.com/v1/forecast?" + p, { json: true, cloud: false });
     const c = w.current, d = w.daily, [txt, ic] = WMO[c.weather_code] || ["—", "·"];
@@ -3348,7 +3256,7 @@ const ANSWERS = [
     const m = s.match(/^(?:a\s+qu[eé]\s+hora\s+)?(?:(?:es|sale|se pone)\s+(?:el\s+)?)?(amanecer|amanece|anochecer|anochece|atardecer|atardece|puesta (?:del?|de) sol|salida (?:del?|de) sol|sale el sol|se pone el sol|horas de luz|hora dorada|sunrise|sunset)(?:\s+(hoy|mañana))?(?:\s+(?:en|de)\s+(.+?))?(?:\s+(hoy|mañana))?$/i);
     return m ? { city: (m[3] || "").trim(), tomorrow: /mañana/i.test((m[2] || "") + (m[4] || "")) } : null;
   }, run: async (m, el) => {
-    const g = await geocode(m.city || SET.city || "Madrid");
+    const g = await geocode(m.city || myCity());
     const j = await net("https://api.open-meteo.com/v1/forecast?" + new URLSearchParams({ latitude: g.lat, longitude: g.lon, daily: "sunrise,sunset,daylight_duration", timezone: "auto", forecast_days: "3" }), { json: true });
     const d = j.daily, i = m.tomorrow ? 1 : 0, hm = s => s.slice(11, 16), mins = s => +s.slice(11, 13) * 60 + +s.slice(14, 16);
     const dur = sec => `${Math.floor(sec / 3600)} h ${Math.round(sec % 3600 / 60)} min`;
@@ -3389,11 +3297,36 @@ const ANSWERS = [
   } },
 ];
 
+// Herramientas que, si solo escribes el tema («oferta y demanda», «plano inclinado»), no tapan los resultados:
+// salen como una línea discreta para abrirlas. Con datos o pidiéndolas («calculadora de…») salen enteras.
+const TOPIC_TOOLS = {
+  sd: ["Simulador de oferta y demanda", /^(oferta y demanda|demanda y oferta|supply and demand|demand and supply|equilibrio de mercado|market equilibrium|impuesto indirecto|indirect tax|subvencion|subsidy|precio maximo|precio minimo|maximum price|minimum price|externalidad(es)?|externalities)$/],
+  elast: ["Calculadora de elasticidad", /^(la )?(elasticidad( precio( de la (demanda|oferta))?| renta| cruzada| de la oferta)?|price elasticity of (demand|supply)|income elasticity( of demand)?|ped|yed|xed|pes)$/],
+  ppf: ["Frontera de posibilidades de producción interactiva", /^(ppf|ppc|fpp|frontera de posibilidades de produccion|curva de posibilidades de produccion|production possibilit(y|ies) (frontier|curve)|coste de oportunidad|opportunity cost)$/],
+  incl: ["Calculadora del plano inclinado", /^(plano inclinado|planos inclinados|inclined plane)$/],
+  mom: ["Calculadora de choques (conservación del momento)", /^(conservacion del momento( lineal)?|conservacion de la cantidad de movimiento|momento lineal|cantidad de movimiento|choques?|colisiones|conservation of momentum)$/],
+  metrica: ["Medir los versos de un poema", /^(metrica|la metrica)$/],
+  figuras: ["Lista de figuras retóricas con ejemplos", /^(figuras? (retoricas?|literarias?|de estilo)|recursos (literarios|estilisticos|retoricos|expresivos|poeticos))$/],
+  phrasal: ["Lista de phrasal verbs con su significado", /^(phrasal verbs?|verbos frasales)$/],
+  idioms: ["Lista de expresiones en inglés con su significado", /^(english idioms|idioms|idioms in english|expresiones( idiomaticas)? en ingles|modismos en ingles)$/],
+  preps: ["Lista de preposiciones que acompañan a verbos y adjetivos en inglés", /^(dependent prepositions|preposiciones dependientes|preposiciones en ingles)$/],
+  irv: ["Tabla de verbos irregulares en inglés", /^((los )?verbos irregulares( en ingles| de ingles| del ingles)?|irregular verbs)$/],
+  suvat: ["Calculadora de movimiento con aceleración constante", /^(suvat|mrua|m r u a|movimiento rectilineo uniformemente acelerado|ecuaciones? (de )?(la )?cinematica|formulas? (de )?(la )?cinematica|cinematica|kinematics)$/],
+  proj: ["Calculadora de tiro parabólico", /^(proyectil(es)?|tiro (parabolico|oblicuo|horizontal)|lanzamiento (de proyectiles|parabolico|oblicuo|horizontal)|movimiento parabolico|projectiles?( motion)?)$/],
+  quadform: ["Resolver una ecuación de segundo grado", /^(ecuacion(es)? de segundo grado|quadratic equations?)$/],
+};
+function topicOnly(a, q) { const t = TOPIC_TOOLS[a.id]; return t && t[1].test(norm(q)); }
+
 async function runAnswers(q, box) {
   // la primera respuesta que encaja; si al final no puede responder (p. ej. no es un equipo de verdad), se prueba la siguiente
   for (const a of ANSWERS) {
     let m = null; try { m = a.test(q); } catch {} if (!m) continue;
     const el = document.createElement("div"); box.appendChild(el);
+    if (topicOnly(a, q)) {
+      el.innerHTML = `<button type="button" class="tool1"><span class="t1i">${ICON.sliders}</span><span>${esc(TOPIC_TOOLS[a.id][0])}</span><em>abrir</em></button>`;
+      $(".tool1", el).onclick = async () => { el.innerHTML = `<div class="ans"><div class="sk" style="width:40%;height:12px;margin-bottom:14px"></div><div class="sk" style="width:60%;height:30px"></div></div>`; try { await a.run(m, el); } catch { el.remove(); } };
+      return false;
+    }
     el.innerHTML = `<div class="ans"><div class="sk" style="width:40%;height:12px;margin-bottom:14px"></div><div class="sk" style="width:60%;height:30px"></div></div>`;
     try { await a.run(m, el); return true; } catch (e) { el.remove(); if (!document.body.contains(box)) return false; }
   }

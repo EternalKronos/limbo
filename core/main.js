@@ -24,7 +24,7 @@ const DEFAULTS = {
     safe: "moderado",         // estricto | moderado | desactivado
     newTab: false,            // abrir resultados en pestaña nueva
     mixed: true,              // imágenes y vídeos dentro de "Todo"
-    city: "Murcia",           // ciudad por defecto para el tiempo
+    city: "",                 // tu ciudad (vacía: la aproximada de tu conexión)
     history: true,            // guardar historial de navegación
     adblock: true,            // bloquear anuncios y rastreadores
     darkWeb: true,            // pedir a las webs su modo oscuro

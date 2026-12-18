@@ -571,3 +571,10 @@ form.drop{border-color:var(--acc)!important;box-shadow:0 0 0 3px #c9bfa622}
 .rfr .rfd{grid-column:3;font:12px var(--mono);color:var(--dim);text-align:right}
 .cfl summary::marker{color:var(--dim);font-size:11px}
 .cfl summary:hover{color:var(--acc)}
+
+.tool1{display:flex;align-items:center;gap:10px;width:100%;margin:0 0 14px;padding:9px 14px;background:transparent;border:1px solid var(--line);border-radius:10px;color:var(--mut);font:13.5px var(--sans);cursor:pointer;text-align:left;transition:border-color .15s,color .15s}
+.tool1:hover{border-color:var(--line2);color:var(--txt)}
+.tool1 .t1i{display:grid;place-items:center;width:18px;color:var(--dim)}
+.tool1 .t1i svg{width:15px;height:15px}
+.tool1 span:nth-child(2){flex:1}
+.tool1 em{font:normal 11.5px var(--mono);color:var(--dim)}

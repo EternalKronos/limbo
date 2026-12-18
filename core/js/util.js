@@ -106,12 +106,20 @@ const ICON = {
 };
 
 /* ---------- ajustes ---------- */
-let SET = { source: "directo", region: "es", safe: "moderado", newTab: false, mixed: true, city: "Murcia", history: true, suggest: true };
+let SET = { source: "directo", region: "es", safe: "moderado", newTab: false, mixed: true, city: "", history: true, suggest: true };
+// Tu ciudad: la de Ajustes; si está vacía, la aproximada de tu conexión (se pregunta una vez por semana y se guarda solo aquí)
+function myCity(fallback = "Madrid") { if (SET.city) return SET.city; try { const c = localStorage.getItem("ipcity"); if (c) return c; } catch {} return fallback; }
+async function detectCity() {
+  if (SET.city) return;
+  try { if (localStorage.getItem("ipcity") && Date.now() - +(localStorage.getItem("ipcityT") || 0) < 7 * 864e5) return; } catch {}
+  try { const k = await net("https://ipapi.co/json/", { json: true, cloud: false }); if (k && k.city) { localStorage.setItem("ipcity", k.city + (k.region && k.region !== k.city ? ", " + k.region : "")); localStorage.setItem("ipcityT", String(Date.now())); } } catch {}
+}
 let BLOCKED = [], RAISED = [];
 async function loadSettings() {
   if (!API) return;
   try { SET = { ...SET, ...(await API.get("settings")) }; BLOCKED = await API.get("blocked") || []; RAISED = await API.get("raised") || []; } catch {}
   try { if (typeof applyCustomBangs === "function") applyCustomBangs(); } catch {}
+  detectCity().catch(() => {});
 }
 
 /* ---------- red: directo (Limbo pide los datos) o por la nube ---------- */

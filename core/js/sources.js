@@ -5,7 +5,6 @@ const LENSES = {
   foros: { name: "Foros", q: "(site:reddit.com OR site:forocoches.com OR site:stackexchange.com OR site:quora.com OR site:mediavida.com OR site:news.ycombinator.com)" },
   code: { name: "Programación", q: "(site:stackoverflow.com OR site:github.com OR site:developer.mozilla.org OR site:docs.python.org OR site:learn.microsoft.com OR site:dev.to OR site:geeksforgeeks.org)" },
   acad: { name: "Académico", q: "(site:arxiv.org OR site:scholar.archive.org OR site:researchgate.net OR site:dialnet.unirioja.es OR site:scielo.org OR site:nature.com OR site:ncbi.nlm.nih.gov OR site:.edu)" },
-  exam: { name: "Exámenes y ejercicios resueltos", q: "(site:physicsandmathstutor.com OR site:savemyexams.com OR site:qualifications.pearson.com OR site:mathsgenie.co.uk OR site:examsolutions.net OR site:emestrada.org OR site:fisicalab.com OR site:matesfacil.com OR site:vitutor.com)" },
   pdf: { name: "Documentos PDF", q: "filetype:pdf" },
   noai: { name: "Sin granjas de contenido", q: "-site:pinterest.com -site:pinterest.es -site:quora.com -site:medium.com" },
   small: { name: "Web pequeña", small: true },
@@ -334,8 +333,9 @@ async function suggest(q, market = "es-ES") {
 }
 
 /* ---------------- Stack Overflow (dudas de programación) ---------------- */
-const CODE_WORDS = /\b(javascript|js|typescript|python|java|kotlin|swift|c\+\+|c#|csharp|php|ruby|rust|golang|go lang|sql|mysql|postgres|sqlite|mongodb|html|css|sass|tailwind|react|vue|angular|svelte|node|nodejs|npm|yarn|pip|django|flask|fastapi|spring|dotnet|\.net|git|github|docker|kubernetes|bash|powershell|linux|ubuntu|regex|json|yaml|api|electron|webpack|vite|pandas|numpy|matplotlib|excel vba|vba|arduino|unity|godot|android|ios|flutter|dart|error|exception|undefined|null pointer|segmentation fault|stack trace|traceback|syntaxerror|typeerror|function|funci[oó]n|array|arreglo|bucle|loop|variable|clase|class|m[eé]todo|compilar|compile)\b/i;
-const looksCode = q => CODE_WORDS.test(q) || /[{}();<>]|=>|::|\.\w+\(/.test(q);
+const CODE_WORDS = /\b(javascript|js|typescript|python|java|kotlin|swift|c\+\+|c#|csharp|php|ruby|rust|golang|go lang|sql|mysql|postgres|sqlite|mongodb|html|css|sass|tailwind|react|vue|angular|svelte|node|nodejs|npm|yarn|pip|django|flask|fastapi|spring|dotnet|\.net|git|github|docker|kubernetes|bash|powershell|linux|ubuntu|regex|json|yaml|api|electron|webpack|vite|pandas|numpy|matplotlib|excel vba|vba|arduino|unity|godot|android|ios|flutter|dart|exception|undefined|null pointer|segmentation fault|stack trace|traceback|syntaxerror|typeerror)\b/i;
+const CODE_WEAK = /\b(error|function|funci[oó]n|array|arreglo|bucle|loop|variable|clase|class|m[eé]todo|compilar|compile|programa|script|c[oó]digo)\b/gi;
+const looksCode = q => CODE_WORDS.test(q) || /[{}();<>]|=>|::|\.\w+\(/.test(q) || new Set((q.match(CODE_WEAK) || []).map(w => w.toLowerCase())).size >= 2;
 async function stackAnswer(q) {
   const ask = async site => {
     const j = await net("https://api.stackexchange.com/2.3/search/advanced?" + new URLSearchParams({ order: "desc", sort: "relevance", q, accepted: "True", site, pagesize: "3", filter: "default" }), { json: true });
@@ -358,7 +358,7 @@ function placeQuery(q) {
   const near = NEAR_RE.test(s); s = s.replace(NEAR_RE, "").trim();
   const m = s.match(/^(.+?)\s+(?:en|de|del|cerca de|junto a|in|near)\s+(.+)$/i);
   if (m && PLACE_CATS.test(m[1])) return { what: m[1], where: m[2], cat: true };
-  if (PLACE_CATS.test(s) && s.split(/\s+/).length <= 3) return { what: s, where: SET.city || "", cat: true, near: true };
+  if (PLACE_CATS.test(s) && s.split(/\s+/).length <= 3) return { what: s, where: myCity(""), cat: true, near: true };
   return { what: s, where: "", cat: false };
 }
 const OSM_TYPE = { pharmacy: "Farmacia", restaurant: "Restaurante", cafe: "Cafetería", bar: "Bar", pub: "Pub", fast_food: "Comida rápida", ice_cream: "Heladería", hotel: "Hotel", hostel: "Albergue", guest_house: "Pensión", fuel: "Gasolinera", supermarket: "Supermercado", convenience: "Tienda", hospital: "Hospital", clinic: "Clínica", doctors: "Consulta médica", dentist: "Dentista", veterinary: "Veterinario", school: "Colegio", university: "Universidad", college: "Instituto", park: "Parque", museum: "Museo", bank: "Banco", atm: "Cajero", cinema: "Cine", theatre: "Teatro", library: "Biblioteca", place_of_worship: "Templo", cathedral: "Catedral", church: "Iglesia", city: "Ciudad", town: "Pueblo", village: "Pueblo", hamlet: "Aldea", suburb: "Barrio", neighbourhood: "Barrio", administrative: "Zona", attraction: "Atracción turística", viewpoint: "Mirador", parking: "Aparcamiento", bakery: "Panadería", hairdresser: "Peluquería", station: "Estación", bus_station: "Estación de autobuses", bus_stop: "Parada de autobús", fitness_centre: "Gimnasio", sports_centre: "Polideportivo", swimming_pool: "Piscina", beach: "Playa", marketplace: "Mercado", post_office: "Correos", police: "Policía", optician: "Óptica", books: "Librería", clothes: "Ropa", nightclub: "Discoteca", castle: "Castillo", monument: "Monumento", stadium: "Estadio", mall: "Centro comercial", department_store: "Grandes almacenes", hardware: "Ferretería", pastry: "Pastelería", residential: "Calle", primary: "Calle", secondary: "Calle", tertiary: "Calle", pedestrian: "Calle peatonal", house: "Dirección", yes: "Edificio" };
