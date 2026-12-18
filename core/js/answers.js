@@ -1978,6 +1978,37 @@ const ANSWERS = [
       $(".sto", el).onclick = show; $(".stc", el).onclick = () => copyText(`«${txt}» — ${who}, ${src}`); };
     show();
   } },
+  { id: "ineqfrac", test: q => {
+    const t = q.trim().replace(/^(resolver|resuelve|solve|inecuaci[oó]n)\s*:?\s*/i, "").replace(/\s+/g, "").replace(/−/g, "-").replace(/≤/g, "<=").replace(/≥/g, ">=");
+    const m = t.match(/^(.+?)(<=|>=|<|>)0$/); if (!m) return null;
+    let d = 0, at = -1; const s = m[1]; for (let i = 0; i < s.length; i++) { const c = s[i]; if (c === "(") d++; else if (c === ")") d--; else if (c === "/" && d === 0) { if (at >= 0) return null; at = i; } }
+    if (at < 0) return null; const strip = x => x.startsWith("(") && x.endsWith(")") ? x.slice(1, -1) : x;
+    const N = polyParse(strip(s.slice(0, at))) || (/^-?\d+$/.test(strip(s.slice(0, at))) ? [CAS.fromDec(strip(s.slice(0, at)))] : null), D = polyParse(strip(s.slice(at + 1)));
+    return N && D ? { N, D, op: m[2] } : null;
+  }, run: (m, el) => {
+    const { rH, R } = CAS, pv = (c, x) => c.reduce((s, k) => s * x + k[0] / k[1], 0), nf = v => fmt(Math.round(v * 1e4) / 1e4).replace("-", "−");
+    const pH = c => { const d = c.length - 1; let s = ""; c.forEach((k, i) => { if (!k[0]) return; const e = d - i, ng = k[0] < 0, ab = [Math.abs(k[0]), k[1]], co = (ab[0] === ab[1] && e > 0) ? "" : rH(ab); s += (s ? (ng ? " − " : " + ") : (ng ? "−" : "")) + co + (e > 0 ? "<i>x</i>" + (e > 1 ? "<sup>" + e + "</sup>" : "") : ""); }); return s || "0"; };
+    const roots = c => { if (c.length < 2) return []; const out = []; for (let v = -1000; v < 1000; v += 0.01) { const a = pv(c, v), b2 = pv(c, v + 0.01); if (Math.abs(a) < 1e-12) out.push(v); else if (a * b2 < 0) { let lo = v, hi = v + 0.01; for (let i = 0; i < 60; i++) { const md = (lo + hi) / 2; if (pv(c, lo) * pv(c, md) <= 0) hi = md; else lo = md; } out.push((lo + hi) / 2); } }
+      return out.filter((x, i, A) => i === 0 || Math.abs(x - A[i - 1]) > 1e-6).map(x => { for (let q = 1; q <= 12; q++) { const p = Math.round(x * q); if (Math.abs(p / q - x) < 1e-7) return { v: p / q, h: rH(R(p, q)) }; } return { v: x, h: "≈ " + nf(x) }; }); };
+    const rn = roots(m.N).map(r => ({ ...r, z: "N" })), rd = roots(m.D).map(r => ({ ...r, z: "D" }));
+    const all = [...rn, ...rd].sort((a, b) => a.v - b.v).filter((r, i, A) => i === 0 || Math.abs(r.v - A[i - 1].v) > 1e-9 || (A[i - 1].z = "ND", false));
+    const pts = [-Infinity, ...all.map(r => r.v), Infinity], seg = [];
+    for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b2 = pts[i + 1], t = a === -Infinity ? (b2 === Infinity ? 0 : b2 - 1) : b2 === Infinity ? a + 1 : (a + b2) / 2, sn = Math.sign(pv(m.N, t)), sd = Math.sign(pv(m.D, t)); seg.push({ a: i ? all[i - 1] : null, b: i < all.length ? all[i] : null, sn, sd, sq: sn * sd }); }
+    const want = m.op[0] === ">" ? 1 : -1, eq = m.op.length === 2;
+    const sym = s => s > 0 ? "+" : s < 0 ? "−" : "0";
+    const head = seg.map(s => `${s.a ? s.a.h : "−∞"}, ${s.b ? s.b.h : "+∞"}`);
+    const tbl = `<table class="fst sgt"><tr><th></th>${head.map(h => `<th>(${h})</th>`).join("")}</tr><tr><td>${pH(m.N)}</td>${seg.map(s => `<td>${sym(s.sn)}</td>`).join("")}</tr><tr><td>${pH(m.D)}</td>${seg.map(s => `<td>${sym(s.sd)}</td>`).join("")}</tr><tr><td><b>cociente</b></td>${seg.map(s => `<td><b>${sym(s.sq)}</b></td>`).join("")}</tr></table>`;
+    // intervalos solución; los ceros del numerador entran si es ≤ / ≥ y no anulan el denominador
+    const iv = []; seg.forEach(s => { if (s.sq === want) { const closA = eq && s.a && s.a.z === "N", closB = eq && s.b && s.b.z === "N"; iv.push({ a: s.a, b: s.b, ca: closA, cb: closB }); } });
+    const merged = []; iv.forEach(x => { const last = merged[merged.length - 1]; if (last && last.b && x.a && last.b === x.a && last.cb && x.ca) { last.b = x.b; last.cb = x.cb; } else merged.push({ ...x }); });
+    let parts = merged.map(x => `${x.a ? (x.ca ? "[" : "(") + x.a.h : "(−∞"}, ${x.b ? x.b.h + (x.cb ? "]" : ")") : "+∞)"}`);
+    if (eq) all.filter(r => r.z === "N" && !merged.some(x => x.a === r || x.b === r)).forEach(r => parts.push(`{${r.h}}`));
+    const line = (l, x, big) => `<div class="cl${big ? " cbig" : ""}"><span>${l}</span><b>${x}</b></div>`, hd = t => `<div class="cl" style="margin-top:12px"><span style="font:11.5px var(--mono);color:var(--dim)">${t}</span></div>`;
+    const opH = { "<": "&lt;", "<=": "≤", ">": "&gt;", ">=": "≥" }[m.op];
+    let H = line("", `${CAS.frac(pH(m.N), pH(m.D))} ${opH} 0`) + hd("puntos clave: ceros del numerador y del denominador") + line("", [rn.length ? "numerador: " + rn.map(r => "<i>x</i> = " + r.h).join(", ") : "el numerador no se anula", rd.length ? "denominador: " + rd.map(r => "<i>x</i> = " + r.h + " (nunca entra)").join(", ") : "el denominador no se anula"].join(" · "))
+      + hd("tabla de signos") + tbl + hd("solución (" + (want > 0 ? "positivo" : "negativo") + (eq ? " o cero" : "") + ")") + line("", parts.length ? parts.join(" ∪ ") : "no tiene solución", true);
+    el.innerHTML = card("álgebra · inecuación racional", `<div class="cas">${H}</div>`);
+  } },
   { id: "money", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
     if (/^(calculadora de )?(inter[eé]s compuesto|compound interest( calculator)?)$/.test(t)) return { k: "ci" };
