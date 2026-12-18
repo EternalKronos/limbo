@@ -51,7 +51,7 @@ body.incog #nav{background:#16141b}
 #addr{flex:1;position:relative;display:flex;align-items:center;gap:6px;height:34px;margin:0 6px;padding:0 4px 0 12px;background:var(--bg);border:1px solid var(--line);border-radius:9px;transition:border-color .15s}
 #addr:focus-within{border-color:var(--line2)}
 #addr.open{border-radius:9px 9px 0 0}
-#lock{width:16px;flex:none;display:grid;place-items:center;color:var(--dim)}
+#lock{width:16px;flex:none;display:grid;place-items:center;color:var(--dim);cursor:pointer}
 #lock.ok{color:var(--ok)}#lock.bad{color:var(--bad)}#lock.incog{color:#8f8aa3}
 #url{flex:1;min-width:0;height:100%;border:0;outline:0;background:none;color:var(--txt);font:13.5px var(--sans);user-select:text;padding-left:4px}
 #url::placeholder{color:var(--dim)}
@@ -272,7 +272,7 @@ function mount(t) {
   wv.setAttribute("allowpopups", "");
   wv.setAttribute("webpreferences", "contextIsolation=yes");
   wv.setAttribute("src", t.url);
-  wv.addEventListener("dom-ready", () => { t.darkKeys = []; t.hideKeys = []; if (t.ready) { applyDark(t); applyHide(t); } if (!t.ready) { t.ready = true; t.wcid = wv.getWebContentsId(); if (t.zoom) wv.setZoomLevel(t.zoom); if (t.muted) wv.setAudioMuted(true); applyDark(t); applyHide(t); } if (t === active) syncNav(); });
+  wv.addEventListener("dom-ready", () => { t.darkKeys = []; t.hideKeys = []; if (t.ready) { applyDark(t); applyHide(t); applyZoom(t); } if (!t.ready) { t.ready = true; t.wcid = wv.getWebContentsId(); if (t.zoom) wv.setZoomLevel(t.zoom); if (t.muted) wv.setAudioMuted(true); applyDark(t); applyHide(t); } if (t === active) syncNav(); });
   wv.addEventListener("did-start-loading", () => { t.loading = true; t.failed = ""; paintTab(t); if (t === active) { syncNav(); bar(25); } });
   wv.addEventListener("did-stop-loading", () => {
     t.loading = false; paintTab(t); if (t === active) { syncNav(); bar(100); }
@@ -484,6 +484,38 @@ async function applyDarkNow(t) {
     else if (!dark && t.darkKeys.length) { const ks = t.darkKeys.splice(0); for (const k of ks) await t.wv.removeInsertedCSS(k).catch(() => {}); }
   } catch {}
 }
+
+/* ---------- zoom recordado por web ---------- */
+async function saveZoom(t) {
+  if (!t || t.incog || !/^https?:/.test(t.url)) return;
+  const h = hostOf(t.url), z = { ...(S.zoomSites || {}) };
+  if (t.zoom) z[h] = t.zoom; else delete z[h];
+  await L.set("settings", { zoomSites: z }); S = await L.get("settings");
+}
+function applyZoom(t) {
+  if (!t || !t.wv || !t.ready || !/^https?:/.test(t.url)) return;
+  const z = (S.zoomSites || {})[hostOf(t.url)] || 0;
+  if (z !== t.zoom) { t.zoom = z; t.wv.setZoomLevel(z); if (t === active) syncNav(); }
+}
+
+/* ---------- información del sitio (candado) ---------- */
+$("#lock").addEventListener("click", async e => {
+  const t = active; if (!t || !/^https?:/.test(t.url)) return;
+  const r = e.currentTarget.getBoundingClientRect();
+  const u = new URL(t.url), h = hostOf(t.url), secure = u.protocol === "https:";
+  const perms = (S.perms || {})[u.origin] || {}, hidden = ((S.hideRules || {})[h] || []).length, cookies = await L.siteCookies(u.origin).catch(() => 0);
+  const PN = { media: "cámara/micrófono", geolocation: "ubicación", notifications: "notificaciones" };
+  popMenu([
+    [(secure ? "🔒 Conexión segura" : "⚠ Conexión no segura") + " · " + h, "", () => {}],
+    [`${t.blocked || 0} rastreadores y anuncios bloqueados`, "", () => {}],
+    [`${cookies} ${cookies === 1 ? "cookie" : "cookies"} de esta web`, "", () => {}],
+    ...Object.entries(perms).map(([k, v]) => [`${PN[k] || k}: ${v === "allow" ? "permitido" : "bloqueado"} · olvidar`, "", async () => { const all = { ...(S.perms || {}) }; delete (all[u.origin] = { ...all[u.origin] })[k]; await L.set("settings", { perms: all }); S = await L.get("settings"); toast("Permiso olvidado"); }]),
+    ...(hidden ? [[`${hidden} ${hidden === 1 ? "elemento oculto" : "elementos ocultos"} · restaurar`, "", async () => { const hr = { ...(S.hideRules || {}) }; delete hr[h]; await L.set("settings", { hideRules: hr }); S = await L.get("settings"); t.wv.reload(); }]] : []),
+    null,
+    [darkOn(t) ? "Aclarar esta web" : "Oscurecer esta web", "", () => run("dark-site")],
+    ["Borrar datos de esta web", "", async () => { const n = await L.clearSite(u.origin); toast(`Datos de ${h} borrados${n ? ` (${n} cookies)` : ""}`); t.wv.reload(); }],
+  ].map(x => x && x[0] && /^(🔒|⚠|\d+ (rastreadores|cookies?))/.test(x[0]) ? Object.assign(x, { off: false }) : x), r.left, r.bottom + 8);
+});
 
 /* ---------- contraseñas guardadas ---------- */
 async function checkPw(t) {
@@ -769,9 +801,9 @@ async function runCmd(c, arg) {
     case "fullscreen": L.toggleFullscreen(); break;
     case "next-tab": select(tabs[(tabs.indexOf(t) + 1) % tabs.length]); break;
     case "prev-tab": select(tabs[(tabs.indexOf(t) - 1 + tabs.length) % tabs.length]); break;
-    case "zoom-in": t.zoom = Math.min(t.zoom + 0.5, 5); wv.setZoomLevel(t.zoom); syncNav(); break;
-    case "zoom-out": t.zoom = Math.max(t.zoom - 0.5, -4); wv.setZoomLevel(t.zoom); syncNav(); break;
-    case "zoom-reset": t.zoom = 0; wv.setZoomLevel(0); syncNav(); break;
+    case "zoom-in": t.zoom = Math.min(t.zoom + 0.5, 5); wv.setZoomLevel(t.zoom); syncNav(); saveZoom(t); break;
+    case "zoom-out": t.zoom = Math.max(t.zoom - 0.5, -4); wv.setZoomLevel(t.zoom); syncNav(); saveZoom(t); break;
+    case "zoom-reset": t.zoom = 0; wv.setZoomLevel(0); syncNav(); saveZoom(t); break;
     case "palette": $("#pal").classList.contains("on") ? closePalette() : openPalette(); break;
     case "settings": openInternal("ajustes"); break;
     case "history": openInternal("historial"); break;

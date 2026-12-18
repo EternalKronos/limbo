@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld("limbo", {
   toggleFullscreen: () => ipcRenderer.send("toggle-fullscreen"),
   title: t => ipcRenderer.send("set-title", t),
   clearData: () => ipcRenderer.send("clear-data"),
+  clearSite: origin => ipcRenderer.invoke("limbo:clear-site", origin),
+  siteCookies: origin => ipcRenderer.invoke("limbo:site-cookies", origin),
   platform: process.platform,
   info: () => ipcRenderer.invoke("limbo-info"),
   checkUpdates: () => ipcRenderer.invoke("limbo-check"),

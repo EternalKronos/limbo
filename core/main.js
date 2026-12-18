@@ -43,6 +43,7 @@ const DEFAULTS = {
     darkSites: [],            // webs que el usuario ha pedido oscurecer
     customBangs: "",          // atajos propios: una línea por atajo, «!clave dirección-con-%s»
     hideRules: {},            // elementos ocultados por el usuario: { "web.com": ["selector", …] }
+    zoomSites: {},            // zoom recordado por web
     perms: {},                // permisos por sitio: { "https://meet.google.com": { media: "allow" } }
     focusSites: ["youtube.com", "tiktok.com", "instagram.com", "x.com", "twitter.com", "reddit.com", "twitch.tv", "netflix.com", "facebook.com", "9gag.com"],
   },
@@ -481,6 +482,16 @@ app.on("web-contents-created", (_e, contents) => {
 ipcMain.on("set-fullscreen", (_e, on) => win && win.setFullScreen(!!on));
 ipcMain.on("toggle-fullscreen", () => win && win.setFullScreen(!win.isFullScreen()));
 ipcMain.on("set-title", (_e, t) => win && win.setTitle(t ? `${t} — Limbo` : "Limbo"));
+// Borrar los datos de una sola web (cookies, almacenamiento, caché de esa web)
+ipcMain.handle("limbo:clear-site", guard(async (_e, origin) => {
+  const o = new URL(origin).origin, ses = session.fromPartition("persist:limbo");
+  await ses.clearStorageData({ origin: o });
+  const host = new URL(o).hostname.replace(/^www\./, "");
+  const cs = await ses.cookies.get({}); let n = 0;
+  for (const c of cs) { const d = (c.domain || "").replace(/^\./, ""); if (d === host || d.endsWith("." + host) || host.endsWith("." + d) && d.split(".").length > 1 && d === host.split(".").slice(-d.split(".").length).join(".")) { await ses.cookies.remove((c.secure ? "https://" : "http://") + d + (c.path || "/"), c.name).catch(() => {}); n++; } }
+  return n;
+}));
+ipcMain.handle("limbo:site-cookies", guard(async (_e, origin) => { const host = new URL(origin).hostname.replace(/^www\./, ""); const cs = await session.fromPartition("persist:limbo").cookies.get({}); return cs.filter(c => { const d = (c.domain || "").replace(/^\./, ""); return d === host || d.endsWith("." + host) || host.endsWith("." + d); }).length; }));
 ipcMain.on("clear-data", async () => {
   for (const p of ["persist:limbo", "persist:limbo-search"]) {
     await session.fromPartition(p).clearStorageData();
