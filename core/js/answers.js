@@ -678,11 +678,11 @@ const ANSWERS = [
     $("#svg", el).onclick = () => { $$("input.calc", el).forEach(x => { x.value = ""; x.classList.remove("calc"); }); ins.a.value = "-9,81"; solve(); };
     $("#svc", el).onclick = () => { $$("input", el).forEach(i => { i.value = ""; i.classList.remove("calc"); }); $("#svo", el).innerHTML = ""; };
   } },
-  { id: "sd", test: q => /^(oferta y demanda|demanda y oferta|supply and demand|demand and supply|diagrama de oferta y demanda|curvas? de oferta y demanda|equilibrio de mercado|market equilibrium|(efecto de un )?impuesto indirecto|indirect tax|tax incidence|incidencia del impuesto|precio m[aá]ximo|precio m[ií]nimo|maximum price|minimum price|subvenci[oó]n|subsidy|excedente del consumidor|consumer surplus|producer surplus|excedente del productor|deadweight loss)$/i.test(q.trim()) ? { mode: /impuesto|tax|deadweight/i.test(q) ? "tax" : /subvenc|subsidy/i.test(q) ? "sub" : /m[aá]ximo|maximum/i.test(q) ? "max" : /m[ií]nimo|minimum/i.test(q) ? "min" : "shift" } : null, run: (m, el) => {
+  { id: "sd", test: q => /^(oferta y demanda|demanda y oferta|supply and demand|demand and supply|diagrama de oferta y demanda|curvas? de oferta y demanda|equilibrio de mercado|market equilibrium|(efecto de un )?impuesto indirecto|indirect tax|tax incidence|incidencia del impuesto|precio m[aá]ximo|precio m[ií]nimo|maximum price|minimum price|subvenci[oó]n|subsidy|excedente del consumidor|consumer surplus|producer surplus|excedente del productor|deadweight loss|externalidad(es)?( negativas?| positivas?)?|(negative |positive )?externalit(y|ies)|fallos? de mercado|market failure)$/i.test(q.trim()) ? { mode: /positiv/i.test(q) ? "epos" : /externalid|externalit|fallo|failure/i.test(q) ? "eneg" : /impuesto|tax|deadweight/i.test(q) ? "tax" : /subvenc|subsidy/i.test(q) ? "sub" : /m[aá]ximo|maximum/i.test(q) ? "max" : /m[ií]nimo|minimum/i.test(q) ? "min" : "shift" } : null, run: (m, el) => {
     let mode = m.mode;
     const A = 100, B = 1, C = 10, D = 1;   // P = A − B·Q (demanda) ; P = C + D·Q (oferta)
-    const st = { dD: 0, dS: 0, t: 20, s: 15, pmax: 40, pmin: 70 };
-    const MODES = [["shift", "Desplazar curvas"], ["tax", "Impuesto"], ["sub", "Subvención"], ["max", "Precio máximo"], ["min", "Precio mínimo"]];
+    const st = { dD: 0, dS: 0, t: 20, s: 15, pmax: 40, pmin: 70, e: 20 };
+    const MODES = [["shift", "Desplazar curvas"], ["tax", "Impuesto"], ["sub", "Subvención"], ["max", "Precio máximo"], ["min", "Precio mínimo"], ["eneg", "Externalidad −"], ["epos", "Externalidad +"]];
     el.innerHTML = card("economía · oferta y demanda", `<div class="seg conj" style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap">${MODES.map(([k, n]) => `<button class="btn ghost${k === mode ? " on" : ""}" data-m="${k}" style="height:30px">${n}</button>`).join("")}</div>
       <div class="sdg"><canvas style="width:100%;height:330px;display:block"></canvas><div class="sdc"></div></div><div class="cas sdo"></div>`, `<span>modelo lineal</span>`);
     const cv = $("canvas", el), ctrls = $(".sdc", el), out = $(".sdo", el);
@@ -690,7 +690,8 @@ const ANSWERS = [
     const paintCtrls = () => {
       ctrls.innerHTML = mode === "shift" ? slider("dD", "Demanda (D → D₁)", -40, 40) + slider("dS", "Oferta (S → S₁)", -40, 40)
         : mode === "tax" ? slider("t", "Impuesto por unidad", 0, 60) : mode === "sub" ? slider("s", "Subvención por unidad", 0, 50)
-        : mode === "max" ? slider("pmax", "Precio máximo", 10, 90) : slider("pmin", "Precio mínimo", 10, 100);
+        : mode === "max" ? slider("pmax", "Precio máximo", 10, 90) : mode === "min" ? slider("pmin", "Precio mínimo", 10, 100)
+        : slider("e", mode === "eneg" ? "Coste externo por unidad" : "Beneficio externo por unidad", 0, 50);
       $$("input[type=range]", ctrls).forEach(r => r.oninput = () => { st[r.dataset.k] = +r.value; draw(); });
     };
     const draw = () => {
@@ -702,8 +703,9 @@ const ANSWERS = [
       // ejes
       g.strokeStyle = col.dim; g.lineWidth = 1; g.beginPath(); g.moveTo(L, T); g.lineTo(L, H - Bt); g.lineTo(W - R, H - Bt); g.stroke();
       g.fillStyle = col.dim; g.fillText("Price", 6, T + 8); g.fillText("Quantity", W - R - 58, H - 10);
-      const lineP = (a0, b0, color, label, dash) => { g.strokeStyle = color; g.lineWidth = 2; g.setLineDash(dash ? [6, 5] : []); g.beginPath(); let first = true; for (let q = 0; q <= QM; q += 1) { const p = a0 + b0 * q; if (p < 0 || p > PM) { first = true; continue; } first ? g.moveTo(X(q), Y(p)) : g.lineTo(X(q), Y(p)); first = false; } g.stroke(); g.setLineDash([]);
-        const qL = b0 < 0 ? Math.min(QM - 4, (a0 - 6) / -b0) : Math.min(QM - 4, (PM - 8 - a0) / b0); g.fillStyle = color; g.fillText(label, X(qL) + 4, Y(a0 + b0 * qL) - 4); };
+      const lineP = (a0, b0, color, label, dash, at) => { g.strokeStyle = color; g.lineWidth = 2; g.setLineDash(dash ? [6, 5] : []); g.beginPath(); let first = true; for (let q = 0; q <= QM; q += 1) { const p = a0 + b0 * q; if (p < 0 || p > PM) { first = true; continue; } first ? g.moveTo(X(q), Y(p)) : g.lineTo(X(q), Y(p)); first = false; } g.stroke(); g.setLineDash([]);
+        const pL = at != null ? at : b0 < 0 ? 6 : PM - 8, qL = Math.min(QM - 2, (pL - a0) / b0), w = g.measureText(label).width;
+        let x = X(qL) + 6, y = Y(a0 + b0 * qL) - 4; if (x + w > W - R) x = X(qL) - w - 8; g.fillStyle = color; g.fillText(label, x, y); };
       const guide = (q, p, lp, lq) => { g.strokeStyle = col.dim; g.setLineDash([3, 4]); g.lineWidth = 1; g.beginPath(); g.moveTo(L, Y(p)); g.lineTo(X(q), Y(p)); g.lineTo(X(q), H - Bt); g.stroke(); g.setLineDash([]); g.fillStyle = col.txt; g.fillText(lp, 4, Y(p) + 4); g.fillText(lq, X(q) - 10, H - Bt + 14); g.beginPath(); g.arc(X(q), Y(p), 3.5, 0, 7); g.fill(); };
       const poly = (pts, fill) => { g.fillStyle = fill; g.beginPath(); pts.forEach(([q, p], i) => i ? g.lineTo(X(q), Y(p)) : g.moveTo(X(q), Y(p))); g.closePath(); g.fill(); };
       const f = x => fmt(Math.round(x * 10) / 10), line = (l, r, big) => `<div class="cl${big ? " cbig" : ""}"><span>${l}</span><b>${r}</b></div>`;
@@ -723,7 +725,7 @@ const ANSWERS = [
         const t = mode === "tax" ? st.t : -st.s, C1 = C + t, q1 = Math.max(0, (A - C1) / (B + D)), pc = A - B * q1, pp = pc - t;
         if (mode === "tax") { poly([[0, pc], [q1, pc], [q1, pp], [0, pp]], col.tax); poly([[q1, pc], [q0, p0], [q1, pp]], col.dwl); }
         else { poly([[0, pp], [q1, pp], [q1, pc], [0, pc]], col.tax); poly([[q0, p0], [q1, pp], [q1, pc]], col.dwl); }
-        lineP(A, -B, col.D, "D"); lineP(C, D, col.dim, "S", true); lineP(C1, D, col.S, mode === "tax" ? "S + tax" : "S − subsidy");
+        lineP(A, -B, col.D, "D"); lineP(C, D, col.dim, "S", true, mode === "tax" ? 96 : PM - 8); lineP(C1, D, col.S, mode === "tax" ? "S + tax" : "S − subsidy", false, mode === "tax" ? PM - 8 : 96);
         guide(q0, p0, "Pe", "Qe"); guide(q1, pc, mode === "tax" ? "Pc" : "Pp", "Q₁");
         g.fillStyle = col.txt; g.fillText(mode === "tax" ? "Pp" : "Pc", 4, Y(pp) + 4); g.strokeStyle = col.dim; g.setLineDash([3, 4]); g.beginPath(); g.moveTo(L, Y(pp)); g.lineTo(X(q1), Y(pp)); g.stroke(); g.setLineDash([]);
         if (mode === "tax") html = line("precio que paga el consumidor (Pc):", `${f(pc)} (antes ${f(p0)})`) + line("precio que recibe el productor (Pp):", f(pp)) + line("cantidad:", `${f(q1)} (antes ${f(q0)})`)
@@ -731,6 +733,15 @@ const ANSWERS = [
           + line("pérdida irrecuperable (deadweight loss):", f(0.5 * st.t * (q0 - q1)))
           + `<div class="sm" style="margin-top:6px">El reparto depende de las elasticidades: paga más quien tiene la curva más inelástica.</div>`;
         else html = line("precio para el consumidor (Pc):", `${f(pp)} (antes ${f(p0)})`) + line("lo que recibe el productor (Pp):", f(pc)) + line("cantidad:", `${f(q1)} (antes ${f(q0)})`) + line("coste para el Estado (s × Q₁):", `${f(st.s)} × ${f(q1)} = ${f(st.s * q1)}`, true) + line("pérdida irrecuperable:", f(0.5 * st.s * (q1 - q0)));
+      } else if (mode === "eneg" || mode === "epos") {
+        const e = st.e, neg = mode === "eneg", qm = q0, pm = p0;
+        const qs = neg ? (A - C - e) / (B + D) : (A + e - C) / (B + D), ps = neg ? A - B * qs : C + D * qs;
+        if (neg) { poly([[qs, ps], [qm, C + e + D * qm], [qm, pm]], col.dwl); lineP(A, -B, col.D, "MPB = MSB = D"); lineP(C, D, col.S, "MPC = S"); lineP(C + e, D, "#c97878", "MSC"); }
+        else { poly([[qm, pm], [qs, ps], [qm, A + e - B * qm]], col.dwl); lineP(A, -B, col.D, "MPB = D"); lineP(A + e, -B, "#9fb79b", "MSB", false, 26); lineP(C, D, col.S, "MPC = MSC = S"); }
+        guide(qm, pm, "Pm", "Qm"); if (e) guide(qs, ps, "P*", "Q*");
+        html = line("mercado (Qm):", `${f(qm)} unidades a ${f(pm)}`) + line("óptimo social (Q*):", `${f(qs)} unidades a ${f(ps)}`)
+          + line(neg ? "se produce de más:" : "se consume de menos:", f(Math.abs(qm - qs)), true) + line("pérdida de bienestar (welfare loss):", f(0.5 * e * Math.abs(qm - qs)))
+          + `<div class="sm" style="margin-top:6px">${neg ? `Externalidad negativa: el mercado no paga el coste que causa a otros (contaminación, ruido…), así que produce demasiado. Corrección: un impuesto de ${f(e)} por unidad (impuesto pigouviano), regulación o permisos de emisión.` : `Externalidad positiva: quien consume no tiene en cuenta el beneficio para otros (vacunas, educación…), así que se consume poco. Corrección: una subvención de ${f(e)} por unidad, provisión pública o información.`}</div>`;
       } else {
         const pr = mode === "max" ? st.pmax : st.pmin, qd = (A - pr) / B, qs = (pr - C) / D, active = mode === "max" ? pr < p0 : pr > p0;
         lineP(A, -B, col.D, "D"); lineP(C, D, col.S, "S"); guide(q0, p0, "Pe", "Qe");
