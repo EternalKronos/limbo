@@ -117,7 +117,7 @@ async function net(url, { cloud, headers, json, any, method, body, noCloud } = {
     }
   };
   if (wantCloud) return once(true);
-  try { return await once(false); }
+  try { return await once(false).catch(async e => { if (/respuesta 50[234]/.test(e.message) && method !== "POST") { await sleep(450); return once(false); } throw e; }); }
   catch (e) {
     // si la conexión directa falla (red que bloquea el servicio, límite de peticiones…), se intenta por la nube
     if (noCloud || method === "POST") throw e;

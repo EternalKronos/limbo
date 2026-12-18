@@ -36,6 +36,19 @@ function boldify(el) {
   return [...el.childNodes].map(n => n.nodeType === 3 ? esc(n.textContent) : n.nodeType !== 1 ? "" : /^(B|STRONG)$/.test(n.nodeName) ? "<b>" + esc(n.textContent) + "</b>" : boldify(n)).join("");
 }
 
+// Bing envuelve los enlaces en bing.com/ck/a?…&u=a1<base64>: se saca la dirección real
+function unBing(href) {
+  try {
+    const u = new URL(href, "https://www.bing.com"); const v = u.searchParams.get("u");
+    if (/(^|\.)bing\.com$/.test(u.hostname) && v && v.startsWith("a1")) {
+      const b = v.slice(2).replace(/-/g, "+").replace(/_/g, "/").replace(/=+$/, "");
+      const real = new TextDecoder().decode(Uint8Array.from(atob(b + "==".slice(0, (4 - b.length % 4) % 4)), c => c.charCodeAt(0)));
+      if (/^https?:\/\//.test(real)) return real;
+    }
+  } catch {}
+  return href;
+}
+
 /* ---------------- Web ---------------- */
 const WEB = {
   yahoo(q, page, f, alt) {
@@ -101,7 +114,7 @@ const WEB = {
       for (const li of $$("#b_results > li.b_algo", d)) {
         const a = $("h2 a", li); if (!a) continue;
         let href = a.getAttribute("href") || "";
-        try { const u = new URL(href); const v = u.searchParams.get("u"); if (/bing\.com$/.test(u.hostname) && v && v.startsWith("a1")) href = new TextDecoder().decode(Uint8Array.from(atob(v.slice(2).replace(/-/g, "+").replace(/_/g, "/") + "===".slice((v.length + 2) % 4)), c => c.charCodeAt(0))); } catch {}
+        href = unBing(href);
         const cap = $(".b_caption p, .b_lineclamp2, .b_lineclamp3, .b_lineclamp4, .b_paractl", li);
         let date = null;
         if (cap) { const dt = $(".news_dt", cap); if (dt) { date = parseLooseDate(dt.textContent); dt.remove(); } }

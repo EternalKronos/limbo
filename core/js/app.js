@@ -407,7 +407,8 @@ async function renderWeb(my) {
   } : null;
   const t0 = performance.now();
   let r;
-  try { r = await webSearch(cur.q, 1, cur.f); }
+  const visP = API ? loadVisited() : Promise.resolve();
+  try { r = await webSearch(cur.q, 1, cur.f); await visP; }
   catch (e) {
     if (stale(my)) return;
     const had = await ansP;
@@ -469,12 +470,15 @@ function addResults(list, st) {
   $("#list").insertAdjacentHTML("beforeend", out.map(resultHTML).join(""));
   if (st.hidden) $("#hidn").innerHTML = `<a href="#ajustes">${st.hidden} ocultos por tus sitios bloqueados</a>`;
 }
+let VISITED = new Map();
+async function loadVisited() { try { const h = await API.get("history"); VISITED = new Map(); for (const x of h) { const k = x.url.split("#")[0].replace(/\/$/, ""); if (!VISITED.has(k)) VISITED.set(k, x.t); } } catch {} }
 function resultHTML(r) {
   const tgt = SET.newTab ? ` target="_blank"` : "";
+  const vis = VISITED.get(r.url.split("#")[0].replace(/\/$/, ""));
   const yt = (r.url.match(/(?:youtube\.com\/watch\?(?:.*&)?v=|youtu\.be\/|youtube\.com\/shorts\/)([\w-]{11})/) || [])[1];
   return `<article class="r${yt ? " withthumb" : ""}" data-url="${esc(r.url)}">${yt ? `<a class="rthumb" href="${esc(r.url)}"${tgt}><img src="https://i.ytimg.com/vi/${yt}/mqdefault.jpg" alt="" loading="lazy"><i>▶</i></a>` : ""}
     <div class="src">${favIMG(r.url)}<div style="min-width:0"><div class="nm">${esc(siteName(r.url))}${r.raised ? `<span class="pin">priorizado</span>` : ""}</div><div class="pt">${esc(crumbs(r.url))}</div></div></div>
-    <h3><a href="${esc(r.url)}"${tgt}>${esc(r.title)}</a></h3>
+    <h3><a href="${esc(r.url)}"${tgt}>${esc(r.title)}</a></h3>${vis ? `<div class="vis">visitada ${esc(fmtDate(new Date(vis)))}</div>` : ""}
     ${r.snip || r.date ? `<p class="jump" title="Abrir la página justo en este fragmento">${r.date ? `<span class="date">${esc(fmtDate(r.date))}</span>` : ""}${r.snip}</p>` : ""}
     ${r.deep && r.deep.length ? `<div class="sub">${r.deep.map(d => `<a href="${esc(d.url)}"${tgt}>${esc(d.title)}</a>`).join("")}</div>` : ""}
     <div class="act"><button class="ib" data-act="pv" title="Vista previa (espacio)">${ICON.eye}</button><button class="ib" data-act="nt" title="Abrir en pestaña nueva">${ICON.ext}</button><button class="ib" data-act="menu" title="Más">${ICON.more}</button></div>

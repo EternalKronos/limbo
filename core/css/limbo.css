@@ -388,3 +388,9 @@ kbd{font:11px var(--mono);color:var(--dim);border:1px solid var(--line2);border-
 .rvf{text-align:center;font:12px var(--mono);color:var(--dim);margin-top:16px}.rvf a{cursor:pointer;color:var(--mut)}.rvf a:hover{color:var(--txt)}
 .revlink{display:block;text-align:center;margin-top:18px;font:12px var(--mono);color:var(--mut)}.revlink:hover{color:var(--txt)}
 .mkbar{display:grid;grid-template-columns:1fr auto auto;gap:8px;margin:0 0 14px}.mkbar .search-in{margin:0}.rev .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+
+/* festivos */
+.hol{display:grid;gap:2px}.hol .hr{display:grid;grid-template-columns:118px 1fr auto;gap:12px;align-items:center;padding:7px 8px;border-radius:8px;font-size:14.5px}
+.hol .hr.nx{background:var(--hover)}.hol .hr.past{opacity:.45}.hol .hd{font:12.5px var(--mono);color:var(--mut)}.hol .hn em{font-style:normal;color:var(--dim);font-size:12.5px}
+.hb{font:11px var(--mono);color:var(--acc);border:1px solid #4a4536;border-radius:20px;padding:1px 8px}.hb.soft{color:var(--mut);border-color:var(--line2)}.hb.off{color:var(--dim);border-color:var(--line)}
+.r .vis{font:11.5px var(--mono);color:var(--dim);margin:-2px 0 4px}
