@@ -416,6 +416,38 @@ const ANSWERS = [
       <div class="kv kv2" style="margin-top:12px"><span>media</span><span>${r3(mean)}</span><span>mediana</span><span>${r3(med)}</span><span>moda</span><span>${moda}</span><span>mínimo · máximo</span><span>${fmt(srt[0])} · ${fmt(srt[n - 1])}</span><span>suma</span><span>${r3(sum)}</span><span>desviación típica</span><span>${r3(Math.sqrt(vp))} (muestral ${r3(Math.sqrt(vs))})</span><span>varianza</span><span>${r3(vp)} (muestral ${r3(vs)})</span></div>
       <div class="sm">Datos ordenados: ${srt.map(v => fmt(v)).join(" · ")}</div>`);
   } },
+  { id: "wavg", test: q => {
+    const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
+    if (/^(calculadora de (notas|medias?)|media ponderada|nota media ponderada|weighted average|qu[eé] nota necesito( para aprobar| para sacar un \d+([.,]\d+)?)?|nota que necesito( para aprobar)?|cu[aá]nto necesito sacar( para aprobar)?)$/.test(t)) { const g = t.match(/sacar un (\d+(?:[.,]\d+)?)/); return { rows: [], target: g ? +g[1].replace(",", ".") : 5 }; }
+    const m = t.match(/^(?:media ponderada|nota media ponderada|weighted average|media)\s+(?:de\s+)?(.+)$/);
+    if (!m || !/%/.test(m[1])) return null;
+    const rows = [...m[1].matchAll(/(\d+(?:[.,]\d+)?)\s*(?:\(|al|con|x|\*|·)?\s*(\d+(?:[.,]\d+)?)\s*%\s*\)?/g)].map(x => ({ n: +x[1].replace(",", "."), w: +x[2].replace(",", ".") }));
+    return rows.length >= 1 ? { rows, target: 5 } : null;
+  }, run: (m, el) => {
+    const rows = m.rows.length ? m.rows.slice() : [{ n: "", w: "" }, { n: "", w: "" }];
+    el.innerHTML = card("media ponderada · notas", `<div class="wv"><div class="wh"><span>nota</span><span>peso %</span><span></span></div><div class="wr"></div>
+      <button class="btn ghost" id="wadd" style="margin-top:8px">+ Añadir nota</button></div><div class="wo"></div>
+      <div class="row" style="margin-top:10px;align-items:center"><span class="sm" style="margin:0">Quiero llegar a</span><input class="irf" id="wt" inputmode="decimal" value="${String(m.target).replace(".", ",")}" style="flex:0 0 70px;text-align:center"></div>`);
+    const num = v => { const x = String(v).trim().replace(",", "."); return x === "" || !isFinite(+x) ? null : +x; };
+    const f = x => fmt(Math.round(x * 100) / 100);
+    const paintRows = () => { $(".wr", el).innerHTML = rows.map((r, i) => `<div class="wl"><input class="irf" data-i="${i}" data-k="n" inputmode="decimal" value="${r.n === "" ? "" : String(r.n).replace(".", ",")}" placeholder="7,5"><input class="irf" data-i="${i}" data-k="w" inputmode="decimal" value="${r.w === "" ? "" : String(r.w).replace(".", ",")}" placeholder="30"><button class="wdel" data-del="${i}" title="Quitar">${ICON.x}</button></div>`).join(""); };
+    const calc = () => {
+      const ok = rows.map(r => ({ n: num(r.n), w: num(r.w) })).filter(r => r.n != null && r.w != null && r.w > 0);
+      const out = $(".wo", el), tgt = num($("#wt", el).value);
+      if (!ok.length) { out.innerHTML = `<div class="sm">Escribe cada nota con lo que vale (en %).</div>`; return; }
+      const sw = ok.reduce((a, r) => a + r.w, 0), sp = ok.reduce((a, r) => a + r.n * r.w, 0), avg = sp / sw;
+      let h = `<div class="wbig"><span>media ponderada</span><b>${f(avg)}</b></div><div class="wst">(${ok.map(r => `${f(r.n)}·${f(r.w)}`).join(" + ")}) / ${f(sw)} = ${f(avg)}</div>`;
+      if (sw < 100 - 1e-9 && tgt != null) {
+        const rest = 100 - sw, need = (tgt * 100 - sp) / rest;
+        h += `<div class="wneed">Llevas evaluado el ${f(sw)} %. ${need <= 0 ? `Ya tienes el ${f(tgt)} asegurado aunque saques un 0 en el ${f(rest)} % que falta.` : need > 10 ? `Para llegar al ${f(tgt)} harían falta ${f(need)} puntos en el ${f(rest)} % que falta: no es posible sobre 10.` : `Para llegar al ${f(tgt)} necesitas un <b>${f(need)}</b> en el ${f(rest)} % que falta.`}</div>`;
+      } else if (sw > 100 + 1e-9) h += `<div class="wneed">Los pesos suman ${f(sw)} %: revisa que no pase de 100.</div>`;
+      out.innerHTML = h;
+    };
+    el.addEventListener("input", e => { const i = e.target.dataset.i; if (i != null) rows[+i][e.target.dataset.k] = e.target.value; calc(); });
+    el.addEventListener("click", e => { const d = e.target.closest("[data-del]"); if (d) { rows.splice(+d.dataset.del, 1); if (!rows.length) rows.push({ n: "", w: "" }); paintRows(); calc(); } });
+    $("#wadd", el).onclick = () => { rows.push({ n: "", w: "" }); paintRows(); $$(".wl input", el).slice(-2)[0].focus(); };
+    paintRows(); calc();
+  } },
   { id: "gcd", test: q => {
     const s = q.trim().toLowerCase().replace(/[¿?]/g, "").replace(/\./g, ""); let m;
     if ((m = s.match(/^(mcd|mcm|m[aá]ximo com[uú]n divisor|m[ií]nimo com[uú]n m[uú]ltiplo|gcd|lcm)\s+(?:de\s+)?(\d+(?:\s*(?:,|y|e|and)\s*\d+)+)$/))) { const xs = m[2].split(/\s*(?:,|y|e|and)\s*/).map(Number).filter(x => x > 0 && x < 1e12); return xs.length >= 2 ? { k: "gcd", xs } : null; }
