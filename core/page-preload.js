@@ -65,7 +65,12 @@ if (/^https?:$/.test(location.protocol) && window === window.top) {
     ipcRenderer.send("limbo:pw-capture", { user: u ? u.value.slice(0, 200) : "", pass: p.value.slice(0, 500) });
   };
   addEventListener("submit", e => grab(e.target), true);
-  addEventListener("click", e => { const b = e.target.closest && e.target.closest("button,input[type=submit],[role=button]"); if (!b) return; const f = b.closest("form"); if ((f || document).querySelector("input[type=password]")) setTimeout(() => grab(f), 0); }, true);
+  addEventListener("click", e => {
+    const b = e.target.closest && e.target.closest("button,input[type=submit],[role=button]"); if (!b) return;
+    const f = b.closest("form"), label = (b.textContent || b.value || b.getAttribute("aria-label") || "").trim();
+    const submits = (f && b.matches("button:not([type]),button[type=submit],input[type=submit]")) || /^(entrar|iniciar sesi[oó]n|acceder|login|log in|sign in|continuar|siguiente|next|enviar|registr\w*|crear cuenta|sign up)$/i.test(label);
+    if (submits && (f || document).querySelector("input[type=password]")) setTimeout(() => grab(f), 0);
+  }, true);
   addEventListener("keydown", e => { if (e.key === "Enter" && e.target && e.target.type === "password") grab(e.target.form); }, true);
   ipcRenderer.on("limbo:pw-fill", (_e, d) => {
     const set = (el, v) => { const proto = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value"); proto.set.call(el, v); el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); };
