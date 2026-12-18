@@ -274,7 +274,7 @@ ipcMain.on("limbo:thesaurus", (_e, w) => { if (typeof w === "string" && /^[a-z][
 // Abrir un archivo del ordenador (PDF, imagen, página guardada…) en una pestaña
 ipcMain.handle("limbo:pick-file", guard(async () => {
   const { dialog } = require("electron");
-  const r = await dialog.showOpenDialog(win, { title: "Abrir archivo", properties: ["openFile", "multiSelections"], filters: [{ name: "Documentos, imágenes y páginas", extensions: ["pdf", "html", "htm", "txt", "md", "json", "xml", "svg", "png", "jpg", "jpeg", "gif", "webp", "avif", "mp4", "webm", "mp3", "ogg", "wav"] }, { name: "Todos los archivos", extensions: ["*"] }] });
+  const r = await dialog.showOpenDialog(win, { title: "Abrir archivo", properties: ["openFile", "multiSelections"], filters: [{ name: "Documentos, imágenes y páginas", extensions: ["pdf", "html", "htm", "mhtml", "mht", "txt", "md", "json", "xml", "svg", "png", "jpg", "jpeg", "gif", "webp", "avif", "mp4", "webm", "mp3", "ogg", "wav"] }, { name: "Todos los archivos", extensions: ["*"] }] });
   return r.canceled ? [] : r.filePaths.slice(0, 20).map(p => pathToFileURL(p).href);
 }));
 ipcMain.on("limbo:yt-thumb", (e, wcid, id) => { if (!isInternal(e) || !/^[\w-]{11}$/.test(id)) return; const wc = require("electron").webContents.fromId(wcid); if (wc) saveThumb(wc, id); });
@@ -812,7 +812,7 @@ function argTargets(argv) {
     if (!a || a.startsWith("-") || /bootstrap\.js$|\.asar$|app\.asar/i.test(a) || a === app.getAppPath() || a === ".") continue;
     if (/^https?:\/\//i.test(a)) { out.push(a); continue; }
     if (/^file:\/\//i.test(a)) { out.push(a); continue; }
-    try { if (/\.(pdf|html?|xhtml|svg|txt|md|json|xml|png|jpe?g|gif|webp|avif|mp4|webm|mp3|ogg|wav)$/i.test(a) && fs.statSync(a).isFile()) out.push(pathToFileURL(path.resolve(a)).href); } catch {}
+    try { if (/\.(pdf|html?|mhtml?|xhtml|svg|txt|md|json|xml|png|jpe?g|gif|webp|avif|mp4|webm|mp3|ogg|wav)$/i.test(a) && fs.statSync(a).isFile()) out.push(pathToFileURL(path.resolve(a)).href); } catch {}
   }
   return out.slice(0, 20);
 }
