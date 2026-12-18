@@ -1915,6 +1915,35 @@ const ANSWERS = [
       el.oninput = calc; calc();
     }
   } },
+  { id: "poker", test: q => {
+    const PK = window.POKER; if (!PK) return null; const t = q.trim().replace(/[¿?]/g, "");
+    let m = t.match(/^(?:outs?|p[oó]ker outs?|probabilidad con|cu[aá]ntas? posibilidades con)\s+(\d{1,2})(?:\s*outs)?$/i) || t.match(/^(\d{1,2})\s+outs$/i);
+    if (m) { const n = +m[1]; return n >= 1 && n <= 20 ? { outs: n } : null; }
+    m = t.match(/^(?:equity|p[oó]ker|probabilidad(?: de)?|odds)?\s*(.+?)\s+(?:vs\.?|contra|versus)\s+(.+?)(?:\s+(?:vs\.?|contra|versus)\s+(.+?))?(?:\s+(?:vs\.?|contra|versus)\s+(.+?))?(?:\s+(?:board|mesa|flop|en la mesa|con)\s*:?\s*(.+))?$/i);
+    if (!m) return null; const hs = [m[1], m[2], m[3], m[4]].filter(Boolean).map(PK.hand); if (hs.some(h => !h)) return null;
+    let board = []; if (m[5]) { board = (m[5].replace(/10/g, "T").match(/[2-9TJQKA][shdc♠♥♦♣]/gi) || []).map(PK.card); if (board.some(c => c == null) || board.length > 5 || board.length === 0) return null; }
+    return { hs, board, raw: [m[1], m[2], m[3], m[4]].filter(Boolean) };
+  }, run: async (m, el) => {
+    const PK = window.POKER, f1 = v => fmt(Math.round(v * 10) / 10);
+    if (m.outs) {
+      const n = m.outs, t = n / 47 * 100, r = n / 46 * 100, both = (1 - (47 - n) / 47 * (46 - n) / 46) * 100;
+      el.innerHTML = card("póker · outs", `<div class="cas"><div class="cl"><span>con ${n} outs en el flop, ligar en el turn:</span><b>${CAS.frac(n, 47)} = ${f1(t)} %</b></div><div class="cl"><span>en el river (desde el turn):</span><b>${CAS.frac(n, 46)} = ${f1(r)} %</b></div><div class="cl cbig"><span>en el turn o en el river:</span><b>1 − ${CAS.frac(47 - n, 47)} · ${CAS.frac(46 - n, 46)} = ${f1(both)} %</b></div><div class="cl"><span>regla del 4 y el 2:</span><b>${n} × 4 = ${n * 4} % (dos cartas) · ${n} × 2 = ${n * 2} % (una carta)</b></div></div>
+        <div class="sm" style="margin-top:6px">Ejemplos: proyecto de color 9 outs, escalera abierta 8, escalera de dentro (gutshot) 4, dos overcards 6.</div>`);
+      return;
+    }
+    const used = new Set(m.board); for (const h of m.hs) if (h.combos.length === 1) for (const c of h.combos[0]) { if (used.has(c)) { el.innerHTML = card("póker · equity", `<div class="sm">Hay una carta repetida entre las manos y la mesa.</div>`); return; } used.add(c); }
+    el.innerHTML = card("póker · equity (Texas Hold'em)", `<div class="sm">calculando…</div>`);
+    await new Promise(r => setTimeout(r, 20));
+    const res = PK.equity(m.hs, m.board, 60000), N = res.done;
+    if (!N) { el.innerHTML = card("póker · equity", `<div class="sm">Esas manos no pueden darse a la vez (comparten cartas).</div>`); return; }
+    const eq = m.hs.map((h, i) => (res.win[i] + res.tie[i]) / N * 100), col = ["#c9bfa6", "#7f8a9a", "#a9787d", "#8aa08a"];
+    const bar = `<div class="fdbar" style="height:12px;margin:10px 0">${eq.map((e, i) => `<i style="width:${e}%;background:${col[i]}"></i>`).join("")}</div>`;
+    const rows = m.hs.map((h, i) => `<div class="pkr"><i style="background:${col[i]}"></i><b>${esc(h.label)}</b><span>${f1(eq[i])} %</span><em>gana ${f1(res.win[i] / N * 100)} % · empata ${f1(res.tieN[i] / N * 100)} %</em></div>`).join("");
+    const cats = res.cats.map((c, i) => [PK.CAT[i], c / N * 100]).filter(x => x[1] >= 0.05).reverse();
+    el.innerHTML = card("póker · equity (Texas Hold'em)", `${m.board.length ? `<div class="sm" style="margin:0 0 6px">mesa: <b style="font:500 16px var(--mono);color:var(--txt)">${m.board.map(PK.name).join(" ")}</b></div>` : `<div class="sm" style="margin:0 0 6px">antes del flop, todo por salir</div>`}${bar}${rows}
+      <details style="margin-top:10px"><summary class="sm" style="cursor:pointer">con qué jugada acaba ${esc(m.hs[0].label)}</summary><div class="pkc">${cats.map(([n, p]) => `<div><span>${esc(n)}</span><b>${f1(p)} %</b></div>`).join("")}</div></details>
+      <div class="sm" style="margin-top:8px">${fmt(N)} repartos al azar de las cartas que faltan${m.hs.some(h => h.combos.length > 1) ? "; los rangos (AKs, QQ…) se reparten entre todas sus combinaciones posibles" : ""}.</div>`);
+  } },
   { id: "money", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
     if (/^(calculadora de )?(inter[eé]s compuesto|compound interest( calculator)?)$/.test(t)) return { k: "ci" };
