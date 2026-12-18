@@ -469,6 +469,7 @@ function solveEq(eq) {
   return { kind: "numérica", steps: ["Raíces encontradas entre −200 y 200"], sols: sols.slice(0, 12) };
 }
 
+const physNm = n => { const AC = { electron: "electrón", proton: "protón", neutron: "neutrón", numero: "número", gravitacion: "gravitación", aceleracion: "aceleración", especifico: "específico", fusion: "fusión", vaporizacion: "vaporización", presion: "presión", atmosferica: "atmosférica", atomica: "atómica", astronomica: "astronómica", vacio: "vacío", tierra: "Tierra", luna: "Luna", sol: "Sol", marte: "Marte", coulomb: "Coulomb", planck: "Planck", avogadro: "Avogadro", boltzmann: "Boltzmann", stefan: "Stefan", rydberg: "Rydberg", estandar: "estándar", electrica: "eléctrica", magnetica: "magnética" }; return n.split(" ").map(w => AC[w] || w).join(" "); };
 /* ---------- constantes físicas (CODATA 2018) ---------- */
 const PHYS = [
   [["velocidad de la luz", "speed of light"], "c", "299 792 458", "m/s", "exacta"],
@@ -2383,6 +2384,33 @@ const ANSWERS = [
     const paint = () => { const k = norm(s.value.trim()); list.innerHTML = L.filter(x => !k || norm(x[0].join(" ") + " " + x[1]).includes(k)).map(x => `<details style="border-top:1px solid var(--line);padding:8px 0"><summary style="cursor:pointer;font:500 16px var(--serif);color:var(--txt)">${x[0].map(esc).join(" / ")}</summary><div style="padding-top:8px">${one(x).replace(/^<div style="font:500 26px[^>]*>.*?<\/div>/, "")}</div></details>`).join(""); };
     s.oninput = paint; paint();
   } },
+  { id: "refs", test: q => {
+    const t = norm(q.trim().replace(/[¿?]/g, ""));
+    if (/^(constantes fisicas|tabla de constantes(?: fisicas)?|lista de constantes(?: fisicas)?|physical constants|datos fisicos|constantes de fisica)$/.test(t)) return { k: "const" };
+    if (/^(prefijos(?: del)? si|prefijos(?: del sistema internacional| de unidades| metricos)?|si prefixes|metric prefixes|multiplos y submultiplos)$/.test(t)) return { k: "pref" };
+    if (/^(unidades(?: del)? si|unidades del sistema internacional|sistema internacional de unidades|unidades basicas(?: del si)?|unidades derivadas(?: del si)?|si units|si base units)$/.test(t)) return { k: "units" };
+    if (/^(alfabeto griego|letras griegas|greek alphabet|greek letters)$/.test(t)) return { k: "greek" };
+    return null;
+  }, run: (m, el) => {
+    const row = (a, b2, c, d = "") => `<div class="rfr"><span class="rfa">${a}</span><span class="rfb">${b2}</span><span class="rfc">${c}</span>${d ? `<span class="rfd">${d}</span>` : ""}</div>`;
+    if (m.k === "pref") {
+      const P = [["quetta", "Q", 30], ["ronna", "R", 27], ["yotta", "Y", 24], ["zetta", "Z", 21], ["exa", "E", 18], ["peta", "P", 15], ["tera", "T", 12], ["giga", "G", 9], ["mega", "M", 6], ["kilo", "k", 3], ["hecto", "h", 2], ["deca", "da", 1], ["deci", "d", -1], ["centi", "c", -2], ["mili", "m", -3], ["micro", "μ", -6], ["nano", "n", -9], ["pico", "p", -12], ["femto", "f", -15], ["atto", "a", -18], ["zepto", "z", -21], ["yocto", "y", -24], ["ronto", "r", -27], ["quecto", "q", -30]];
+      const SUP = n => String(n).split("").map(c => ({ "-": "⁻", 0: "⁰", 1: "¹", 2: "²", 3: "³", 4: "⁴", 5: "⁵", 6: "⁶", 7: "⁷", 8: "⁸", 9: "⁹" })[c]).join("");
+      el.innerHTML = card("referencia · prefijos del SI", `<div class="rfl">${P.map(x => row(esc(x[1]), esc(x[0]), "10" + SUP(x[2]), Math.abs(x[2]) <= 3 ? fmt(10 ** x[2]) : "")).join("")}</div><div class="sm">Los más usados en los problemas: G, M, k, m, μ, n, p. Ojo: k va en minúscula y M en mayúscula (m es mili).</div>`);
+    } else if (m.k === "units") {
+      const B = [["m", "metro", "longitud"], ["kg", "kilogramo", "masa"], ["s", "segundo", "tiempo"], ["A", "amperio", "intensidad de corriente"], ["K", "kelvin", "temperatura"], ["mol", "mol", "cantidad de sustancia"], ["cd", "candela", "intensidad luminosa"]];
+      const D = [["N", "newton", "fuerza", "kg·m·s⁻²"], ["J", "julio", "energía, trabajo", "N·m = kg·m²·s⁻²"], ["W", "vatio", "potencia", "J/s = kg·m²·s⁻³"], ["Pa", "pascal", "presión", "N/m² = kg·m⁻¹·s⁻²"], ["Hz", "hercio", "frecuencia", "s⁻¹"], ["C", "culombio", "carga eléctrica", "A·s"], ["V", "voltio", "diferencia de potencial", "W/A = kg·m²·s⁻³·A⁻¹"], ["Ω", "ohmio", "resistencia", "V/A = kg·m²·s⁻³·A⁻²"], ["F", "faradio", "capacidad", "C/V = kg⁻¹·m⁻²·s⁴·A²"], ["T", "tesla", "campo magnético", "kg·s⁻²·A⁻¹"], ["Wb", "weber", "flujo magnético", "T·m² = kg·m²·s⁻²·A⁻¹"], ["rad", "radián", "ángulo plano", "m/m"]];
+      el.innerHTML = card("referencia · unidades del SI", `<div class="sm" style="margin:0 0 4px">Las 7 unidades básicas</div><div class="rfl">${B.map(x => row(esc(x[0]), esc(x[1]), esc(x[2]))).join("")}</div><div class="sm" style="margin:14px 0 4px">Derivadas más usadas, con su expresión en unidades básicas</div><div class="rfl">${D.map(x => row(esc(x[0]), esc(x[1]) + ` <span style="color:var(--dim)">· ${esc(x[2])}</span>`, esc(x[3]))).join("")}</div>`);
+    } else if (m.k === "greek") {
+      const G = [["Α α", "alfa", "ángulo, aceleración angular, partícula α"], ["Β β", "beta", "ángulo, partícula β"], ["Γ γ", "gamma", "rayos γ"], ["Δ δ", "delta", "Δ incremento (Δx, Δt), δ variación pequeña"], ["Ε ε", "épsilon", "permitividad (ε₀), fuerza electromotriz"], ["Ζ ζ", "zeta (dseta)", ""], ["Η η", "eta", "rendimiento, viscosidad"], ["Θ θ", "theta", "ángulo"], ["Ι ι", "iota", ""], ["Κ κ", "kappa", "conductividad térmica"], ["Λ λ", "lambda", "longitud de onda, constante de desintegración"], ["Μ μ", "mu", "coeficiente de rozamiento, micro, permeabilidad (μ₀)"], ["Ν ν", "nu", "frecuencia"], ["Ξ ξ", "xi", ""], ["Ο ο", "ómicron", ""], ["Π π", "pi", "π = 3,14159…"], ["Ρ ρ", "rho", "densidad, resistividad"], ["Σ σ ς", "sigma", "Σ sumatorio, σ desviación típica, Stefan-Boltzmann"], ["Τ τ", "tau", "momento de una fuerza, constante de tiempo"], ["Υ υ", "ípsilon", ""], ["Φ φ", "fi", "fase, flujo, ángulo"], ["Χ χ", "ji", "χ² (ji cuadrado)"], ["Ψ ψ", "psi", "función de onda"], ["Ω ω", "omega", "Ω ohmio, ω velocidad angular"]];
+      el.innerHTML = card("referencia · alfabeto griego", `<div class="rfl">${G.map(x => row(`<span style="font:20px var(--serif)">${esc(x[0])}</span>`, esc(x[1]), esc(x[2]))).join("")}</div>`);
+    } else {
+      el.innerHTML = card(`referencia · constantes y datos físicos · ${PHYS.length}`, `<input class="rfs" placeholder="buscar (planck, electrón, densidad…)" style="width:100%;padding:9px 12px;border-radius:10px;border:1px solid var(--line2);background:var(--bg);color:var(--txt);font:14px var(--sans);margin-bottom:6px"><div class="rfl rfk"></div><div class="sm">Pulsa una fila para copiar el valor.</div>`);
+      const s = $(".rfs", el), list = $(".rfk", el), nm = n => { n = physNm(n); return n.charAt(0).toUpperCase() + n.slice(1); };
+      const paint = () => { const k = norm(s.value.trim()); list.innerHTML = PHYS.map((x, i) => [x, i]).filter(([x]) => !k || norm(x[0].join(" ") + " " + x[1]).includes(k)).map(([x, i]) => `<div class="rfr" data-i="${i}" style="cursor:pointer"><span class="rfa">${esc(x[1])}</span><span class="rfb">${esc(nm(x[0][0]))}</span><span class="rfc">${esc(x[2])} ${esc(x[3])}</span></div>`).join(""); $$(".rfr", list).forEach(r => r.onclick = () => { const x = PHYS[+r.dataset.i]; navigator.clipboard.writeText(x[2].replace(" × 10", "e").replace(/\s(?=\d)/g, "").replace(/[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, z => z.split("").map(c => "⁻⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(c) === 0 ? "-" : "⁻⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(c) - 1).join(""))).catch(() => {}); r.style.background = "var(--hover)"; setTimeout(() => r.style.background = "", 600); }); };
+      s.oninput = paint; paint();
+    }
+  } },
   { id: "money", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
     if (/^(calculadora de )?(inter[eé]s compuesto|compound interest( calculator)?)$/.test(t)) return { k: "ci" };
@@ -3123,8 +3151,7 @@ const ANSWERS = [
 
   { id: "phys", test: q => { if (/^g$/i.test(q.trim())) return null; const n = norm(q).replace(/^(valor de (la )?|cuanto vale (la )?|constante )/, "").replace(/^la |^el /, ""); const p = PHYS_IDX.get(n) || PHYS_IDX.get(norm(q)); return p ? { p } : null; }, run: (m, el) => {
     const [names, sym, val, unit, note] = m.p;
-    const AC = { electron: "electrón", proton: "protón", neutron: "neutrón", numero: "número", gravitacion: "gravitación", aceleracion: "aceleración", especifico: "específico", fusion: "fusión", vaporizacion: "vaporización", presion: "presión", atmosferica: "atmosférica", atomica: "atómica", astronomica: "astronómica", vacio: "vacío", tierra: "Tierra", luna: "Luna", sol: "Sol", marte: "Marte", coulomb: "Coulomb", planck: "Planck", avogadro: "Avogadro", boltzmann: "Boltzmann", stefan: "Stefan", rydberg: "Rydberg", estandar: "estándar" };
-    const nm = names[0].split(" ").map(w => AC[w] || w).join(" "), dato = /densidad|sonido|calor|gravedad en|radio|masa de la|masa del sol|distancia|presion|gravedad$/.test(names[0]);
+    const nm = physNm(names[0]), dato = /densidad|sonido|calor|gravedad en|radio|masa de la|masa del sol|distancia|presion|gravedad$/.test(names[0]);
     el.innerHTML = card((dato ? "dato físico" : "constante física") + (note ? " · " + note : ""), `<div style="font:15px var(--serif);color:var(--mut);margin-bottom:6px">${esc(nm.charAt(0).toUpperCase() + nm.slice(1))}</div><div class="big" style="font-size:30px">${esc(sym)} = ${esc(val)} <small>${esc(unit)}</small></div><div class="row"><button class="copy" id="pc">copiar valor</button></div>`, dato ? "" : `<span>codata 2018</span>`);
     $("#pc", el).onclick = () => copyText(val.replace(/ /g, "").replace(" × 10", "e").replace(/[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, x => [...x].map(c => "⁻⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(c) === 0 ? "-" : "⁻⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(c) - 1).join("")).replace("×10", "e"));
   } },
