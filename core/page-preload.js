@@ -189,3 +189,16 @@ if (/^https?:$/.test(location.protocol)) {
 
 // botones laterales del ratón en Linux/Mac (en Windows los gestiona la ventana)
 if (!/^Win/.test(navigator.platform)) window.addEventListener("mouseup", e => { if (e.button === 3 || e.button === 4) { e.preventDefault(); ipcRenderer.send("limbo:mouse-nav", e.button === 3 ? "back" : "forward"); } }, true);
+
+// Vídeo protegido (DRM: Netflix, Spotify, Disney+…): Limbo no lo puede reproducir; se avisa y se ofrece abrirlo en el navegador del sistema
+if (/^https?:$/.test(location.protocol)) {
+  try {
+    require("electron").webFrame.executeJavaScript(`(()=>{const n=navigator,o=n.requestMediaKeySystemAccess&&n.requestMediaKeySystemAccess.bind(n);if(!o)return;n.requestMediaKeySystemAccess=function(k,c){return o(k,c).catch(e=>{if(/widevine|playready/i.test(k))window.postMessage({__limboDRM:1},"*");throw e;});};})()`);
+  } catch {}
+  let told = false;
+  const drm = () => { if (told || window.top !== window) return; told = true; ipcRenderer.send("limbo:drm", location.href); };
+  // un intento fallido solo cuenta en webs que siempre lo necesitan (otras webs lo prueban sin necesitarlo); si un vídeo pide claves, cuenta siempre
+  const DRM_SITES = /(^|\.)(netflix\.com|spotify\.com|disneyplus\.com|primevideo\.com|amazon\.\w+|max\.com|hbomax\.com|movistarplus\.es|atresplayer\.com|mitele\.es|dazn\.com|crunchyroll\.com|tv\.apple\.com|music\.apple\.com|filmin\.es|skyshowtime\.com|deezer\.com|tidal\.com)$/;
+  window.addEventListener("message", e => { if (e.source === window && e.data && e.data.__limboDRM && DRM_SITES.test(location.hostname)) drm(); });
+  document.addEventListener("encrypted", drm, true);
+}

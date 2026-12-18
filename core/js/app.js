@@ -1235,7 +1235,7 @@ const NEWS = [
   ]],
   ["Organizarte", [
     ["Panel lateral con notas", "Ctrl Mayús E (o el botón del panel, junto al menú) abre un panel a la derecha con tus notas, que se guardan solas. Selecciona texto en una web → clic derecho → «Añadir a mis notas» y se copia con la web de la que viene. Las notas se pueden copiar o guardar como .txt."],
-    ["Webs fijas en el panel", "Con el «+» del panel fijas la web que estás viendo (WhatsApp Web, Claude, Spotify, Classroom, un PDF…) y la tienes siempre al lado mientras navegas. El borde del panel se arrastra para hacerlo más ancho."],
+    ["Webs fijas en el panel", "Con el «+» del panel fijas la web que estás viendo (WhatsApp Web, Claude, YouTube Music, Classroom, un PDF…) y la tienes siempre al lado mientras navegas. El borde del panel se arrastra para hacerlo más ancho."],
     ["Seguir webs y canales", "Clic derecho en una web → «Seguir esta web»: periódicos, blogs y también canales de YouTube (sin cuenta). Lo nuevo aparece en la página de inicio, y todo junto en «Webs que sigo» (Ctrl K)."],
     ["Buscar en todas las pestañas", "Ctrl K y escribe una frase: te dice en qué pestaña abierta aparece y te lleva a ella."],
     ["Historial por investigaciones", "El historial agrupa cada búsqueda con las páginas que abriste desde ella."],
@@ -1253,7 +1253,8 @@ const NEWS = [
     ["Capturas", "Ctrl Mayús S para recortar una zona y copiarla o guardarla; también captura de la página entera."],
     ["Navegador predeterminado", "En Ajustes → Navegación, «Usar Limbo» lo registra en Windows para que los enlaces de otros programas se abran aquí (Windows te pide confirmarlo). También puedes abrir un PDF o una página con clic derecho → Abrir con → Limbo."],
     ["Abrir archivos del ordenador", "Ctrl O abre PDFs, imágenes, vídeos o páginas guardadas de tu ordenador en una pestaña (puedes elegir varios a la vez)."],
-    ["Detalles de navegador", "Abrir la página en el móvil con un código QR (clic derecho), elegir la voz de «Escuchar» en el modo lectura, zoom recordado por web, visor de JSON, descargas directas a tu carpeta, los inicios de sesión con Google y similares funcionan en su ventanita, y los enlaces de correo, Spotify o Zoom piden confirmación antes de abrir el programa."],
+    ["Detalles de navegador", "Abrir la página en el móvil con un código QR (clic derecho), elegir la voz de «Escuchar» en el modo lectura, zoom recordado por web, visor de JSON, descargas directas a tu carpeta, los inicios de sesión con Google y similares funcionan en su ventanita, y los enlaces de correo, Spotify o Zoom piden confirmación antes de abrir el programa. Ctrl + rueda hace zoom, los botones laterales del ratón van atrás y adelante, y clic derecho en la barra → «Pegar e ir»."],
+    ["Lo que no puede reproducir", "Netflix, Spotify web, Disney+ y otras plataformas usan vídeo o música protegidos (DRM) que solo funcionan en navegadores con licencia. Limbo lo detecta y te ofrece abrir esa web en tu otro navegador con un clic."],
   ]],
 ];
 async function pageNews() {

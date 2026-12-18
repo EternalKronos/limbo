@@ -260,6 +260,7 @@ ipcMain.handle("limbo:pw-probe", guard((_e, wcid) => new Promise(ok => { const w
 const PANEL = new Set();
 ipcMain.on("limbo:panel-wc", (e, id) => { if (isInternal(e)) PANEL.add(id); });
 ipcMain.handle("limbo:clip-text", guard(() => clipboard.readText()));
+ipcMain.on("limbo:drm", (e, url) => { if (e.sender.getType() === "webview" && /^https?:/.test(String(url))) send("drm", e.sender.id, String(url)); });
 // Guardar la página entera en un solo archivo (.mhtml): se abre sin internet, con imágenes y estilos
 ipcMain.handle("limbo:save-page", guard(async (_e, wcid) => {
   const wc = require("electron").webContents.fromId(wcid); if (!wc) return null;

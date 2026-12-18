@@ -648,7 +648,7 @@ async function applyHide(t) {
   if (sels.length) { t.hideKeys = [await t.wv.insertCSS(sels.join(",") + "{display:none!important}").catch(() => null)].filter(Boolean); }
 }
 
-/* ---------- panel lateral: notas y webs fijas (WhatsApp, Claude, Spotify…) junto a lo que estés viendo ---------- */
+/* ---------- panel lateral: notas y webs fijas (WhatsApp, Claude, YouTube Music…) junto a lo que estés viendo ---------- */
 let P = { on: false, w: 380, cur: "notas", sites: [] }, notesT = 0, notesLoaded = false;
 const PWV = {};
 function pSave() { L.set("panel", P).catch(() => {}); }
@@ -1347,6 +1347,7 @@ document.addEventListener("dragover", e => { if ([...(e.dataTransfer?.types || [
 document.addEventListener("drop", e => { const fs = [...(e.dataTransfer?.files || [])]; if (!fs.length) return; e.preventDefault(); let after = active; fs.slice(0, 20).map(f => L.fileURL(f)).filter(Boolean).forEach((u, i, a) => { after = newTab(u, i === a.length - 1, { after }); }); });
 L.on("cmd", run);
 L.on("toast", msg => toast(msg));
+L.on("drm", (wcid, url) => { const t = tabs.find(x => x.wcid === wcid); if (!t || t !== active) return; toast("Esta web usa vídeo protegido (DRM) y Limbo no puede reproducirlo", "Abrir en otro navegador", () => L.openExternal(url)); });
 L.on("zoom-wheel", (wcid, dir) => { const t = tabs.find(x => x.wcid === wcid); if (!t || !t.wv) return; t.zoom = dir === "in" ? Math.min(t.zoom + 0.5, 5) : Math.max(t.zoom - 0.5, -4); t.wv.setZoomLevel(t.zoom); if (t === active) syncNav(); saveZoom(t); });
 L.on("perm-ask", p => {
   const t = tabs.find(x => x.wcid === p.wcid);
