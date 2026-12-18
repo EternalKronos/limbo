@@ -325,3 +325,107 @@ async function stackAnswer(q) {
   const es = /[ñáéíóú¿]|\b(c[oó]mo|qu[eé]|por qu[eé]|error al|no funciona)\b/i.test(q);
   return (es ? await ask("es.stackoverflow").catch(() => null) : null) || await ask("stackoverflow");
 }
+
+/* ---------------- Lugares (OpenStreetMap · Nominatim) ---------------- */
+const PLACE_CATS = /^(farmacias?|restaurantes?|bares?|cafeter[ií]as?|caf[eé]s?|hoteles?|hostales?|gasolineras?|supermercados?|hospitales?|centros? de salud|urgencias|parques?|museos?|bancos?|cajeros?|gimnasios?|colegios?|institutos?|universidades?|tiendas?|panader[ií]as?|pasteler[ií]as?|peluquer[ií]as?|barber[ií]as?|dentistas?|cl[ií]nicas?|veterinari[oa]s?|librer[ií]as?|cines?|pizzer[ií]as?|hamburgueser[ií]as?|parkings?|aparcamientos?|playas?|iglesias?|mercados?|estaciones?|helader[ií]as?|ferreter[ií]as?|discotecas?|pubs?|[oó]pticas?|polideportivos?|piscinas?|bibliotecas?|teatros?|correos|comisar[ií]as?|kebabs?|sushi|mcdonald'?s|burger king|mercadona|lidl|carrefour|zara|primark|decathlon|ikea)(?![\p{L}])/iu;
+const NEAR_RE = /\s+(cerca de m[ií]|cerca de aqu[ií]|cerca|por aqu[ií]|near me|nearby)\s*$/i;
+function placeQuery(q) {
+  let s = q.trim().replace(/[¿?]/g, "").replace(/^(d[oó]nde (est[aá]n?|hay|queda|comer|dormir)|busco|buscar)\s+/i, "").trim();
+  const near = NEAR_RE.test(s); s = s.replace(NEAR_RE, "").trim();
+  const m = s.match(/^(.+?)\s+(?:en|de|del|cerca de|junto a|in|near)\s+(.+)$/i);
+  if (m && PLACE_CATS.test(m[1])) return { what: m[1], where: m[2], cat: true };
+  if (PLACE_CATS.test(s) && s.split(/\s+/).length <= 3) return { what: s, where: SET.city || "", cat: true, near: true };
+  return { what: s, where: "", cat: false };
+}
+const OSM_TYPE = { pharmacy: "Farmacia", restaurant: "Restaurante", cafe: "Cafetería", bar: "Bar", pub: "Pub", fast_food: "Comida rápida", ice_cream: "Heladería", hotel: "Hotel", hostel: "Albergue", guest_house: "Pensión", fuel: "Gasolinera", supermarket: "Supermercado", convenience: "Tienda", hospital: "Hospital", clinic: "Clínica", doctors: "Consulta médica", dentist: "Dentista", veterinary: "Veterinario", school: "Colegio", university: "Universidad", college: "Instituto", park: "Parque", museum: "Museo", bank: "Banco", atm: "Cajero", cinema: "Cine", theatre: "Teatro", library: "Biblioteca", place_of_worship: "Templo", cathedral: "Catedral", church: "Iglesia", city: "Ciudad", town: "Pueblo", village: "Pueblo", hamlet: "Aldea", suburb: "Barrio", neighbourhood: "Barrio", administrative: "Zona", attraction: "Atracción turística", viewpoint: "Mirador", parking: "Aparcamiento", bakery: "Panadería", hairdresser: "Peluquería", station: "Estación", bus_station: "Estación de autobuses", bus_stop: "Parada de autobús", fitness_centre: "Gimnasio", sports_centre: "Polideportivo", swimming_pool: "Piscina", beach: "Playa", marketplace: "Mercado", post_office: "Correos", police: "Policía", optician: "Óptica", books: "Librería", clothes: "Ropa", nightclub: "Discoteca", castle: "Castillo", monument: "Monumento", stadium: "Estadio", mall: "Centro comercial", department_store: "Grandes almacenes", hardware: "Ferretería", pastry: "Pastelería", residential: "Calle", primary: "Calle", secondary: "Calle", tertiary: "Calle", pedestrian: "Calle peatonal", house: "Dirección", yes: "Edificio" };
+function osmAddr(a = {}) {
+  const street = [a.road || a.pedestrian || a.square || a.footway, a.house_number].filter(Boolean).join(", ");
+  return [street, a.suburb || a.neighbourhood || a.quarter, a.city || a.town || a.village || a.municipality].filter(Boolean).filter((x, i, l) => l.indexOf(x) === i).join(" · ");
+}
+// OpenStreetMap pide como mucho una petición por segundo: cola + caché
+let nomQ = Promise.resolve(), nomLast = 0;
+const nomCache = new Map();
+function nominatim(params) {
+  const p = new URLSearchParams({ format: "jsonv2", addressdetails: "1", extratags: "1", "accept-language": "es", ...params }), key = p.toString();
+  if (nomCache.has(key)) return nomCache.get(key);
+  const job = nomQ.then(async () => {
+    const w = nomLast + 1050 - Date.now(); if (w > 0) await sleep(w);
+    // la política de OpenStreetMap pide que la aplicación se identifique
+    try { return await net("https://nominatim.openstreetmap.org/search?" + p, { json: true, noCloud: true, headers: { "User-Agent": "Limbo (navegador personal; https://github.com/EternalKronos/limbo)" } }); }
+    finally { nomLast = Date.now(); }
+  });
+  nomQ = job.catch(() => {});
+  nomCache.set(key, job); job.catch(() => nomCache.delete(key)); setTimeout(() => nomCache.delete(key), 15 * 60e3);
+  return job;
+}
+const kmBetween = (a, b) => { const R = 6371, r = Math.PI / 180, dLa = (b.lat - a.lat) * r, dLo = (b.lon - a.lon) * r; const h = Math.sin(dLa / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+function fromNominatim(x) {
+  const t = x.extratags || {}, lat = +x.lat, lon = +x.lon;
+  const label = OSM_TYPE[t.building === "cathedral" ? "cathedral" : x.type] || OSM_TYPE[x.category] || (x.type || "").replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
+  return { name: x.name || label || (x.display_name || "").split(",")[0], type: label, addr: osmAddr(x.address) || (x.display_name || "").split(",").slice(0, 3).join(","), lat, lon,
+    hours: t.opening_hours || "", phone: t.phone || t["contact:phone"] || "", web: t.website || t["contact:website"] || "", wiki: t.wikipedia || "", cuisine: t.cuisine || "",
+    osm: `https://www.openstreetmap.org/${x.osm_type}/${x.osm_id}`, bbox: (x.boundingbox || []).map(Number) };
+}
+// Photon (Komoot): buscador de lugares sobre OpenStreetMap, de respaldo
+async function photon(q, { limit = 20, bbox, near } = {}) {
+  const p = new URLSearchParams({ q, limit: String(limit) });
+  if (bbox) p.set("bbox", bbox.join(","));
+  if (near) { p.set("lat", near.lat); p.set("lon", near.lon); }
+  const j = await net("https://photon.komoot.io/api/?" + p, { json: true, noCloud: true });
+  return (j.features || []).map(f => {
+    const pr = f.properties || {}, [lon, lat] = f.geometry?.coordinates || [];
+    const label = OSM_TYPE[pr.osm_value] || (pr.osm_value || "").replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
+    const e = pr.extent; // [oeste, norte, este, sur]
+    return { name: pr.name || label, type: label, addr: [[pr.street, pr.housenumber].filter(Boolean).join(", "), pr.district || pr.locality, pr.city || pr.county].filter(Boolean).join(" · "), lat: +lat, lon: +lon,
+      hours: "", phone: "", web: "", wiki: "", cuisine: "", osm: `https://www.openstreetmap.org/${{ N: "node", W: "way", R: "relation" }[pr.osm_type] || "node"}/${pr.osm_id}`, bbox: e ? [e[3], e[1], e[0], e[2]] : [] };
+  }).filter(x => isFinite(x.lat) && isFinite(x.lon));
+}
+async function placeSearch(q, limit = 20) {
+  const pq = placeQuery(q);
+  const cc = SET.region === "es" ? { countrycodes: "es" } : {};
+  let center = null, list = null, via = "OpenStreetMap";
+  try {
+    if (pq.cat && pq.where) {
+      let g = await nominatim({ q: pq.where, limit: "1", featureType: "settlement", ...cc }).catch(() => []);
+      if (!g.length) g = await nominatim({ q: pq.where, limit: "1", ...cc });
+      if (g[0]) {
+        const b = g[0].boundingbox.map(Number); // [sur, norte, oeste, este]
+        center = { lat: +g[0].lat, lon: +g[0].lon, name: g[0].name || pq.where, bbox: [b[2], b[0], b[3], b[1]] };
+        // primero cerca del centro (unos 2,5 km); si hay pocos, todo el término municipal
+        const d = 0.025, near = `${center.lon - d * 1.25},${center.lat + d},${center.lon + d * 1.25},${center.lat - d}`;
+        list = await nominatim({ q: pq.what, limit: String(limit), viewbox: near, bounded: "1" }).catch(() => []);
+        if (list.length < 6) { const more = await nominatim({ q: pq.what, limit: String(limit), viewbox: `${b[2]},${b[1]},${b[3]},${b[0]}`, bounded: "1" }).catch(() => []); list = list.concat(more); }
+      }
+    }
+    if (!list) list = await nominatim({ q: pq.what + (pq.where && !pq.cat ? " " + pq.where : ""), limit: String(limit), ...(pq.cat ? cc : {}) });
+    list = list.map(fromNominatim);
+  } catch (e) {
+    // si Nominatim no responde, Photon
+    via = "Photon · OpenStreetMap";
+    if (pq.cat && pq.where && !center) { const g = (await photon(pq.where, { limit: 1 }).catch(() => []))[0]; if (g) center = { lat: g.lat, lon: g.lon, name: g.name, bbox: g.bbox.length === 4 ? [g.bbox[2], g.bbox[0], g.bbox[3], g.bbox[1]] : null }; }
+    list = await photon(pq.cat ? pq.what : q, { limit, bbox: center?.bbox || undefined, near: center || undefined });
+  }
+  const out = list.map(x => ({ ...x, dist: center ? kmBetween(center, x) : null }))
+    .filter((x, i, l) => l.findIndex(y => y.name === x.name && Math.abs(y.lat - x.lat) < 1e-4) === i);
+  if (center) out.sort((a, b) => a.dist - b.dist);
+  return { list: out, center, pq, via };
+}
+// ¿Está abierto ahora? (formato opening_hours de OpenStreetMap, casos comunes)
+function openNow(oh, d = new Date()) {
+  if (!oh) return null; if (/24\/7/.test(oh)) return true;
+  const D = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"], today = D[d.getDay()], mins = d.getHours() * 60 + d.getMinutes();
+  let res = null, parsed = false;
+  for (const rule of oh.split(";").map(x => x.trim()).filter(Boolean)) {
+    if (/^PH\b/.test(rule)) continue;
+    const m = rule.match(/^((?:(?:Mo|Tu|We|Th|Fr|Sa|Su)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su))?,?\s*)+)\s+(.+)$/);
+    let days, times;
+    if (m) { days = m[1].replace(/\s/g, ""); times = m[2]; } else if (/^\d\d:\d\d/.test(rule)) { days = "Mo-Su"; times = rule; } else return null;
+    parsed = true;
+    const inDays = days.split(",").filter(Boolean).some(part => { const [a, b] = part.split("-"); if (!b) return a === today; const i = D.indexOf(a), j = D.indexOf(b), t = D.indexOf(today); return i <= j ? t >= i && t <= j : t >= i || t <= j; });
+    if (!inDays) continue;
+    if (/\b(off|closed)\b/.test(times)) { res = false; continue; }
+    res = times.split(",").some(r => { const x = r.match(/(\d\d):(\d\d)\s*-\s*(\d\d):(\d\d)/); if (!x) return false; const s = +x[1] * 60 + +x[2], e = +x[3] * 60 + +x[4]; return e > s ? mins >= s && mins < e : mins >= s || mins < e; });
+  }
+  return parsed ? !!res : null;
+}
+const ohES = oh => oh.replace(/\bMo\b/g, "L").replace(/\bTu\b/g, "M").replace(/\bWe\b/g, "X").replace(/\bTh\b/g, "J").replace(/\bFr\b/g, "V").replace(/\bSa\b/g, "S").replace(/\bSu\b/g, "D").replace(/\bPH\b/g, "festivos").replace(/\boff\b/g, "cerrado").replace(/24\/7/, "24 h todos los días").replace(/;\s*/g, " · ");

@@ -148,7 +148,7 @@ async function startInfo() {
 /* =========================================================
    Resultados
    ========================================================= */
-const TABS = [["web", "Todo", ICON.web], ["images", "Imágenes", ICON.img], ["videos", "Vídeos", ICON.play], ["news", "Noticias", ICON.news], ["wiki", "Wikipedia", ICON.book]];
+const TABS = [["web", "Todo", ICON.web], ["images", "Imágenes", ICON.img], ["videos", "Vídeos", ICON.play], ["news", "Noticias", ICON.news], ["maps", "Mapas", ICON.pin], ["wiki", "Wikipedia", ICON.book]];
 const TOOLS = {
   web: [["time", "Fecha", [["", "Cualquier fecha"], ["d", "Último día"], ["w", "Última semana"], ["m", "Último mes"]]],
     ["exact", "Literal", [["", "Todos los resultados"], ["1", "Literal: frase exacta"]]],
@@ -162,7 +162,7 @@ const TOOLS = {
     ["time", "Fecha", [["", "Cualquier fecha"], ["d", "Hoy"], ["w", "Esta semana"], ["m", "Este mes"], ["y", "Este año"]]]],
   news: [["time", "Fecha", [["", "Cualquier fecha"], ["d", "Últimas 24 h"], ["w", "Última semana"], ["m", "Último mes"]]],
     ["sort", "Orden", [["", "Más relevantes"], ["date", "Más recientes"]]]],
-  wiki: [],
+  wiki: [], maps: [],
 };
 function renderSerp() {
   const my = ++ctl; sel = -1;
@@ -183,7 +183,7 @@ function renderSerp() {
   if ($("#treset")) $("#treset").onclick = () => go({ q: cur.q, t: cur.t });
   if ($("#treg")) $("#treg").onchange = async e => { await API.set("settings", { region: e.target.value }); await loadSettings(); route(); };
   window.scrollTo(0, 0);
-  ({ web: renderWeb, images: renderImages, videos: renderVideos, news: renderNews, wiki: renderWiki }[cur.t] || renderWeb)(my);
+  ({ web: renderWeb, images: renderImages, videos: renderVideos, news: renderNews, wiki: renderWiki, maps: renderMaps }[cur.t] || renderWeb)(my);
 }
 const stale = my => my !== ctl;
 const skel = n => Array.from({ length: n }, (_, i) => `<div style="padding:14px 0 22px"><div style="display:flex;gap:11px;align-items:center;margin-bottom:10px"><div class="sk" style="width:28px;height:28px;border-radius:8px"></div><div><div class="sk" style="width:${110 + i * 13}px;height:10px;margin-bottom:6px"></div><div class="sk" style="width:${170 + i * 9}px;height:9px"></div></div></div><div class="sk" style="width:${72 - i * 4}%;height:17px;margin-bottom:10px"></div><div class="sk" style="width:96%;height:11px;margin-bottom:7px"></div><div class="sk" style="width:${58 + i * 5}%;height:11px"></div></div>`).join("");
@@ -287,6 +287,84 @@ function bindQuestions(qs, my) {
     };
   });
 }
+/* ---------- Mapas: lugares de OpenStreetMap sobre un mapa oscuro (OpenFreeMap + MapLibre) ---------- */
+let MLP;
+function loadMapLib() {
+  return MLP || (MLP = new Promise((ok, no) => {
+    const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vendor/maplibre/maplibre-gl.css"; document.head.appendChild(l);
+    const s = document.createElement("script"); s.src = "vendor/maplibre/maplibre-gl.js"; s.onload = () => ok(window.maplibregl); s.onerror = () => { MLP = null; no(new Error("no se pudo cargar el mapa")); }; document.head.appendChild(s);
+  }));
+}
+const webglOK = (() => { let v; return () => v ?? (v = (() => { try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); } catch { return false; } })()); })();
+const boundsOf = pts => { const lo = pts.map(p => p.lon), la = pts.map(p => p.lat); return [[Math.min(...lo), Math.min(...la)], [Math.max(...lo), Math.max(...la)]]; };
+// Mapa oscuro: vectorial si hay WebGL; si no, el mapa incrustado de OpenStreetMap oscurecido
+async function darkMap(el, pts, opts = {}) {
+  if (webglOK()) {
+    try {
+      const ml = await loadMapLib();
+      const map = new ml.Map({ container: el, style: "https://tiles.openfreemap.org/styles/dark", bounds: boundsOf(pts), fitBoundsOptions: { padding: opts.mini ? { top: 34, bottom: 46, left: 40, right: 40 } : 60, maxZoom: opts.zoom || 16 }, attributionControl: { compact: true }, interactive: !opts.mini, fadeDuration: 0, dragRotate: false, pitchWithRotate: false });
+      if (!opts.mini) map.addControl(new ml.NavigationControl({ showCompass: false }), "top-left");
+      map.on("styleimagemissing", e => { try { if (!map.hasImage(e.id)) map.addImage(e.id, { width: 1, height: 1, data: new Uint8Array(4) }); } catch {} });
+      const els = pts.map((p, i) => { const d = document.createElement("div"); d.className = "lpin"; d.innerHTML = `<span>${i + 1}</span>`; new ml.Marker({ element: d }).setLngLat([p.lon, p.lat]).addTo(map); return d; });
+      return {
+        markers: els,
+        on: (i, fn) => els[i].addEventListener("click", fn),
+        focus: (i) => { els.forEach((d, j) => d.classList.toggle("on", i === j)); map.flyTo({ center: [pts[i].lon, pts[i].lat], zoom: Math.max(map.getZoom(), 16), duration: 650 }); },
+        fitBox: (b) => map.fitBounds([[b[2], b[0]], [b[3], b[1]]], { padding: 40, maxZoom: 16, duration: 0 }),
+        resize: () => map.resize(),
+      };
+    } catch {}
+  }
+  const frame = document.createElement("iframe"); frame.className = "osmframe"; el.appendChild(frame);
+  const show = (i) => { const [[w, s], [e, n]] = boundsOf(i == null ? pts : [pts[i]]), pad = i == null ? .004 : .003; const p = i == null ? pts[0] : pts[i]; frame.src = `https://www.openstreetmap.org/export/embed.html?bbox=${w - pad},${s - pad},${e + pad},${n + pad}&layer=mapnik&marker=${p.lat},${p.lon}`; };
+  show(null);
+  return { markers: [], on: () => {}, focus: show, fitBox: () => {}, resize: () => {} };
+}
+const fmtKm = k => k < 1 ? Math.round(k * 1000 / 10) * 10 + " m" : k.toFixed(k < 10 ? 1 : 0).replace(".", ",") + " km";
+function placeItem(p, i) {
+  const open = openNow(p.hours);
+  return `<div class="pl" data-i="${i}"><span class="pn">${i + 1}</span><div class="pb"><b>${esc(p.name)}</b>
+    <div class="pt">${esc(p.type)}${p.cuisine ? " · " + esc(p.cuisine.replace(/_/g, " ").replace(/;/g, ", ")) : ""}${p.dist != null ? " · " + fmtKm(p.dist) : ""}${open === true ? ` · <span class="op">abierto ahora</span>` : open === false ? ` · <span class="cl">cerrado ahora</span>` : ""}</div>
+    ${p.addr ? `<div class="pa">${esc(p.addr)}</div>` : ""}${p.hours ? `<div class="pa ph">${esc(ohES(p.hours))}</div>` : ""}
+    <div class="pacts"><a href="https://www.openstreetmap.org/directions?route=%3B${p.lat}%2C${p.lon}#map=16/${p.lat}/${p.lon}">Cómo llegar</a>${p.web ? `<a href="${esc(/^https?:/.test(p.web) ? p.web : "https://" + p.web)}">Web</a>` : ""}${p.phone ? `<a href="tel:${esc(p.phone.replace(/\s/g, ""))}">${esc(p.phone)}</a>` : ""}${p.wiki ? `<a href="https://${esc(p.wiki.split(":")[0])}.wikipedia.org/wiki/${esc(encodeURIComponent(p.wiki.split(":").slice(1).join(":")))}">Wikipedia</a>` : ""}<a href="${esc(p.osm)}">OpenStreetMap</a></div></div></div>`;
+}
+async function renderMaps(my) {
+  const main = $("#main");
+  main.innerHTML = `<div class="maps"><div class="plist" id="plist">${skel(4)}</div><div class="pmap" id="pmap"></div></div>`;
+  let r;
+  try { r = await placeSearch(cur.q); }
+  catch (e) { if (!stale(my)) $("#plist").innerHTML = `<div class="note"><div class="t">// mapa no disponible</div>No se ha podido buscar en OpenStreetMap ahora mismo (${esc(e.message)}).<div class="row"><button class="btn" onclick="route()">Reintentar</button><a class="btn ghost" href="https://www.openstreetmap.org/search?query=${esc(encodeURIComponent(cur.q))}">Abrir en OpenStreetMap ↗</a></div></div>`; return; }
+  if (stale(my)) return;
+  const list = r.list;
+  if (!list.length) {
+    $("#plist").innerHTML = `<div class="note"><div class="t">// sin lugares</div>No hay nada en OpenStreetMap que coincida con «${esc(cur.q)}»${r.pq.where ? " en " + esc(r.pq.where) : ""}. Prueba con otro nombre o añade la ciudad.<div class="row"><a class="btn ghost" href="https://www.openstreetmap.org/search?query=${esc(encodeURIComponent(cur.q))}">Buscar en OpenStreetMap ↗</a></div></div>`;
+    if (r.center) darkMap($("#pmap"), [r.center], { zoom: 13 });
+    return;
+  }
+  $("#plist").innerHTML = `<div class="pmeta">${list.length} ${list.length === 1 ? "lugar" : "lugares"}${r.center ? " en " + esc(r.center.name) : ""} · ${esc(r.via)}</div>` + list.map(placeItem).join("");
+  const m = await darkMap($("#pmap"), list);
+  if (stale(my)) return;
+  if (list.length === 1 && list[0].bbox.length === 4 && (list[0].bbox[1] - list[0].bbox[0]) > 0.002) m.fitBox(list[0].bbox);
+  let on = -1;
+  const pick = (i, scroll) => {
+    $(`.pl[data-i="${on}"]`)?.classList.remove("on"); on = i;
+    const el = $(`.pl[data-i="${i}"]`); el.classList.add("on"); if (scroll) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    m.focus(i);
+  };
+  list.forEach((_, i) => m.on(i, () => pick(i, true)));
+  $$(".pl").forEach(el => el.addEventListener("click", e => { if (!e.target.closest("a")) pick(+el.dataset.i); }));
+}
+// bloque «Lugares» en Todo, como el mapa local de Google
+async function localPack(my, q) {
+  const pq = placeQuery(q); if (!pq.cat) return;
+  const r = await placeSearch(q, 12);
+  if (stale(my) || r.list.length < 2) return;
+  const at = $("#list"); if (!at) return;
+  const top = r.list.slice(0, 3);
+  at.insertAdjacentHTML("afterbegin", `<div class="blk lpack"><div class="bh"><h4>${ICON.pin}Lugares${r.center ? " · " + esc(r.center.name) : ""}</h4><a data-q="${esc(q)}" data-t="maps">ver en el mapa →</a></div><div class="lmap" id="lmap"></div>${top.map(placeItem).join("")}</div>`);
+  darkMap($("#lmap"), top, { mini: true, zoom: 15 });
+  $$(".lpack .pl").forEach(el => el.addEventListener("click", e => { if (!e.target.closest("a")) go({ q, t: "maps" }); }));
+}
 function showMemory(my, box, seen) {
   if (!API || !box) return;
   API.recall(cur.q).then(mem => {
@@ -339,6 +417,7 @@ async function renderWeb(my) {
   res.innerHTML = `<div class="meta"><span>${secs} s</span><span>fuente: ${esc(r.via)}</span>${cur.f.lens ? `<span>lente: ${esc(LENSES[cur.f.lens].name)}</span>` : ""}<span id="hidn"></span></div>` + (r.fix ? `<div class="fix">Mostrando resultados de <a data-q="${esc(r.fix)}">${esc(r.fix)}</a></div>` : "") + `<div id="feat"></div><div id="list"></div><div id="more" class="loadmore"></div>`;
   addResults(r.list, st);
   if (!cur.f.lens && !cur.f.exact && isQuestion(cur.q)) featured(cur.q, r.list).then(f => { if (!stale(my) && f && $("#feat")) $("#feat").innerHTML = featuredHTML(f); }).catch(() => {});
+  if (!cur.f.lens) localPack(my, cur.q).catch(() => {});
   if (!cur.f.lens && !cur.f.site) moreQuestions(cur.q).then(qs => { if (stale(my) || qs.length < 3) return; const at = $$("#list .r")[2] || $$("#list .r").pop(); if (!at) return; at.insertAdjacentHTML("afterend", questionsHTML(qs)); bindQuestions(qs, my); }).catch(() => {});
   // páginas que ya visitaste y que hablan de esto (búsqueda local en tu memoria)
   showMemory(my, $("#list"), st.seen);

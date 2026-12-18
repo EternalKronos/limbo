@@ -1,5 +1,5 @@
 {
-  "version": "1.11.0",
+  "version": "1.12.0",
   "minEngine": "1.0.0",
   "engine": {
     "version": "1.0.0",
@@ -7,7 +7,7 @@
     "sha256": "6c16ca8bfb5964711ecf3c49e3bd0a73eb0c53e5d1a76db5bbd4d25fa50121b3"
   },
   "files": {
-    "css/limbo.css": "630c2a286770c06bdf3f1a0348ac11f4322bf861ff4cd60f52ba76f148280b3d",
+    "css/limbo.css": "c888952b6a64917b3b05e19e475696a589f83ec1b4d431e476e1c8582bdd0b4c",
     "fonts/ibm-plex-mono-latin-400-normal.woff2": "7ced53420784c93cecccb7c27237594f0e41e5a7990581565f0aef8eda9e9d2f",
     "fonts/ibm-plex-mono-latin-500-normal.woff2": "6e618344335cc436ffd25deba4f4cb5a60ca6c3a4832e67f236ca43922f74eea",
     "fonts/ibm-plex-sans-latin-400-normal.woff2": "3b646991d30055a93a4ecc499713d4347953a74a947ecab435ab72070cbdab0e",
@@ -20,14 +20,17 @@
     "home.html": "c1ee0f03a8c5ac1eee8e5c9b1956bf15e4fda6c4d17c59fdf4c2ea5965886df9",
     "icon.png": "0962d9e002291f2ffd36d3e7a3d57e1e8b32123987c021d1af7ab107630f7a89",
     "js/answers.js": "398d916e537b3829a013a8baa08039ef6137294e3e75e90a15bc526281d93a36",
-    "js/app.js": "5293b07eb56cb445d331092eb6d53c746e46c75611d033448a56a0e17d91e39d",
-    "js/sources.js": "673e938743c88ca3b7bcbb7aac5fd5bc1e10c1d085fcafa8ad0628cd7d1827ad",
-    "js/util.js": "df0b15d0242b99c36fbf56b73a50a04764392d1d85225cbce87f4260c2a30e90",
-    "main.js": "a7a8a4a1e8b9c28de7cd22902bd493ae4d4b4844aff653c1dc71952a21e1a305",
+    "js/app.js": "98df9817d81745e6e1c677bf44291b8652513d7e558ae984242827d1a4007e15",
+    "js/sources.js": "38f4ce2f7311dbdf6d1a606a88a8a19c6ef620393c11137d66c88f23a8646e49",
+    "js/util.js": "16335c03f9954f9f160d5f89cbca691983d5a4afa6e519a90d0386446b626402",
+    "main.js": "302c1dd420c5461b80ef7aff7e24043d97a4cea04ae6db00a9b28f77d58bab67",
     "page-preload.js": "4e549ebe9f818bf54de9ba1e3de8a17826c9f29dce426a3945ec40c1870d6310",
     "preload.js": "e4b87e3bc0fa66231367edd6f2816b17916147f63ed2d9fe348b6f941bc581d3",
     "shell.html": "8f6c045d53a2607034410edbcf47498b57b636420b42db917e82fb328e223dca",
     "vendor/Readability.js": "34dcab3d0832d0019f02990eed6b6124e029e8c32b9f0c6f2550544ff8dff174",
+    "vendor/maplibre/LICENSE.txt": "ee5fc05a0677eaf69601d2c7db0d9ecd6cc27c3abc1d0733bc9ed34707cf8ef2",
+    "vendor/maplibre/maplibre-gl.css": "ab1e70d59ec40465bae7e7030da2f3ccf28133fd502e62bd598eefbadfd7a732",
+    "vendor/maplibre/maplibre-gl.js": "b7943ba42349252f10b3d7b8ffe031dfc204ccc691da75f8ea767f37b720288d",
     "vendor/qrcode.js": "79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c"
   }
 }

@@ -74,6 +74,7 @@ const ICON = {
   img: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>',
   play: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="m10 9 5 3-5 3z" fill="currentColor"/></svg>',
   news: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2"/><path d="M8 9h5M8 13h5"/></svg>',
+  pin: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
   book: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/></svg>',
   web: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>',
   sliders: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>',
@@ -103,7 +104,7 @@ async function net(url, { cloud, headers, json, any, method, body, noCloud } = {
     const target = viaCloud ? "https://r.jina.ai/" + url : url;
     const h = viaCloud ? { "X-Return-Format": json ? "text" : "html", ...(headers || {}) } : headers;
     let res;
-    if (API) res = await API.fetch(target, { headers: h, any, method, body });
+    if (API) res = await API.fetch(target, { headers: h, any, method, body }).catch(e => { throw new Error(String(e.message || e).replace(/^Error invoking remote method '[^']+':\s*/, "").replace(/^(\w*Error):\s*/, "")); });
     else { const r = await fetch("https://r.jina.ai/" + url, { headers: { "X-Return-Format": json ? "text" : "html" } }); res = { status: r.status, url: r.url, text: await r.text() }; }
     if (res.status >= 400 && res.status !== 404) throw new Error("respuesta " + res.status);
     if (!json) return res.text;
