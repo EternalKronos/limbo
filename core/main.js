@@ -260,6 +260,7 @@ ipcMain.handle("limbo:pw-probe", guard((_e, wcid) => new Promise(ok => { const w
 const PANEL = new Set();
 ipcMain.on("limbo:panel-wc", (e, id) => { if (isInternal(e)) PANEL.add(id); });
 ipcMain.handle("limbo:clip-text", guard(() => clipboard.readText()));
+ipcMain.on("limbo:mouse-nav", (e, dir) => { if (process.platform === "win32") return; const h = e.sender.navigationHistory; if (dir === "back" && h.canGoBack()) h.goBack(); if (dir === "forward" && h.canGoForward()) h.goForward(); });
 ipcMain.on("limbo:thesaurus", (_e, w) => { if (typeof w === "string" && /^[a-z][a-z' -]{0,40}$/i.test(w)) send("search-tab", "synonyms of " + w.toLowerCase()); });
 // Abrir un archivo del ordenador (PDF, imagen, página guardada…) en una pestaña
 ipcMain.handle("limbo:pick-file", guard(async () => {
@@ -470,6 +471,8 @@ function createWindow() {
   win.on("leave-full-screen", () => send("win-fullscreen", false));
   // Las pestañas reciben un pequeño "puente" que solo funciona en las páginas propias de Limbo
   win.webContents.on("will-navigate", e => e.preventDefault());
+  // botones laterales del ratón (atrás / adelante)
+  if (process.platform === "win32") win.on("app-command", (_e, c) => { if (c === "browser-backward") send("cmd", "back"); else if (c === "browser-forward") send("cmd", "forward"); });
   // menú de editar en los campos de Limbo (notas, buscar en la página, preguntas…); la barra de direcciones tiene el suyo
   win.webContents.on("context-menu", (_e, p) => {
     if (!p.isEditable) return;
@@ -514,6 +517,7 @@ function shortcut(input) {
   if (c && k === "-") return "zoom-out";
   if (c && k === "0") return "zoom-reset";
   if (c && k === ",") return "settings";
+  if (input.alt && !c && !input.shift && k === "d") return "focus-address";
   if (input.alt && k === "arrowleft") return "back";
   if (input.alt && k === "arrowright") return "forward";
   if (input.alt && k === "home") return "home";

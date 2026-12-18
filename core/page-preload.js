@@ -186,3 +186,6 @@ if (/^https?:$/.test(location.protocol)) {
   // vídeos nuevos (siguiente vídeo, reproducción automática…) arrancan a la velocidad elegida
   document.addEventListener("play", e => { const r = want(); const v = e.target; if (r && r !== 1 && v && v.tagName === "VIDEO" && !adOn() && Math.abs(v.playbackRate - r) > 0.01) setTimeout(() => { if (!adOn()) try { v.playbackRate = r; } catch {} }, 50); }, true);
 }
+
+// botones laterales del ratón en Linux/Mac (en Windows los gestiona la ventana)
+if (!/^Win/.test(navigator.platform)) window.addEventListener("mouseup", e => { if (e.button === 3 || e.button === 4) { e.preventDefault(); ipcRenderer.send("limbo:mouse-nav", e.button === 3 ? "back" : "forward"); } }, true);

@@ -996,6 +996,7 @@ $("#shield").onclick = e => { const r = e.currentTarget.getBoundingClientRect();
 $("#bMenu").onclick = e => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); mainMenu(r.right - 250, r.bottom + 4); };
 $("#dlb").onclick = () => run("downloads");
 $("#focus").onclick = e => { const r = e.currentTarget.getBoundingClientRect(); popMenu([["Añadir 10 minutos", "", async () => { await L.set("focus", { until: Math.max(FOCUS.until, Date.now()) + 10 * 60e3 }); }], ["Terminar el modo foco", "", async () => { await L.set("focus", { until: 0 }); toast("Modo foco terminado"); }]], r.left, r.bottom + 6); };
+if (!/^Win/.test(navigator.platform)) document.addEventListener("mouseup", e => { if (e.button === 3) run("back"); else if (e.button === 4) run("forward"); });
 $("#tabsbar").addEventListener("dblclick", e => { if (e.target.id === "tabs" || e.target.id === "tabsbar") newTab(); });
 $("#tabs").addEventListener("wheel", e => { $("#tabs").scrollLeft += e.deltaY; });
 
