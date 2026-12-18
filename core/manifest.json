@@ -1,5 +1,5 @@
 {
-  "version": "2.26.0",
+  "version": "2.26.1",
   "minEngine": "1.0.0",
   "engine": {
     "version": "1.0.0",
@@ -7,7 +7,7 @@
     "sha256": "6c16ca8bfb5964711ecf3c49e3bd0a73eb0c53e5d1a76db5bbd4d25fa50121b3"
   },
   "files": {
-    "css/limbo.css": "25691eecda7809e7e6ee11ec831b9d891b372d663daa1248b5b4b256c17aec53",
+    "css/limbo.css": "7acb29de4f52583f50105021dba0de1ea19907261a21ce4998c4dadd9c6464ce",
     "fonts/ibm-plex-mono-latin-400-normal.woff2": "7ced53420784c93cecccb7c27237594f0e41e5a7990581565f0aef8eda9e9d2f",
     "fonts/ibm-plex-mono-latin-500-normal.woff2": "6e618344335cc436ffd25deba4f4cb5a60ca6c3a4832e67f236ca43922f74eea",
     "fonts/ibm-plex-sans-latin-400-normal.woff2": "3b646991d30055a93a4ecc499713d4347953a74a947ecab435ab72070cbdab0e",

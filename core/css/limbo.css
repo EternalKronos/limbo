@@ -569,3 +569,5 @@ form.drop{border-color:var(--acc)!important;box-shadow:0 0 0 3px #c9bfa622}
 .rfr .rfa{font:15px var(--mono);color:var(--acc)}
 .rfr .rfc{font:13px var(--mono);color:var(--mut);text-align:right}
 .rfr .rfd{grid-column:3;font:12px var(--mono);color:var(--dim);text-align:right}
+.cfl summary::marker{color:var(--dim);font-size:11px}
+.cfl summary:hover{color:var(--acc)}
