@@ -2865,6 +2865,84 @@ const ANSWERS = [
     }
     el.innerHTML = card("ecuaciones · sistema 3×3 por Gauss", `<div class="cas">${H}${hd("resultado")}${res}</div>`);
   } },
+  { id: "explog", test: q => {
+    let t = q.trim().toLowerCase().replace(/^(resolver|resuelve|solve)\s*:?\s*/, "").replace(/\s+/g, "").replace(/−/g, "-").replace(/·|×/g, "*");
+    if (!/=/.test(t) || (t.match(/=/g) || []).length !== 1) return null;
+    // logaritmos: suma de ±log_b(lineal) = número
+    if (/log|ln/.test(t)) {
+      const [L, R] = t.split("="), base = /ln/.test(t) ? Math.E : +((t.match(/log_?(\d+)/) || [])[1] || 10);
+      const terms = []; const side = (s, sg) => { if (!s) return false; const re = /([+-]?)(\d*)\*?(?:log(?:_?\d+)?|ln)\(([^()]+)\)/g; let rest = s.replace(re, (all, sgn, k, arg) => { terms.push({ k: (sgn === "-" ? -1 : 1) * (k ? +k : 1) * sg, arg }); return ""; }); if (rest === "") return 0; if (/^[+-]?[\d.]+$/.test(rest)) return +rest * sg; return false; };
+      const cL = side(L, 1), cR = side(R, -1); if (cL === false || cR === false || !terms.length) return null;
+      const K = -(cL + cR); // Σ k·log(arg) = K
+      if (terms.some(x => !polyParse(x.arg) || polyParse(x.arg).length > 2) || terms.some(x => Math.abs(x.k) > 3)) return null;
+      return { kind: "log", terms, K, base, src: q.trim() };
+    }
+    // exponenciales: términos k·N^(x) o k·N^(ax+b) y constantes
+    if (!/\^\(?[\d.]*\*?x|\^\(?-?x|\^\([^)]*x/.test(t)) return null;
+    return { kind: "exp", t, src: q.trim() };
+  }, run: (m, el) => {
+    const { rH, R, frac } = CAS, nf = v => { for (let q = 1; q <= 30; q++) { const p = Math.round(v * q); if (Math.abs(p / q - v) < 1e-9) return rH(R(p, q)); } return fmt(Math.round(v * 1e6) / 1e6).replace("-", "−"); }, line = (l, x, big) => `<div class="cl${big ? " cbig" : ""}"><span>${l}</span><b>${x}</b></div>`, hd = t => `<div class="cl" style="margin-top:12px"><span style="font:11.5px var(--mono);color:var(--dim)">${t}</span></div>`;
+    const pH = c => { const d = c.length - 1; let s = ""; c.forEach((k, i) => { if (!k[0]) return; const e = d - i, ng = k[0] < 0, ab = [Math.abs(k[0]), k[1]], co = (ab[0] === ab[1] && e > 0) ? "" : rH(ab); s += (s ? (ng ? " − " : " + ") : (ng ? "−" : "")) + co + (e > 0 ? "<i>x</i>" + (e > 1 ? "<sup>" + e + "</sup>" : "") : ""); }); return s || "0"; };
+    const lg = (v, b) => Math.log(v) / Math.log(b), exactPow = (v, b) => { const e = Math.round(lg(v, b)); return Number.isFinite(e) && Math.abs(b ** e - v) < 1e-9 * Math.max(1, v) ? e : null; };
+    const bH = m.base === Math.E ? "ln" : m.base === 10 ? "log" : `log<sub>${m.base}</sub>`;
+    let H = "";
+    if (m.kind === "log") {
+      // Σ k log(a_i) = K  →  log(Π a_i^k) = K  →  Π a_i^k = b^K
+      const pos = m.terms.filter(x => x.k > 0), neg = m.terms.filter(x => x.k < 0), P = s => polyParse(s);
+      const mulP = (A, B) => { const out = Array(A.length + B.length - 1).fill(null).map(() => [0, 1]); A.forEach((a, i) => B.forEach((bb, j) => { out[i + j] = CAS.rAdd(out[i + j], CAS.rMul(a, bb)); })); return out; };
+      let num = [[1, 1]], den = [[1, 1]]; pos.forEach(x => { for (let i = 0; i < x.k; i++) num = mulP(num, P(x.arg)); }); neg.forEach(x => { for (let i = 0; i < -x.k; i++) den = mulP(den, P(x.arg)); });
+      const bk = m.base === Math.E ? null : m.base ** m.K;
+      H += line("", esc(m.src)) + hd("propiedades: log a + log b = log(a·b), log a − log b = log(a/b), k·log a = log a<sup>k</sup>") + line("", `${bH} ${den.length > 1 || den[0][0] !== 1 ? frac(pH(num), pH(den)) : "(" + pH(num) + ")"} = ${nf(m.K)}`);
+      if (bk == null) { el.innerHTML = card("ecuación logarítmica", `<div class="cas">${H}${line("", "con ln hace falta e elevado: resuélvela numéricamente")}</div>`); return; }
+      H += hd(`definición de logaritmo: ${bH} A = ${nf(m.K)} ⇔ A = ${m.base === 10 ? "10" : m.base}<sup>${nf(m.K)}</sup>`) + line("", `${den.length > 1 || den[0][0] !== 1 ? frac(pH(num), pH(den)) : pH(num)} = ${nf(bk)}`);
+      // num − bk·den = 0
+      const L2 = Math.max(num.length, den.length), pad = (A) => Array(L2 - A.length).fill([0, 1]).concat(A), poly = pad(num).map((a, i) => CAS.rAdd(a, CAS.rMul([-Math.round(bk * 1e6), 1e6].map(Number), pad(den)[i]))).map(r => CAS.R(r[0], r[1]));
+      while (poly.length > 1 && poly[0][0] === 0) poly.shift();
+      H += line("", `${pH(poly)} = 0`);
+      const pv = (c, x) => c.reduce((s, k) => s * x + k[0] / k[1], 0), sols = [];
+      if (poly.length === 2) sols.push(-poly[1][0] / poly[1][1] / (poly[0][0] / poly[0][1]));
+      else if (poly.length === 3) { const [a, b2, c] = poly.map(k => k[0] / k[1]), D = b2 * b2 - 4 * a * c; if (D >= 0) { sols.push((-b2 + Math.sqrt(D)) / (2 * a)); if (D > 0) sols.push((-b2 - Math.sqrt(D)) / (2 * a)); } }
+      else { el.innerHTML = card("ecuación logarítmica", `<div class="cas">${H}</div>`); return; }
+      H += line("soluciones posibles:", sols.length ? sols.map(x => "<i>x</i> = " + nf(x)).join(", ") : "ninguna real");
+      const ok = sols.filter(x => m.terms.every(tm => pv(P(tm.arg), x) > 0)), bad = sols.filter(x => !ok.includes(x));
+      H += hd("comprobación: lo de dentro de cada logaritmo tiene que ser positivo") + (bad.length ? line("", bad.map(x => `<i>x</i> = ${nf(x)} no vale (algún logaritmo quedaría de un número ≤ 0)`).join("; ")) : line("", "todas valen"));
+      H += hd("solución") + line("", ok.length ? ok.map(x => "<i>x</i> = " + nf(x)).join(", ") : "no tiene solución", true);
+      el.innerHTML = card("ecuación logarítmica", `<div class="cas">${H}</div>`); return;
+    }
+    // exponencial: se pasa todo a potencias de una base común y se sustituye t = b^x
+    const t = m.t, [L, Rr] = t.split("="), all = [];
+    const side = (s, sg) => { const re = /([+-]?)(\d*\.?\d*)\*?(\d+(?:\.\d+)?)\^(?:\((-?\d*)\*?x([+-]\d+)?\)|(-?\d*)\*?x)|([+-]?)(\d+(?:\.\d+)?)(?![\d.^])/g; let used = ""; s.replace(re, (a, s1, k, base, mx, add, mx2, s2, c) => { used += a; if (base) { const mm = mx !== undefined ? mx : mx2; all.push({ type: "e", k: (s1 === "-" ? -1 : 1) * (k ? +k : 1) * sg, base: +base, m: mm === "" ? 1 : mm === "-" ? -1 : +mm, add: add ? +add : 0 }); } else all.push({ type: "c", k: (s2 === "-" ? -1 : 1) * +c * sg }); return ""; }); return used.replace(/^\+/, "") === s.replace(/^\+/, ""); };
+    if (!side(L, 1) || !side(Rr, -1)) throw new Error("forma no reconocida");
+    const exps = all.filter(x => x.type === "e"), cst = all.filter(x => x.type === "c").reduce((s, x) => s + x.k, 0);
+    // base común: la más pequeña de la que todas son potencias enteras
+    const cands = [...new Set(exps.map(x => x.base))].sort((a, b2) => a - b2), bc = [2, 3, 5, 7, 10, ...cands].find(bb => exps.every(x => exactPow(x.base, bb) != null && exactPow(x.base, bb) > 0));
+    if (!bc) throw new Error("sin base común");
+    H += line("", esc(m.src));
+    // cada término: k·base^(m x + add) = k·bc^(p(m x + add)) = k·bc^(p·add)·(bc^x)^(p·m)
+    const tt = exps.map(x => { const p = exactPow(x.base, bc); return { coef: x.k * bc ** (p * x.add), pw: p * x.m, x }; });
+    if (exps.length === 1 && cst !== 0) { // B^(mx+a) = C
+      const x = exps[0], rhs = -cst / x.k, e = exactPow(rhs, x.base);
+      if (rhs <= 0) { el.innerHTML = card("ecuación exponencial", `<div class="cas">${H}${line("", "una potencia de base positiva nunca da un número ≤ 0: no tiene solución", true)}</div>`); return; }
+      const ex = `${x.m === 1 ? "" : x.m === -1 ? "−" : x.m}<i>x</i>${x.add ? (x.add > 0 ? " + " : " − ") + Math.abs(x.add) : ""}`;
+      if (x.k !== 1) H += line("", `${x.base}<sup>${ex}</sup> = ${nf(rhs)}`);
+      if (e != null) { H += hd("se escribe el segundo miembro como potencia de " + x.base) + line("", `${x.base}<sup>${ex}</sup> = ${x.base}<sup>${e}</sup>`) + hd("bases iguales → exponentes iguales") + line("", `${ex} = ${e}`); const sol = (e - x.add) / x.m; H += line("", `<i>x</i> = ${nf(sol)}`, true); }
+      else { const lv = lg(rhs, x.base), sol = (lv - x.add) / x.m; H += hd("no es potencia exacta: se toman logaritmos") + line("", `${ex} = log<sub>${x.base}</sub> ${nf(rhs)} = ${frac("log " + nf(rhs), "log " + x.base)} ≈ ${nf(lv)}`) + line("", `<i>x</i> ≈ ${nf(sol)}`, true); }
+      el.innerHTML = card("ecuación exponencial", `<div class="cas">${H}</div>`); return;
+    }
+    // cambio de variable t = bc^x  (grados 1 y 2)
+    const byPow = new Map(); tt.forEach(x => byPow.set(x.pw, (byPow.get(x.pw) || 0) + x.coef)); byPow.set(0, (byPow.get(0) || 0) + cst);
+    const maxP = Math.max(...byPow.keys()), minP = Math.min(...byPow.keys()); if (minP < 0 || maxP > 2) throw new Error("grado");
+    const A = byPow.get(2) || 0, B = byPow.get(1) || 0, C = byPow.get(0) || 0;
+    H += hd(`todo como potencias de ${bc} y cambio de variable <i>t</i> = ${bc}<sup><i>x</i></sup>`) + tt.filter(x => x.x.base !== bc || x.x.add).map(x => line("", `${x.x.base}<sup>${x.x.m === 1 ? "" : x.x.m}<i>x</i>${x.x.add ? (x.x.add > 0 ? "+" : "−") + Math.abs(x.x.add) : ""}</sup> = ${x.x.add ? `${bc}<sup>${exactPow(x.x.base, bc) * x.x.add}</sup> · ` : ""}(${bc}<sup><i>x</i></sup>)<sup>${exactPow(x.x.base, bc) * x.x.m}</sup>`)).join("");
+    const tq = [A, B, C].map(v => CAS.fromDec(String(Math.round(v * 1e6) / 1e6))); while (tq.length > 1 && tq[0][0] === 0) tq.shift();
+    H += line("", pH(tq).replace(/<i>x<\/i>/g, "<i>t</i>") + " = 0");
+    let ts = []; if (A) { const D = B * B - 4 * A * C; if (D >= 0) { ts.push((-B + Math.sqrt(D)) / (2 * A)); if (D > 0) ts.push((-B - Math.sqrt(D)) / (2 * A)); } } else if (B) ts.push(-C / B);
+    H += line("", ts.length ? ts.map(v => "<i>t</i> = " + nf(v)).join(", ") : "sin soluciones reales para t");
+    const xs = []; H += hd(`se deshace el cambio: ${bc}<sup><i>x</i></sup> = <i>t</i>`);
+    ts.forEach(v => { if (v <= 0) { H += line("", `${bc}<sup><i>x</i></sup> = ${nf(v)} → imposible (una potencia de ${bc} siempre es positiva)`); return; } const e = exactPow(v, bc); const xv = e != null ? e : lg(v, bc); xs.push(xv); H += line("", `${bc}<sup><i>x</i></sup> = ${nf(v)} → <i>x</i> = ${e != null ? e : "log<sub>" + bc + "</sub> " + nf(v) + " ≈ " + nf(xv)}`); });
+    H += hd("solución") + line("", xs.length ? xs.map(x => "<i>x</i> = " + nf(x)).join(", ") : "no tiene solución", true);
+    el.innerHTML = card("ecuación exponencial", `<div class="cas">${H}</div>`);
+  } },
   { id: "system", test: q => {
     let t = q.trim().replace(/^(resolver|resuelve|solve|sistema(\s+de\s+ecuaciones)?|simultaneous(\s+equations)?)\s*:?\s*/i, "");
     const cj = t.match(/^(.*?=.*?)\s+(?:y|and|e)\s+(.*=.*)$/i); if (cj && !/[,;]/.test(t)) t = cj[1] + ", " + cj[2];
