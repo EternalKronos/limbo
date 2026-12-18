@@ -512,6 +512,7 @@ function shortcut(input) {
   if (c && input.shift && input.code === "Period") return "rate-up";     // vídeo más rápido
   if (c && input.shift && input.code === "Comma") return "rate-down";    // vídeo más lento
   if (c && k === "t") return "new-tab";
+  if (c && !input.shift && k === "n") return "new-tab";   // Limbo usa una sola ventana: Ctrl N abre pestaña
   if (c && k === "w") return "close-tab";
   if (c && input.shift && k === "e") return "panel";
   if (c && (k === "l" || k === "e")) return "focus-address";
