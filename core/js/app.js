@@ -158,10 +158,12 @@ async function startInfo() {
   const draw = () => { if (!document.body.contains(el)) return clearInterval(iv); el.innerHTML = `<span>${esc(tick())}</span>${wx}`; };
   const iv = setInterval(draw, 15000); draw();
   try {
+    if (!WX_CACHE) try { WX_CACHE = JSON.parse(localStorage.getItem("wx") || "null"); if (WX_CACHE && WX_CACHE.city !== (SET.city || "Madrid")) WX_CACHE = null; } catch {}
     if (!WX_CACHE || Date.now() - WX_CACHE.t > 20 * 60e3) {
       const g = await geocode(SET.city || "Madrid");
       const w = await net("https://api.open-meteo.com/v1/forecast?" + new URLSearchParams({ latitude: g.lat, longitude: g.lon, current: "temperature_2m,weather_code", daily: "temperature_2m_max,temperature_2m_min", timezone: "auto", forecast_days: "1" }), { json: true });
-      WX_CACHE = { t: Date.now(), name: g.name, temp: Math.round(w.current.temperature_2m), code: w.current.weather_code, max: Math.round(w.daily.temperature_2m_max[0]), min: Math.round(w.daily.temperature_2m_min[0]) };
+      WX_CACHE = { t: Date.now(), city: SET.city || "Madrid", name: g.name, temp: Math.round(w.current.temperature_2m), code: w.current.weather_code, max: Math.round(w.daily.temperature_2m_max[0]), min: Math.round(w.daily.temperature_2m_min[0]) };
+      try { localStorage.setItem("wx", JSON.stringify(WX_CACHE)); } catch {}
     }
     const c = WX_CACHE, [txt, ic] = WMO[c.code] || ["", ""];
     wx = ` · <a data-q="tiempo en ${esc(c.name)}">${esc(c.name)} ${ic} ${c.temp}° <span>${esc(txt.toLowerCase())} · ${c.max}°/${c.min}°</span></a>`; draw();
