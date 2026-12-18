@@ -1828,6 +1828,51 @@ const ANSWERS = [
     H += hd("resultado") + line("", `lim<sub><i>x</i>→${aH}</sub> = ${res}`, true);
     el.innerHTML = card("análisis · límite", `<div class="cas">${H}</div>`);
   } },
+  { id: "domain", test: q => {
+    const t = q.trim().replace(/[¿?]/g, "").replace(/−/g, "-").replace(/√/g, "sqrt").replace(/\s+/g, "");
+    const m = t.match(/^(?:dominio(?:de)?(?:lafunci[oó]n)?|domain(?:of)?)(?:f\(x\)=|y=)?(.+)$/i); if (!m) return null;
+    let f = m[1], kind, inner;
+    if ((inner = f.match(/^sqrt\((.+)\)$/i))) { kind = "sqrt"; f = inner[1]; }
+    else if ((inner = f.match(/^(?:ln|log)\((.+)\)$/i))) { kind = "log"; f = inner[1]; }
+    else kind = "frac";
+    let P, Q;
+    if (kind === "frac") { let d = 0, at = -1; for (let i = 0; i < f.length; i++) { const c = f[i]; if (c === "(") d++; else if (c === ")") d--; else if (c === "/" && d === 0) at = i; }
+      const strip = x => x.startsWith("(") && x.endsWith(")") ? x.slice(1, -1) : x;
+      if (at < 0) { P = polyParse(strip(f)); if (!P) return null; kind = "poly"; } else { Q = polyParse(strip(f.slice(at + 1))); if (!Q) return null; kind = "frac"; } }
+    else { P = polyParse(f); if (!P) return null; }
+    return { kind, P, Q, src: m[1] };
+  }, run: (m, el) => {
+    const { rH, frac, R } = CAS, line = (l, x, big) => `<div class="cl${big ? " cbig" : ""}"><span>${l}</span><b>${x}</b></div>`, hd = t => `<div class="cl" style="margin-top:12px"><span style="font:11.5px var(--mono);color:var(--dim)">${t}</span></div>`;
+    const pH = c => { const d = c.length - 1; let s = ""; c.forEach((k, i) => { if (!k[0]) return; const e = d - i, ng = k[0] < 0, ab = [Math.abs(k[0]), k[1]], co = (ab[0] === ab[1] && e > 0) ? "" : rH(ab); s += (s ? (ng ? " − " : " + ") : (ng ? "−" : "")) + co + (e > 0 ? "<i>x</i>" + (e > 1 ? "<sup>" + e + "</sup>" : "") : ""); }); return s || "0"; };
+    const pv = (c, x) => c.reduce((s, k) => s * x + k[0] / k[1], 0), nf = v => fmt(Math.round(v * 1e4) / 1e4).replace("-", "−");
+    // raíces reales: exactas si son racionales; si no, aproximadas
+    const roots = c => { const out = []; for (let v = -1000; v < 1000; v += 0.01) { const a = pv(c, v), b2 = pv(c, v + 0.01); if (Math.abs(a) < 1e-12) out.push(v); else if (a * b2 < 0) { let lo = v, hi = v + 0.01; for (let i = 0; i < 60; i++) { const md = (lo + hi) / 2; if (pv(c, lo) * pv(c, md) <= 0) hi = md; else lo = md; } out.push((lo + hi) / 2); } }
+      return out.filter((x, i, A) => i === 0 || Math.abs(x - A[i - 1]) > 1e-6).map(x => { for (let q = 1; q <= 12; q++) { const p = Math.round(x * q); if (Math.abs(p / q - x) < 1e-7) return { v: p / q, h: rH(R(p, q)) }; } return { v: x, h: "≈ " + nf(x) }; }); };
+    let H = "", dom = "";
+    if (m.kind === "poly") { H = line("", `<i>f</i>(<i>x</i>) = ${pH(m.P)} es un polinomio: existe para cualquier número`); dom = "ℝ"; }
+    else if (m.kind === "frac") {
+      const rs = roots(m.Q); H = hd("no se puede dividir entre 0: se quitan los valores que anulan el denominador") + line("", `${pH(m.Q)} = 0 → ${rs.length ? rs.map(r => "<i>x</i> = " + r.h).join(", ") : "no tiene soluciones reales"}`);
+      dom = rs.length ? `ℝ − {${rs.map(r => r.h).join(", ")}}` : "ℝ";
+    } else {
+      const strict = m.kind === "log", rs = roots(m.P);
+      H = hd(strict ? "el logaritmo solo existe para números positivos" : "la raíz cuadrada solo existe si lo de dentro no es negativo") + line("", `${pH(m.P)} ${strict ? "&gt;" : "≥"} 0`);
+      if (rs.length) H += line("raíces:", rs.map(r => "<i>x</i> = " + r.h).join(", "));
+      // signo en cada tramo
+      const pts = [-Infinity, ...rs.map(r => r.v), Infinity], parts = [];
+      for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b2 = pts[i + 1], t = a === -Infinity ? (b2 === Infinity ? 0 : b2 - 1) : b2 === Infinity ? a + 1 : (a + b2) / 2, pos = pv(m.P, t) > 0; parts.push({ a: i ? rs[i - 1] : null, b: i < rs.length ? rs[i] : null, pos }); }
+      H += hd("signo en cada tramo") + line("", parts.map(p => `${p.a ? p.a.h : "−∞"} … ${p.b ? p.b.h : "+∞"}: ${p.pos ? "+" : "−"}`).join(" &nbsp;|&nbsp; "));
+      // tramos positivos, unidos si se tocan en una raíz incluida (√: ≥ 0)
+      const segs = []; parts.forEach(p => { if (!p.pos) return; const last = segs[segs.length - 1]; if (last && last.b && p.a && last.b === p.a && !strict) last.b = p.b; else segs.push({ a: p.a, b: p.b }); });
+      const iv = segs.map(sg => `${sg.a ? (strict ? "(" : "[") + sg.a.h : "(−∞"}, ${sg.b ? sg.b.h + (strict ? ")" : "]") : "+∞)"}`);
+      // raíces sueltas (que tocan 0 sin cambiar de signo) en el caso de la raíz cuadrada
+      if (!strict) for (let i = 0; i < rs.length; i++) if (!parts[i].pos && !parts[i + 1].pos) iv.push(`{${rs[i].h}}`);
+      dom = iv.length ? iv.join(" ∪ ") : "∅ (no existe para ningún número real)";
+      if (iv.length === 1 && iv[0] === "(−∞, +∞)") dom = "ℝ";
+      else if (strict && segs.length > 1 && !segs[0].a && !segs[segs.length - 1].b && segs.every((sg, i) => i === 0 || segs[i - 1].b === sg.a)) dom = `ℝ − {${segs.slice(1).map(sg => sg.a.h).join(", ")}}`;
+    }
+    H += hd("dominio") + line("", `Dom <i>f</i> = ${dom}`, true);
+    el.innerHTML = card("análisis · dominio de una función", `<div class="cas">${H}</div>`);
+  } },
   { id: "money", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
     if (/^(calculadora de )?(inter[eé]s compuesto|compound interest( calculator)?)$/.test(t)) return { k: "ci" };
