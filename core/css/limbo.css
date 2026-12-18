@@ -529,3 +529,4 @@ form.drop{border-color:var(--acc)!important;box-shadow:0 0 0 3px #c9bfa622}
 .diag{margin-top:8px;display:flex;flex-direction:column;gap:3px;font:12px var(--mono)}.diag div{display:flex;gap:10px}.diag span{width:110px;color:var(--mut)}.diag i{font-style:normal;color:var(--dim)}.diag i.ok{color:#9fb79b}.diag i.bad{color:#c9a1a1}
 .dangerbox{max-width:560px;text-align:center;border:1px solid #4a2f2f;background:#1a1314;border-radius:16px;padding:30px 34px}.dangerbox h1{font:600 24px var(--serif);color:var(--txt);margin:10px 0 12px}.dangerbox p{color:var(--mut);line-height:1.6;margin:0 0 8px}.dangerbox b{color:#e6c3c3}
 .dgi{width:44px;height:44px;margin:0 auto;border-radius:50%;border:2px solid #b86b6b;color:#e08a8a;display:grid;place-items:center;font:700 22px var(--mono)}
+.tile .ic.inv img{filter:invert(1) brightness(.92)}

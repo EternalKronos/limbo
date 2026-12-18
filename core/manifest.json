@@ -1,5 +1,5 @@
 {
-  "version": "1.70.4",
+  "version": "1.70.5",
   "minEngine": "1.0.0",
   "engine": {
     "version": "1.0.0",
@@ -7,7 +7,7 @@
     "sha256": "6c16ca8bfb5964711ecf3c49e3bd0a73eb0c53e5d1a76db5bbd4d25fa50121b3"
   },
   "files": {
-    "css/limbo.css": "c58f382b496ecc8462ecc0673bde9c6d5aed8a2c121852cbf03488f3ae6b9fb8",
+    "css/limbo.css": "14b4d2e8309e54ab535c29bd42103d7361cc0a720f7dd344293c05b8374ef0fe",
     "fonts/ibm-plex-mono-latin-400-normal.woff2": "7ced53420784c93cecccb7c27237594f0e41e5a7990581565f0aef8eda9e9d2f",
     "fonts/ibm-plex-mono-latin-500-normal.woff2": "6e618344335cc436ffd25deba4f4cb5a60ca6c3a4832e67f236ca43922f74eea",
     "fonts/ibm-plex-sans-latin-400-normal.woff2": "3b646991d30055a93a4ecc499713d4347953a74a947ecab435ab72070cbdab0e",
@@ -20,7 +20,7 @@
     "home.html": "3047a778199b49d9b8ce5b7a1c08710a8c47cdede597cf7294ce60be749e662a",
     "icon.png": "0962d9e002291f2ffd36d3e7a3d57e1e8b32123987c021d1af7ab107630f7a89",
     "js/answers.js": "43ece7ac930cf697e9c0154ad0cd75ca6fcb001b5d0d09d27e8c16c1b8d3d4e6",
-    "js/app.js": "325e578274620f9dc80a79b604a2376a68c381c65d993e91df418a5e4179081f",
+    "js/app.js": "c463b808005669f852303200f2e3621bb124560b1a3e05a7425cb0b49cadafdd",
     "js/cas.js": "bb9755cac4cf377177e237dfc2eefc8550f7b4febb8fe6583210550e9b9a4f6e",
     "js/sources.js": "f7485f003278690879bf9fb6a7c54ab8d54e59ffb42c9192596129c46a560acb",
     "js/util.js": "0ff4fa18d26d16cf454d6bc942af4c015d3a467d716beb28ed9c50e0a7b185b5",

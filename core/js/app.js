@@ -137,11 +137,27 @@ async function renderStart() {
   const [hist, s] = await Promise.all([API.get("history"), API.get("settings")]);
   const hidden = new Set(s.hiddenTiles || []), cnt = new Map(), since = Date.now() - 60 * 864e5;
   for (const h of hist) { if (h.t < since) break; const k = host(h.url); if (!k || hidden.has(k)) continue; const c = cnt.get(k) || { n: 0, url: "https://" + new URL(h.url).hostname + "/", title: "" }; c.n++; cnt.set(k, c); }
-  const top = [...cnt.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, 8);
+  const pinned = (s.pinnedTiles || []).map(p => [host(p.url), { url: p.url, title: p.title, pin: true }]).filter(([h]) => h && !hidden.has(h));
+  pinned.forEach(([h]) => cnt.delete(h));
+  const top = [...pinned, ...[...cnt.entries()].sort((a, b) => b[1].n - a[1].n)].slice(0, 8);
   const defaults = ["youtube.com", "es.wikipedia.org", "github.com", "elpais.com"].filter(h => !hidden.has(h) && !cnt.has(h)).map(h => [h, { url: "https://" + (h.includes(".") && h.split(".").length > 2 ? h : "www." + h) + "/" }]);
   const list = [...top, ...defaults].slice(0, 8);
-  $("#tiles").innerHTML = list.map(([h, c]) => `<a class="tile" href="${esc(c.url)}"><button class="rm" data-h="${esc(h)}" title="Quitar">×</button><span class="ic">${favIMG(c.url, "x").replace('class="x"', 'style="display:contents"')}</span><span>${esc(siteName(c.url) || h)}</span></a>`).join("");
-  $$(".tile .rm").forEach(b => b.onclick = async e => { e.preventDefault(); e.stopPropagation(); const st = await API.get("settings"); await API.set("settings", { hiddenTiles: [...(st.hiddenTiles || []), b.dataset.h] }); renderStart(); });
+  $("#tiles").innerHTML = list.map(([h, c]) => `<a class="tile" href="${esc(c.url)}"><button class="rm" data-h="${esc(h)}" title="Quitar">×</button><span class="ic${DARK_FAV.test(h) ? " inv" : ""}">${favIMG(c.url, "x").replace(/class="x( inv)?"/, 'style="display:contents"')}</span><span>${esc(c.title || siteName(c.url) || h)}</span></a>`).join("");
+  $$(".tile .rm").forEach(b => b.onclick = async e => { e.preventDefault(); e.stopPropagation(); const st = await API.get("settings"); await API.set("settings", { hiddenTiles: [...(st.hiddenTiles || []), b.dataset.h], pinnedTiles: (st.pinnedTiles || []).filter(p => host(p.url) !== b.dataset.h) }); renderStart(); });
+  // añadir un acceso directo propio
+  if (list.length < 8 || (s.pinnedTiles || []).length < 8) {
+    $("#tiles").insertAdjacentHTML("beforeend", `<a class="tile add" href="#" title="Añadir acceso directo"><span class="ic"><span class="fav" style="display:grid;place-items:center;font:300 18px var(--sans)">+</span></span><span>Añadir</span></a>`);
+    $(".tile.add").onclick = async e => {
+      e.preventDefault();
+      let u = (await askText("Dirección de la web (por ejemplo classroom.google.com)", "")) || ""; u = u.trim(); if (!u) return;
+      if (!/^https?:\/\//i.test(u)) u = "https://" + u;
+      let ok = true; try { new URL(u); } catch { ok = false; } if (!ok || !host(u).includes(".")) { toast("Esa dirección no parece válida"); return; }
+      const st = await API.get("settings"), pins = (st.pinnedTiles || []).filter(p => host(p.url) !== host(u));
+      const hs = host(u).split("."), sub = hs.length > 2 && !/^(www|m|app|es)$/.test(hs[0]) ? hs[0] : "", title = sub ? sub.charAt(0).toUpperCase() + sub.slice(1) : "";
+      await API.set("settings", { pinnedTiles: [{ url: u, title }, ...pins].slice(0, 8), hiddenTiles: (st.hiddenTiles || []).filter(h => h !== host(u)) });
+      renderStart();
+    };
+  }
   // novedades, repaso pendiente y lo que dejaste a medias
   if (s.newsSeen !== NEWS_VER) $("#start").insertAdjacentHTML("beforeend", `<a class="revlink" href="#novedades">novedades en Limbo →</a>`);
   const rd = s.resume === false ? [] : Object.entries((await API.get("reading")) || {}).filter(([, r]) => Date.now() - r.t < 21 * 864e5).sort((a, b) => b[1].t - a[1].t).slice(0, 3);
@@ -1303,7 +1319,7 @@ const NEWS = [
     ["Barra de marcadores", "Opcional: Ctrl Mayús B (o en Ajustes) muestra tus marcadores en una fila fina bajo la barra de direcciones. Clic para abrir, rueda o Ctrl clic para abrir en otra pestaña, clic derecho para quitar."],
     ["Navegador predeterminado", "En Ajustes → Navegación, «Usar Limbo» lo registra en Windows para que los enlaces de otros programas se abran aquí (Windows te pide confirmarlo). También puedes abrir un PDF o una página con clic derecho → Abrir con → Limbo."],
     ["Abrir archivos del ordenador", "Ctrl O abre PDFs, imágenes, vídeos o páginas guardadas de tu ordenador en una pestaña (puedes elegir varios a la vez)."],
-    ["Detalles de navegador", "Abrir la página en el móvil con un código QR (clic derecho), elegir la voz de «Escuchar» en el modo lectura, zoom recordado por web, visor de JSON, descargas directas a tu carpeta, los inicios de sesión con Google y similares funcionan en su ventanita, y los enlaces de correo, Spotify o Zoom piden confirmación antes de abrir el programa. Ctrl + rueda hace zoom, los botones laterales del ratón van atrás y adelante, y clic derecho en la barra → «Pegar e ir». También: guardar una página en un solo archivo para verla sin internet (Ctrl K), la lista de pestañas cerradas en el menú y borrar solo la última hora del historial en Ajustes."],
+    ["Detalles de navegador", "Abrir la página en el móvil con un código QR (clic derecho), elegir la voz de «Escuchar» en el modo lectura, zoom recordado por web, visor de JSON, descargas directas a tu carpeta, los inicios de sesión con Google y similares funcionan en su ventanita, y los enlaces de correo, Spotify o Zoom piden confirmación antes de abrir el programa. Ctrl + rueda hace zoom, los botones laterales del ratón van atrás y adelante, y clic derecho en la barra → «Pegar e ir». También: guardar una página en un solo archivo para verla sin internet (Ctrl K), la lista de pestañas cerradas en el menú y borrar solo la última hora del historial en Ajustes. Y en la página de inicio, «+ Añadir» fija tus propios accesos directos."],
     ["Aviso de webs peligrosas", "Antes de abrir una web conocida por suplantar a bancos, tiendas o servicios (phishing) o por repartir virus, Limbo la para y avisa. Usa listas públicas que se renuevan cada día; se puede desactivar en Ajustes. Además, los enlaces http:// se abren con conexión segura (https) siempre que la web lo admita."],
     ["Lo que no puede reproducir", "Netflix, Spotify web, Disney+ y otras plataformas usan vídeo o música protegidos (DRM) que solo funcionan en navegadores con licencia. Limbo lo detecta y te ofrece abrir esa web en tu otro navegador con un clic."],
   ]],
