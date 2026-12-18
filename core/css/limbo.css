@@ -440,3 +440,8 @@ mark.sum-hl{background:rgba(226,196,92,.16);color:inherit;border-bottom:1px soli
 .qans{font-weight:600;padding:0 4px;border-radius:3px}.qans.good{background:rgba(138,163,132,.2);color:#cfe0c9}.qans.bad{background:rgba(185,138,126,.2);color:#ecd3cc}
 .quiz .qr{display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}.qhint{flex:1;font:12px var(--mono);color:var(--dim)}
 .quizzing>:not(.quiz):not(h1):not(.byline){filter:blur(6px);opacity:.45;user-select:none;pointer-events:none;transition:filter .3s,opacity .3s}
+
+/* páginas vigiladas */
+.wt{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}.wt.new{border-color:#4a4536}
+.wh{display:flex;gap:10px;align-items:center}.wh a{flex:1;min-width:0}.wh b{display:block;font-weight:500;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--txt)}.wh span{font:11.5px var(--mono);color:var(--dim)}.wh .btn{height:28px;padding:0 12px}
+.wd{margin:10px 0 2px 28px;font-size:13px}.wdh{font:11.5px var(--mono);color:var(--acc);margin-bottom:4px}.wa{color:#b7cdb1}.wr{color:#c9a59b;text-decoration:line-through;text-decoration-color:#6a4a43}.wd.dim{color:var(--dim)}

@@ -762,7 +762,7 @@ $("#fClose").onclick = closeFind;
 /* ---------- paleta de comandos (Ctrl K) ---------- */
 const CMDS = [
   ["Nueva pestaña", "new-tab", "Ctrl T"], ["Nueva pestaña de incógnito", "incognito", "Ctrl Mayús N"], ["Reabrir pestaña cerrada", "reopen", "Ctrl Mayús T"], ["Cerrar pestaña", "close-tab", "Ctrl W"],
-  ["Historial", "history", "Ctrl H"], ["Marcadores", "bookmarks", ""], ["Subrayados", "marks", ""], ["Oscurecer / aclarar esta web", "dark-site", ""], ["Resumir esta página", "summary", ""], ["Leer más tarde (guardar sin conexión)", "later", ""], ["Guardar pestañas como colección", "save-collection", ""], ["Cerrar pestañas duplicadas", "close-dupes", ""], ["Oscurecer todas las webs claras (activar/desactivar)", "auto-dark", ""], ["Recortar una captura", "capture-area", "Ctrl Mayús S"], ["Captura de la página entera", "capture-full", ""], ["Quitar subrayados de esta página", "unmark-page", ""], ["Siguiente coincidencia de mi búsqueda", "hl-next", ""], ["Guardar en marcadores", "bookmark", "Ctrl D"], ["Descargas", "downloads", "Ctrl J"], ["Ajustes", "settings", "Ctrl ,"],
+  ["Historial", "history", "Ctrl H"], ["Marcadores", "bookmarks", ""], ["Subrayados", "marks", ""], ["Oscurecer / aclarar esta web", "dark-site", ""], ["Resumir esta página", "summary", ""], ["Leer más tarde (guardar sin conexión)", "later", ""], ["Guardar pestañas como colección", "save-collection", ""], ["Cerrar pestañas duplicadas", "close-dupes", ""], ["Avisarme si cambia esta página", "watch", ""], ["Páginas vigiladas", "watches", ""], ["Oscurecer todas las webs claras (activar/desactivar)", "auto-dark", ""], ["Recortar una captura", "capture-area", "Ctrl Mayús S"], ["Captura de la página entera", "capture-full", ""], ["Quitar subrayados de esta página", "unmark-page", ""], ["Siguiente coincidencia de mi búsqueda", "hl-next", ""], ["Guardar en marcadores", "bookmark", "Ctrl D"], ["Descargas", "downloads", "Ctrl J"], ["Ajustes", "settings", "Ctrl ,"],
   ["Modo lectura", "reader", "F9"], ["Leer la página en voz alta", "read-aloud", ""], ["Traducir página al español", "translate", ""], ["Captura de pantalla", "capture", "Ctrl Mayús S"], ["Imprimir", "print", "Ctrl P"], ["Guardar página como PDF", "pdf", ""], ["Vista dividida", "split", ""], ["Pantalla completa", "fullscreen", "F11"],
   ["Buscar en la página", "find", "Ctrl F"], ["Silenciar / activar sonido de la pestaña", "mute", ""], ["Fijar / desfijar pestaña", "pin", ""], ["Duplicar pestaña", "duplicate", ""],
   ["Ver copia archivada (archive.org)", "archive", ""], ["Copiar cita de la página (APA)", "cite", ""], ["Modo foco: 25 minutos", "focus-25", ""], ["Modo foco: 50 minutos", "focus-50", ""], ["Terminar el modo foco", "focus-stop", ""], ["Copiar dirección de la página", "copy-url", ""], ["Ver código fuente", "source", ""], ["Herramientas de desarrollo", "devtools", "F12"],
@@ -894,6 +894,14 @@ async function runCmd(c, arg) {
       toast("Elemento ocultado en " + h, "Deshacer", async () => { const r2 = { ...(S.hideRules || {}) }; r2[h] = (r2[h] || []).filter(x => x !== r); if (!r2[h].length) delete r2[h]; await L.set("settings", { hideRules: r2 }); S = await L.get("settings"); tt.wv.reload(); });
       break;
     }
+    case "watch": {
+      if (!web) { toast("Solo se pueden vigilar páginas web"); break; }
+      const ev = await ask("Te avisaré cuando cambie el texto de esta página. ¿Cada cuántos minutos la reviso?", "60"); if (!ev) break;
+      toast("Vigilando la página · primera lectura…");
+      const r = await L.watchAdd(t.url, t.title, Math.max(15, parseInt(ev) || 60)).catch(() => null);
+      toast(r && r.ok ? "Vigilando: te avisaré si cambia" : "Vigilando (la primera lectura ha fallado, se reintentará)", "Ver", () => openInternal("vigiladas"));
+      break;
+    }
     case "close-dupes": { const seen = new Set(); let n = 0; for (const x of tabs.slice()) { const k = normU(x.url); if (isHome(x.url) && !shown(x)) continue; if (seen.has(k) && !x.pinned && x !== active) { closeTab(x); n++; } else seen.add(k); } toast(n ? `${n} ${n === 1 ? "pestaña duplicada cerrada" : "pestañas duplicadas cerradas"}` : "No hay pestañas duplicadas"); break; }
     case "save-collection": {
       const list = tabs.filter(x => !x.incog && /^https?:/.test(x.url)).map(x => ({ url: x.url, title: x.title || hostOf(x.url) }));
@@ -937,6 +945,7 @@ async function runCmd(c, arg) {
     }
     case "unmark-page": { const u = normU(t.url), n = MARKS.filter(m => m.url === u).length; if (!n) { toast("No hay subrayados en esta página"); break; } MARKS = MARKS.filter(m => m.url !== u); await L.set("marks", MARKS); paintMarks(t); toast(n === 1 ? "Subrayado quitado" : n + " subrayados quitados"); break; }
     case "marks": openInternal("subrayados"); break;
+    case "watches": openInternal("vigiladas"); break;
     case "hl-next": hlNext(t, 1); break;
     case "print": wv && wv.print({ silent: false, printBackground: true }); break;
     case "pdf": { if (!web) { toast("Solo se pueden guardar páginas web"); break; } const f = await L.pdf(t.wcid, t.title); toast("PDF guardado en Descargas", "Ver", () => run("downloads")); break; }
@@ -1032,6 +1041,7 @@ L.on("auth-ask", p => {
   pw.onkeydown = u.onkeydown = e => { if (e.key === "Enter") done(true); if (e.key === "Escape") done(false); };
   $("#perm").appendChild(el); setTimeout(() => u.focus(), 30);
 });
+L.on("watch-changed", w => toast("Ha cambiado: " + (w.title || "una página vigilada").slice(0, 50), "Ver", () => openInternal("vigiladas")));
 L.on("perm-done", id => { const el = $(`#perm [data-id="${id}"]`); if (el) el.remove(); });
 L.on("focus-block", (wcid, url) => { const t = tabs.find(x => x.wcid === wcid) || active; go(HOME + "#" + new URLSearchParams({ foco: url }).toString(), t); });
 let FOCUS = { until: 0 };

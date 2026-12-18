@@ -56,7 +56,7 @@ function search(q, t) {
 function route() {
   const p = params(); closeOverlays();
   const page = [...p.keys()][0] || "";
-  if (["ajustes", "historial", "marcadores", "descargas", "subrayados"].includes(page.split("/")[0])) return renderPage(page.split("/")[0]);
+  if (["ajustes", "historial", "marcadores", "descargas", "subrayados", "vigiladas"].includes(page.split("/")[0])) return renderPage(page.split("/")[0]);
   if (p.get("lector") || p.get("id")) return renderReader(p.get("id"), p.get("u"));
   if (p.has("foco")) return renderFocus(p.get("foco"));
   const q = p.get("q");
@@ -921,7 +921,7 @@ async function renderFocus(url) {
 async function renderPage(page) {
   cur = null;
   if (!API) { document.body.innerHTML = `<div class="page"><h1>${page}</h1><p class="lead">Solo disponible dentro de Limbo.</p></div>`; return; }
-  ({ ajustes: pageSettings, historial: pageHistory, marcadores: pageBookmarks, descargas: pageDownloads, subrayados: pageMarks })[page]();
+  ({ ajustes: pageSettings, historial: pageHistory, marcadores: pageBookmarks, descargas: pageDownloads, subrayados: pageMarks, vigiladas: pageWatches })[page]();
 }
 async function pageSettings() {
   document.title = "Ajustes";
@@ -1150,6 +1150,18 @@ function review(mk, done) {
     document.onkeydown = e => { if (!$(".rev")) { document.onkeydown = null; return; } if (e.key === " " && $("#rvs")) { e.preventDefault(); reveal(); } else if (e.key === "1" && $("#rvn")) grade(false); else if (e.key === "2" && $("#rvy")) grade(true); else if (e.key === "Escape") done(); };
   };
   card();
+}
+async function pageWatches() {
+  document.title = "Páginas vigiladas";
+  const draw = async () => {
+    const ws = (await API.get("watches")) || [];
+    document.body.innerHTML = `<div class="page"><h1>vigiladas</h1><p class="lead">Limbo revisa estas páginas en segundo plano (con tu sesión iniciada) y te avisa cuando cambia su texto. Añade una con clic derecho → «Avisarme si cambia esta página».</p><div id="wl">${ws.map((w, i) => `<div class="wt${w.changed && !w.seen ? " new" : ""}"><div class="wh">${favIMG(w.url)}<a href="${esc(w.url)}"><b>${esc(w.title || w.url)}</b><span>${esc(host(w.url))} · cada ${w.every || 60} min · ${w.last ? "revisada " + esc(fmtDate(new Date(w.last))) : "sin revisar"}${w.err ? " · error al leer" : ""}</span></a><button class="btn ghost" data-wc="${i}">Revisar ahora</button><button class="ib" data-wd="${i}" title="Dejar de vigilar">${ICON.x}</button></div>
+      ${w.changed ? `<div class="wd"><div class="wdh">cambió ${esc(fmtDate(new Date(w.changed)))}</div>${(w.diff?.added || []).map(s => `<div class="wa">+ ${esc(s.slice(0, 220))}</div>`).join("")}${(w.diff?.removed || []).slice(0, 6).map(s => `<div class="wr">− ${esc(s.slice(0, 220))}</div>`).join("")}</div>` : `<div class="wd dim">Sin cambios desde que la vigilas.</div>`}</div>`).join("") || `<div class="dim" style="padding:20px 10px">No vigilas ninguna página.</div>`}</div></div>`;
+    $$("[data-wd]").forEach(b => b.onclick = async () => { const ws2 = (await API.get("watches")) || []; ws2.splice(+b.dataset.wd, 1); await API.set("watches", ws2); draw(); });
+    $$("[data-wc]").forEach(b => b.onclick = async () => { b.textContent = "Revisando…"; b.disabled = true; const r = await API.watchCheck(ws[+b.dataset.wc].url).catch(() => null); toast(!r || !r.ok ? "No se ha podido leer la página" : r.changed ? "¡Ha cambiado!" : "Sin cambios"); draw(); });
+    if (ws.some(w => w.changed && !w.seen)) { ws.forEach(w => w.seen = true); API.set("watches", ws); }
+  };
+  draw();
 }
 async function pageMarks() {
   document.title = "Subrayados";

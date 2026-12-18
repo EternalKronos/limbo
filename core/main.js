@@ -49,7 +49,7 @@ const DEFAULTS = {
     perms: {},                // permisos por sitio: { "https://meet.google.com": { media: "allow" } }
     focusSites: ["youtube.com", "tiktok.com", "instagram.com", "x.com", "twitter.com", "reddit.com", "twitch.tv", "netflix.com", "facebook.com", "9gag.com"],
   },
-  history: [], bookmarks: [], blocked: [], raised: [], session: [], searches: [], focus: { until: 0 }, marks: [], reading: {}, searchLog: [], collections: [],
+  history: [], bookmarks: [], blocked: [], raised: [], session: [], searches: [], focus: { until: 0 }, marks: [], reading: {}, searchLog: [], collections: [], watches: [],
 };
 let DB;
 try { DB = JSON.parse(fs.readFileSync(DATA_FILE, "utf8")); } catch { DB = {}; }
@@ -496,6 +496,7 @@ app.on("web-contents-created", (_e, contents) => {
         { label: "Modo lectura", click: () => send("cmd", "reader") },
         { label: "Resumir esta página", click: () => send("cmd", "summary") },
         { label: "Leer más tarde (sin conexión)", click: () => send("cmd", "later") },
+        { label: "Avisarme si cambia esta página", click: () => send("cmd", "watch") },
         { label: "Traducir página", click: () => send("cmd", "translate") },
         { label: "Recortar una captura…", click: () => send("cmd", "capture-area") },
         { label: "Captura de lo visible", click: () => send("cmd", "capture") },
@@ -615,6 +616,51 @@ app.on("login", (event, wc, details, authInfo, callback) => {
   setTimeout(() => { const cb = pendingAuth.get(id); if (cb) { pendingAuth.delete(id); cb(); } }, 120e3);
 });
 ipcMain.on("limbo:auth-answer", (e, id, user, pass) => { if (!isInternal(e)) return; const cb = pendingAuth.get(id); if (!cb) return; pendingAuth.delete(id); user == null ? cb() : cb(String(user), String(pass || "")); });
+
+/* Páginas vigiladas: Limbo las abre en segundo plano (con tu sesión), compara el texto y avisa si cambia */
+const WATCH_MIN = 15;   // minutos entre comprobaciones como mínimo
+function pageText(url) {
+  return new Promise(ok => {
+    const w = new BrowserWindow({ show: false, width: 1200, height: 900, webPreferences: { partition: "persist:limbo", sandbox: true, contextIsolation: true, javascript: true, images: false, backgroundThrottling: false } });
+    w.webContents.setAudioMuted(true);
+    let done = false; const end = t => { if (done) return; done = true; try { w.destroy(); } catch {} ok(t); };
+    setTimeout(() => end(null), 45000);
+    w.webContents.once("did-fail-load", (_e, code, _d, _u, main) => { if (main && code !== -3) end(null); });
+    w.webContents.once("did-finish-load", () => setTimeout(() => w.webContents.executeJavaScript(`[document.title, (document.querySelector("main, article, [role=main]") || document.body || {}).innerText || ""]`).then(r => end(r)).catch(() => end(null)), 3500));
+    w.loadURL(url).catch(() => end(null));
+  });
+}
+const normText = t => String(t || "").replace(/\b\d{1,2}:\d{2}(:\d{2})?\b/g, "").replace(/[ \t]+/g, " ").split("\n").map(s => s.trim()).filter(s => s.length > 1);
+async function checkWatch(w, manual) {
+  const r = await pageText(w.url); if (!r) { w.err = (w.err || 0) + 1; w.last = Date.now(); save(); return { ok: false }; }
+  const lines = normText(r[1]), sig = require("crypto").createHash("sha1").update(lines.join("\n")).digest("hex");
+  w.err = 0; w.last = Date.now(); w.title = r[0] || w.title;
+  if (!w.sig) { w.sig = sig; w.lines = lines.slice(0, 3000); save(); return { ok: true, first: true }; }
+  if (sig === w.sig) { save(); return { ok: true, same: true }; }
+  const old = new Set(w.lines || []), now = new Set(lines);
+  const added = lines.filter(s => !old.has(s)).slice(0, 12), removed = (w.lines || []).filter(s => !now.has(s)).slice(0, 12);
+  w.sig = sig; w.lines = lines.slice(0, 3000); w.changed = Date.now(); w.diff = { added, removed }; w.seen = false; save();
+  broadcast("limbo:changed", "watches");
+  try {
+    const { Notification } = require("electron");
+    if (Notification.isSupported()) { const n = new Notification({ title: "Ha cambiado: " + (w.title || new URL(w.url).hostname).slice(0, 80), body: (added[0] || "Hay cambios en la página").slice(0, 180), silent: false }); n.on("click", () => { if (win) { win.show(); win.focus(); } send("open-tab", w.url, true); }); n.show(); }
+  } catch {}
+  send("watch-changed", { url: w.url, title: w.title, added });
+  return { ok: true, changed: true };
+}
+let watchBusy = false;
+setInterval(async () => {
+  if (watchBusy) return; watchBusy = true;
+  try { for (const w of DB.watches || []) { const every = Math.max(WATCH_MIN, w.every || 60) * 60e3; if (Date.now() - (w.last || 0) >= every) await checkWatch(w); } } catch {}
+  watchBusy = false;
+}, 60e3);
+ipcMain.handle("limbo:watch-add", guard(async (_e, url, title, every) => {
+  if (!/^https?:/.test(url)) throw new Error("solo webs");
+  DB.watches = (DB.watches || []).filter(w => w.url !== url); const w = { url, title, every: every || 60, added: Date.now() };
+  DB.watches.unshift(w); if (DB.watches.length > 20) DB.watches.length = 20; save(); broadcast("limbo:changed", "watches");
+  return checkWatch(w);
+}));
+ipcMain.handle("limbo:watch-check", guard(async (_e, url) => { const w = (DB.watches || []).find(w => w.url === url); return w ? checkWatch(w, true) : { ok: false }; }));
 
 // Si se vuelve a abrir Limbo, se usa la ventana que ya está abierta
 app.on("second-instance", () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); send("cmd", "new-tab"); } });

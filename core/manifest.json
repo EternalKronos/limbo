@@ -1,5 +1,5 @@
 {
-  "version": "1.36.0",
+  "version": "1.37.0",
   "minEngine": "1.0.0",
   "engine": {
     "version": "1.0.0",
@@ -7,7 +7,7 @@
     "sha256": "6c16ca8bfb5964711ecf3c49e3bd0a73eb0c53e5d1a76db5bbd4d25fa50121b3"
   },
   "files": {
-    "css/limbo.css": "cc977eb19c08752bb0c8bd21112c8d42d562ce0bab7754462038df51bf31e0bb",
+    "css/limbo.css": "1df8b7bad877568c86876e3db9cee61ee79258a0dcc1d1675f9051ede8107fe1",
     "fonts/ibm-plex-mono-latin-400-normal.woff2": "7ced53420784c93cecccb7c27237594f0e41e5a7990581565f0aef8eda9e9d2f",
     "fonts/ibm-plex-mono-latin-500-normal.woff2": "6e618344335cc436ffd25deba4f4cb5a60ca6c3a4832e67f236ca43922f74eea",
     "fonts/ibm-plex-sans-latin-400-normal.woff2": "3b646991d30055a93a4ecc499713d4347953a74a947ecab435ab72070cbdab0e",
@@ -20,13 +20,13 @@
     "home.html": "c1ee0f03a8c5ac1eee8e5c9b1956bf15e4fda6c4d17c59fdf4c2ea5965886df9",
     "icon.png": "0962d9e002291f2ffd36d3e7a3d57e1e8b32123987c021d1af7ab107630f7a89",
     "js/answers.js": "45579cdc5bd92c4702695b57ad2d96a8d142ccced022a417fc24d07af9602e08",
-    "js/app.js": "be37d71939404ebad75d4aa6672da9754bf36c29eee74e9106ec75c4efc077ab",
+    "js/app.js": "5eedafce1d0008228ff0e553689d540de21d9f6bb1baa84ee0ddb941c743ae8e",
     "js/sources.js": "f7485f003278690879bf9fb6a7c54ab8d54e59ffb42c9192596129c46a560acb",
     "js/util.js": "d18e21a459e9787992e29fb81fc588bf5b3287e53e21a3beb4ad595eb1b4b0fe",
-    "main.js": "1ce21efd4ccc929e9ddc6ed5104b950af1455038592872826e5902439b16ea74",
-    "page-preload.js": "87ac622ae07927abc3e77886ff3fe0a8e0063985090f079a221616ad32e12000",
-    "preload.js": "76567e36fd9364c7d92e75c5215501e929e1fdcfd76014a3203386839d43051d",
-    "shell.html": "50bbddad947f8baab762675f610e65953ef8db714a921be6708b012456ae88f4",
+    "main.js": "9a1c2e442d0345bcfa093d0baa6e493f802804244ba11bf2d107fe491bba401e",
+    "page-preload.js": "147534749321cd129ffb471db3884d91f42d68cc394297046ed2ec678efaab00",
+    "preload.js": "74e92b56186ef2907529f097f3429ae27331393ea0f605a4b37f582838702e86",
+    "shell.html": "ca53926c18346aec8b3f1af4f02c64c885b25368445f3779d07e272fff78650e",
     "vendor/Readability.js": "34dcab3d0832d0019f02990eed6b6124e029e8c32b9f0c6f2550544ff8dff174",
     "vendor/maplibre/LICENSE.txt": "ee5fc05a0677eaf69601d2c7db0d9ecd6cc27c3abc1d0733bc9ed34707cf8ef2",
     "vendor/maplibre/maplibre-gl.css": "ab1e70d59ec40465bae7e7030da2f3ccf28133fd502e62bd598eefbadfd7a732",
