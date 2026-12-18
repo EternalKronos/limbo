@@ -54,6 +54,7 @@ const DEFAULTS = {
     focusSites: ["youtube.com", "tiktok.com", "instagram.com", "x.com", "twitter.com", "reddit.com", "twitch.tv", "netflix.com", "facebook.com", "9gag.com"],
   },
   history: [], bookmarks: [], blocked: [], raised: [], session: [], searches: [], focus: { until: 0 }, marks: [], reading: {}, searchLog: [], collections: [], watches: [], usage: {},
+  panel: { on: false, w: 380, cur: "notas", sites: [] }, notes: "",
 };
 let DB;
 try { DB = JSON.parse(fs.readFileSync(DATA_FILE, "utf8")); } catch { DB = {}; }
@@ -254,6 +255,10 @@ ipcMain.handle("limbo:pw-unnever", guard((_e, origin) => { const db = pwLoad(); 
 const pwProbe = new Map();
 ipcMain.on("limbo:pw-probe-answer", (e, has) => { const r = pwProbe.get(e.sender.id); if (r) { pwProbe.delete(e.sender.id); r(has); } });
 ipcMain.handle("limbo:pw-probe", guard((_e, wcid) => new Promise(ok => { const wc = require("electron").webContents.fromId(wcid); if (!wc) return ok(false); pwProbe.set(wcid, ok); wc.send("limbo:pw-probe"); setTimeout(() => { if (pwProbe.get(wcid) === ok) { pwProbe.delete(wcid); ok(false); } }, 1500); })));
+
+// Webs del panel lateral: su menú contextual no ofrece las acciones de la pestaña
+const PANEL = new Set();
+ipcMain.on("limbo:panel-wc", (e, id) => { if (isInternal(e)) PANEL.add(id); });
 
 // Enlace que lleva a un texto concreto de la página (fragmento de texto «#:~:text=», como el «Copiar enlace a lo destacado» de Chrome)
 function textLink(url, sel) {
@@ -463,6 +468,7 @@ function shortcut(input) {
   if (c && input.shift && input.code === "Comma") return "rate-down";    // vídeo más lento
   if (c && k === "t") return "new-tab";
   if (c && k === "w") return "close-tab";
+  if (c && input.shift && k === "e") return "panel";
   if (c && (k === "l" || k === "e")) return "focus-address";
   if (c && k === "k") return "palette";
   if (c && k === "r" || k === "f5") return "reload";
@@ -555,7 +561,8 @@ app.on("web-contents-created", (_e, contents) => {
         { label: `Buscar «${s.slice(0, 28)}${s.length > 28 ? "…" : ""}»`, click: () => send("search-tab", s) },
         { label: "Traducir al español", click: () => send("search-tab", "traducir " + s.slice(0, 450) + " al español") });
       if (/^[\p{L}-]{2,30}$/u.test(s)) t.push({ label: `Definir «${s}»`, click: () => send("search-tab", "definir " + s) });
-      if (/^https?:/.test(contents.getURL())) t.push({ label: "Subrayar", click: () => send("cmd", "mark", p.selectionText) },
+      t.push({ label: "Añadir a mis notas", click: () => send("cmd", "note-add", { text: p.selectionText, url: contents.getURL(), title: contents.getTitle() }) });
+      if (/^https?:/.test(contents.getURL()) && !PANEL.has(contents.id)) t.push({ label: "Subrayar", click: () => send("cmd", "mark", p.selectionText) },
         { label: "Copiar enlace a este texto", click: () => { clipboard.writeText(textLink(contents.getURL(), p.selectionText)); send("toast", "Enlace copiado: al abrirlo, la página irá directa a ese texto"); } });
     }
     if (!p.isEditable) {
@@ -564,7 +571,8 @@ app.on("web-contents-created", (_e, contents) => {
         { label: "Atrás", enabled: contents.navigationHistory.canGoBack(), click: () => contents.navigationHistory.goBack() },
         { label: "Adelante", enabled: contents.navigationHistory.canGoForward(), click: () => contents.navigationHistory.goForward() },
         { label: "Recargar", click: () => contents.reload() });
-      if (!internal) t.push({ type: "separator" },
+      if (PANEL.has(contents.id)) t.push({ type: "separator" }, { label: "Abrir esta página en una pestaña", click: () => send("open-tab", contents.getURL(), true) });
+      else if (!internal) t.push({ type: "separator" },
         { label: "Modo lectura", click: () => send("cmd", "reader") },
         { label: "Resumir esta página", click: () => send("cmd", "summary") },
         { label: "Leer más tarde (sin conexión)", click: () => send("cmd", "later") },

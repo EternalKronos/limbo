@@ -138,6 +138,22 @@ body.split #splitline{display:block}
 .bt button,.pbtn{height:34px;padding:0 14px;border-radius:8px;border:1px solid var(--line2);background:var(--surface);color:var(--txt);cursor:pointer}
 .bt button:hover{border-color:var(--acc)}
 
+/* panel lateral: notas y webs fijas */
+#panel{position:absolute;top:86px;right:0;bottom:0;width:var(--pw,380px);display:none;flex-direction:column;background:var(--raise);border-left:1px solid var(--line);z-index:5}
+body.panel #panel{display:flex}body.panel #views{right:var(--pw,380px)}body.vtabs #panel{top:46px}body.fs #panel{display:none}body.fs #views{right:0}
+#panel .ph{display:flex;align-items:center;gap:2px;height:40px;padding:0 6px;border-bottom:1px solid var(--line);flex:none}
+#ptabs{display:flex;gap:2px;overflow-x:auto;min-width:0;scrollbar-width:none}
+#ptabs button{width:30px;height:30px;border:0;border-radius:7px;background:none;display:grid;place-items:center;color:var(--dim);cursor:pointer;flex:none}
+#ptabs button:hover{background:var(--hover);color:var(--txt)}#ptabs button.on{background:var(--surface);color:var(--txt);box-shadow:inset 0 0 0 1px var(--line2)}
+#ptabs img{width:16px;height:16px;border-radius:3px}#panel .sp{flex:1}
+#pbody{position:relative;flex:1;min-height:0}
+#pnotes{position:absolute;inset:0;display:none;flex-direction:column}#pnotes.on{display:flex}
+#notes{flex:1;resize:none;border:0;outline:0;background:none;color:var(--txt);padding:16px 18px;font:14px/1.65 var(--sans)}#notes::placeholder{color:var(--dim)}
+#pnotes .nf{display:flex;gap:14px;align-items:center;padding:8px 14px;border-top:1px solid var(--line);font:11.5px var(--mono);color:var(--dim)}#pnotes .nf span{margin-right:auto}
+#pnotes .nf button{border:0;background:none;color:var(--mut);cursor:pointer;font:inherit;padding:0}#pnotes .nf button:hover{color:var(--txt)}
+#pgrip{position:absolute;left:-3px;top:0;bottom:0;width:6px;cursor:col-resize;z-index:6}
+body.pdrag webview{pointer-events:none}body.pdrag{cursor:col-resize;user-select:none}
+body.panel #find{right:calc(var(--pw,380px) + 16px)}
 /* copiar el texto de una imagen o de una zona */
 #ocrm .box{width:min(640px,92vw);background:var(--raise);border:1px solid var(--line2);border-radius:14px;box-shadow:0 24px 70px #000c;padding:18px 18px 16px}
 #ocrm .ot{font-size:13px;color:var(--mut);margin-bottom:10px;display:flex;align-items:center;gap:8px}#ocrm .ot b{color:var(--txt);font-weight:500}
@@ -211,11 +227,14 @@ body.split #splitline{display:block}
     <button id="focus" title="Modo foco activo: las webs que distraen están bloqueadas"><i></i><span>foco</span></button>
     <button id="upd"><i></i><span>Reiniciar para actualizar</span></button>
     <button class="ib" id="dlb" title="Descargas (Ctrl+J)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><i><b></b></i></button>
+    <button class="ib" id="bPanel" title="Panel lateral: notas y webs fijas (Ctrl Mayús E)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M14.5 4.5v15"/></svg></button>
     <button class="ib" id="bMenu" title="Menú"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg></button>
     <div id="progress"></div>
   </div>
 </div>
 <div id="views"><div id="splitline"></div></div>
+<div id="panel"><div class="ph"><div id="ptabs"></div><span class="sp"></span><button class="ib" id="padd" title="Fijar la web actual en el panel"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 5v14M5 12h14"/></svg></button><button class="ib" id="px" title="Cerrar el panel (Ctrl Mayús E)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+<div id="pbody"><div id="pnotes"><textarea id="notes" spellcheck="true" placeholder="Tus notas. Se guardan solas.&#10;&#10;Para traer algo de una web: selecciónalo, clic derecho → «Añadir a mis notas»."></textarea><div class="nf"><span id="nst"></span><button id="ncopy">Copiar</button><button id="nsave">Guardar .txt</button></div></div></div><div id="pgrip"></div></div>
 <div id="find"><input id="findq" placeholder="Buscar en la página"><span id="findn"></span>
   <button class="ib" id="fPrev"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 15l6-6 6 6"/></svg></button>
   <button class="ib" id="fNext"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>
@@ -617,6 +636,52 @@ async function applyHide(t) {
   if (sels.length) { t.hideKeys = [await t.wv.insertCSS(sels.join(",") + "{display:none!important}").catch(() => null)].filter(Boolean); }
 }
 
+/* ---------- panel lateral: notas y webs fijas (WhatsApp, Claude, Spotify…) junto a lo que estés viendo ---------- */
+let P = { on: false, w: 380, cur: "notas", sites: [] }, notesT = 0, notesLoaded = false;
+const PWV = {};
+function pSave() { L.set("panel", P).catch(() => {}); }
+function paintPanel() {
+  P.w = Math.min(Math.max(+P.w || 380, 280), Math.max(320, innerWidth * 0.6));
+  if (P.cur !== "notas" && !P.sites.some(x => x.url === P.cur)) P.cur = "notas";
+  document.body.classList.toggle("panel", !!P.on); $("#bPanel").classList.toggle("on", !!P.on);
+  document.body.style.setProperty("--pw", Math.round(P.w) + "px");
+  $("#ptabs").innerHTML = `<button data-k="notas" title="Notas" class="${P.cur === "notas" ? "on" : ""}">${I.pen}</button>` + P.sites.map((x, i) => `<button data-k="${i}" title="${esc(x.title || hostOf(x.url))}" class="${P.cur === x.url ? "on" : ""}"><img src="${esc(favURL(x.url))}" onerror="this.outerHTML='·'"></button>`).join("");
+  $("#pnotes").classList.toggle("on", P.cur === "notas");
+  if (P.on && P.cur !== "notas") pMount(P.cur);
+  for (const [u, wv] of Object.entries(PWV)) wv.classList.toggle("on", !!P.on && P.cur === u);
+  if (P.on && P.cur === "notas") loadNotes();
+}
+function pMount(url) {
+  if (PWV[url]) return PWV[url];
+  const wv = document.createElement("webview");
+  wv.setAttribute("partition", "persist:limbo"); wv.setAttribute("allowpopups", ""); wv.setAttribute("webpreferences", "contextIsolation=yes");
+  wv.className = "web"; wv.setAttribute("src", url);
+  wv.addEventListener("dom-ready", () => { try { L.panelWC(wv.getWebContentsId()); } catch {} });
+  wv.addEventListener("page-title-updated", e => { const x = P.sites.find(y => y.url === url); if (x && x.title !== e.title && e.title) { x.title = e.title; pSave(); } });
+  $("#pbody").appendChild(wv); PWV[url] = wv; return wv;
+}
+function pDrop(url) { const wv = PWV[url]; if (wv) { wv.remove(); delete PWV[url]; } }
+async function loadNotes() { if (notesLoaded) return; notesLoaded = true; try { $("#notes").value = (await L.get("notes")) || ""; } catch {} }
+function saveNotes(now) { clearTimeout(notesT); const f = () => { L.set("notes", $("#notes").value).then(() => { $("#nst").textContent = "guardado"; }).catch(() => { $("#nst").textContent = "no se ha podido guardar"; }); }; if (now) f(); else { $("#nst").textContent = "…"; notesT = setTimeout(f, 600); } }
+$("#notes").addEventListener("input", () => saveNotes());
+$("#ncopy").onclick = () => { L.copy($("#notes").value); $("#nst").textContent = "copiado"; };
+$("#nsave").onclick = async () => { const txt = $("#notes").value.replace(/\r?\n/g, "\r\n"); const by = new TextEncoder().encode(txt); let bin = ""; for (let i = 0; i < by.length; i += 8192) bin += String.fromCharCode.apply(null, by.subarray(i, i + 8192)); const b64 = btoa(bin); const f = await L.saveCapture("data:text/plain;base64," + b64, "Notas " + new Date().toISOString().slice(0, 10) + ".txt"); toast("Notas guardadas en Descargas", "Ver", () => run("downloads")); };
+$("#ptabs").onclick = e => { const b = e.target.closest("[data-k]"); if (!b) return; P.cur = b.dataset.k === "notas" ? "notas" : P.sites[+b.dataset.k].url; paintPanel(); pSave(); if (P.cur === "notas") $("#notes").focus(); };
+$("#ptabs").oncontextmenu = e => {
+  const b = e.target.closest("[data-k]"); if (!b || b.dataset.k === "notas") return; e.preventDefault();
+  const x = P.sites[+b.dataset.k];
+  popMenu([["Abrir en una pestaña", "", () => newTab(PWV[x.url] ? PWV[x.url].getURL() : x.url)], ["Recargar", "", () => PWV[x.url] && PWV[x.url].reload()], ["Volver a su página de inicio", "", () => PWV[x.url] && PWV[x.url].loadURL(x.url)], null, ["Quitar del panel", "", () => { P.sites = P.sites.filter(y => y !== x); pDrop(x.url); if (P.cur === x.url) P.cur = "notas"; paintPanel(); pSave(); }]], e.clientX, e.clientY);
+};
+$("#padd").onclick = () => run("panel-add");
+$("#bPanel").onclick = () => run("panel");
+$("#px").onclick = () => run("panel");
+$("#pgrip").onmousedown = e => {
+  e.preventDefault(); document.body.classList.add("pdrag");
+  const mv = ev => { P.w = innerWidth - ev.clientX; paintPanel(); };
+  const up = () => { document.body.classList.remove("pdrag"); removeEventListener("mousemove", mv); removeEventListener("mouseup", up); pSave(); };
+  addEventListener("mousemove", mv); addEventListener("mouseup", up);
+};
+
 /* leer el texto de una imagen (OCR, sin internet una vez descargado) */
 let OCRW = null, ocrIdle = 0, ocrN = 0;
 async function ocrWorker() {
@@ -935,7 +1000,7 @@ const CMDS = [
   ["Modo lectura", "reader", "F9"], ["Leer la página en voz alta", "read-aloud", ""], ["Traducir página al español", "translate", ""], ["Captura de lo visible", "capture", ""], ["Imprimir", "print", "Ctrl P"], ["Guardar página como PDF", "pdf", ""], ["Vista dividida", "split", ""], ["Pantalla completa", "fullscreen", "F11"],
   ["Buscar en la página", "find", "Ctrl F"], ["Silenciar / activar sonido de la pestaña", "mute", ""], ["Fijar / desfijar pestaña", "pin", ""], ["Duplicar pestaña", "duplicate", ""],
   ["Ver copia archivada (archive.org)", "archive", ""], ["Copiar cita de la página (APA)", "cite", ""], ["Modo foco: 25 minutos", "focus-25", ""], ["Modo foco: 50 minutos", "focus-50", ""], ["Terminar el modo foco", "focus-stop", ""], ["Copiar dirección de la página", "copy-url", ""], ["Ver código fuente", "source", ""], ["Herramientas de desarrollo", "devtools", "F12"],
-  ["Vídeo más rápido", "rate-up", "Ctrl Mayús ."], ["Vídeo más lento", "rate-down", "Ctrl Mayús ,"], ["Vídeo a velocidad normal", "rate-reset", ""],
+  ["Panel lateral: mostrar / ocultar", "panel", "Ctrl Mayús E"], ["Notas", "notes", ""], ["Fijar esta web en el panel lateral", "panel-add", ""], ["Vídeo más rápido", "rate-up", "Ctrl Mayús ."], ["Vídeo más lento", "rate-down", "Ctrl Mayús ,"], ["Vídeo a velocidad normal", "rate-reset", ""],
   ["Acercar", "zoom-in", "Ctrl +"], ["Alejar", "zoom-out", "Ctrl −"], ["Restablecer zoom", "zoom-reset", "Ctrl 0"],
   ["Bloqueador de anuncios: activar / desactivar", "toggle-adblock", ""], ["Webs en modo oscuro: activar / desactivar", "toggle-dark", ""],
   ["Borrar historial", "clear-history", ""], ["Borrar cookies e inicios de sesión", "clear", ""], ["Buscar actualizaciones de Limbo", "updates", ""], ["Acerca de Limbo", "about", ""],
@@ -1171,6 +1236,24 @@ async function runCmd(c, arg) {
       break;
     }
     case "capture-text": run("capture-area", "text"); break;
+    case "panel": P.on = !P.on; paintPanel(); pSave(); if (P.on && P.cur === "notas") setTimeout(() => $("#notes").focus(), 50); break;
+    case "notes": P.on = true; P.cur = "notas"; paintPanel(); pSave(); setTimeout(() => $("#notes").focus(), 50); break;
+    case "panel-add": {
+      if (!web) { toast("Abre primero la web que quieras tener en el panel"); break; }
+      const u = t.url;
+      if (!P.sites.some(x => hostOf(x.url) === hostOf(u))) { if (P.sites.length >= 10) { toast("El panel admite 10 webs: quita alguna antes"); break; } P.sites.push({ url: u, title: t.title || hostOf(u) }); }
+      P.cur = (P.sites.find(x => hostOf(x.url) === hostOf(u)) || {}).url; P.on = true; paintPanel(); pSave();
+      toast("«" + (t.title || hostOf(u)).slice(0, 40) + "» queda fijada en el panel (Ctrl Mayús E)"); break;
+    }
+    case "note-add": {
+      if (!arg || !arg.text) break;
+      await loadNotes();
+      const ta = $("#notes"), src = /^https?:/.test(arg.url || "") ? "\n— " + (arg.title ? arg.title + " · " : "") + arg.url : "";
+      ta.value = (ta.value.replace(/\s+$/, "") + (ta.value.trim() ? "\n\n" : "") + "«" + String(arg.text).trim() + "»" + src).replace(/^\n+/, "") + "\n";
+      saveNotes(true);
+      if (!P.on || P.cur !== "notas") { P.on = true; P.cur = "notas"; paintPanel(); pSave(); }
+      ta.scrollTop = ta.scrollHeight; toast("Añadido a tus notas"); break;
+    }
     case "ocr-image": if (arg) ocrShow(arg); else toast("No se ha podido abrir esa imagen"); break;
     case "capture-full": {
       if (!web || !t.wcid) { toast("Solo se pueden capturar páginas web"); break; }
@@ -1285,6 +1368,8 @@ L.info().then(paintUpdate).catch(() => {});
 (async () => {
   try { S = await L.get("settings"); BM = await L.get("bookmarks"); MARKS = (await L.get("marks")) || []; READ = (await L.get("reading")) || {}; } catch {}
   document.body.classList.toggle("vtabs", !!S.vtabs);
+  try { P = { ...P, ...((await L.get("panel")) || {}) }; } catch {}
+  paintPanel();
   paintFocus();
   let sess = [];
   try { if (S.restore !== false) sess = (await L.get("session")) || []; } catch {}
