@@ -355,6 +355,7 @@ function shortcut(input) {
 
 app.on("web-contents-created", (_e, contents) => {
   contents.on("before-input-event", (ev, input) => {
+    if (contents.getType() === "window" && (!win || contents !== win.webContents)) return;   // ventanitas emergentes: sus propias teclas
     const cmd = shortcut(input);
     if (!cmd) return;
     if (cmd === "escape" && contents.getType() !== "webview") return;
@@ -367,7 +368,12 @@ app.on("web-contents-created", (_e, contents) => {
   contents.on("did-navigate", () => { blockedCount.set(contents.id, 0); send("blocked", contents.id, 0); });
 
   // Enlaces que abren ventana nueva → pestaña nueva dentro de Limbo
-  contents.setWindowOpenHandler(({ url, disposition }) => {
+  // …salvo las ventanitas de inicio de sesión o de pago (window.open con tamaño): necesitan seguir conectadas a la página que las abre
+  contents.setWindowOpenHandler(({ url, disposition, features }) => {
+    if (disposition === "new-window" && /(width|height|popup)/i.test(features || "") && /^(https?:|about:blank)/.test(url)) {
+      const num = k => { const m = new RegExp(k + "=(\\d+)", "i").exec(features || ""); return m ? Math.min(Math.max(+m[1], 320), 1400) : null; };
+      return { action: "allow", overrideBrowserWindowOptions: { width: num("width") || 520, height: num("height") || 680, backgroundColor: "#0b0b0d", autoHideMenuBar: true, title: "Limbo", parent: win || undefined, icon: nativeImage.createFromPath(path.join(__dirname, "icon.png")), webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } } };
+    }
     send("open-tab", url, disposition !== "background-tab");
     return { action: "deny" };
   });
