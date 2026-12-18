@@ -642,7 +642,7 @@ $("#fClose").onclick = closeFind;
 /* ---------- paleta de comandos (Ctrl K) ---------- */
 const CMDS = [
   ["Nueva pestaña", "new-tab", "Ctrl T"], ["Nueva pestaña de incógnito", "incognito", "Ctrl Mayús N"], ["Reabrir pestaña cerrada", "reopen", "Ctrl Mayús T"], ["Cerrar pestaña", "close-tab", "Ctrl W"],
-  ["Historial", "history", "Ctrl H"], ["Marcadores", "bookmarks", ""], ["Subrayados", "marks", ""], ["Oscurecer / aclarar esta web", "dark-site", ""], ["Resumir esta página", "summary", ""], ["Oscurecer todas las webs claras (activar/desactivar)", "auto-dark", ""], ["Captura de la página entera", "capture-full", ""], ["Quitar subrayados de esta página", "unmark-page", ""], ["Siguiente coincidencia de mi búsqueda", "hl-next", ""], ["Guardar en marcadores", "bookmark", "Ctrl D"], ["Descargas", "downloads", "Ctrl J"], ["Ajustes", "settings", "Ctrl ,"],
+  ["Historial", "history", "Ctrl H"], ["Marcadores", "bookmarks", ""], ["Subrayados", "marks", ""], ["Oscurecer / aclarar esta web", "dark-site", ""], ["Resumir esta página", "summary", ""], ["Leer más tarde (guardar sin conexión)", "later", ""], ["Oscurecer todas las webs claras (activar/desactivar)", "auto-dark", ""], ["Captura de la página entera", "capture-full", ""], ["Quitar subrayados de esta página", "unmark-page", ""], ["Siguiente coincidencia de mi búsqueda", "hl-next", ""], ["Guardar en marcadores", "bookmark", "Ctrl D"], ["Descargas", "downloads", "Ctrl J"], ["Ajustes", "settings", "Ctrl ,"],
   ["Modo lectura", "reader", "F9"], ["Leer la página en voz alta", "read-aloud", ""], ["Traducir página al español", "translate", ""], ["Captura de pantalla", "capture", "Ctrl Mayús S"], ["Imprimir", "print", "Ctrl P"], ["Guardar página como PDF", "pdf", ""], ["Vista dividida", "split", ""], ["Pantalla completa", "fullscreen", "F11"],
   ["Buscar en la página", "find", "Ctrl F"], ["Silenciar / activar sonido de la pestaña", "mute", ""], ["Fijar / desfijar pestaña", "pin", ""], ["Duplicar pestaña", "duplicate", ""],
   ["Ver copia archivada (archive.org)", "archive", ""], ["Copiar cita de la página (APA)", "cite", ""], ["Modo foco: 25 minutos", "focus-25", ""], ["Modo foco: 50 minutos", "focus-50", ""], ["Terminar el modo foco", "focus-stop", ""], ["Copiar dirección de la página", "copy-url", ""], ["Ver código fuente", "source", ""], ["Herramientas de desarrollo", "devtools", "F12"],
@@ -734,6 +734,17 @@ async function runCmd(c, arg) {
       const i = BM.findIndex(b => b.url === t.url);
       if (i >= 0) { BM.splice(i, 1); toast("Quitado de marcadores"); } else { BM.unshift({ url: t.url, title: t.title, t: Date.now() }); toast("Guardado en marcadores", "Ver marcadores", () => run("bookmarks")); }
       await L.set("bookmarks", BM); syncNav(); break;
+    }
+    case "later": {
+      if (!web) { toast("Solo se pueden guardar páginas web"); break; }
+      if (!BM.some(b => b.url === t.url)) { BM.unshift({ url: t.url, title: t.title, t: Date.now(), later: true }); await L.set("bookmarks", BM); }
+      try {
+        const src = await L.readabilitySrc();
+        const a = await wv.executeJavaScript(src + `;(()=>{try{const a=new Readability(document.cloneNode(true),{charThreshold:300}).parse();return a&&{title:a.title,html:a.content,byline:a.byline,site:a.siteName,date:a.publishedTime}}catch(e){return null}})()`);
+        if (a && a.html) { await L.offlineSave(t.url, a); toast("Guardado en «Para leer» · disponible sin conexión", "Ver", () => run("bookmarks")); }
+        else toast("Guardado en «Para leer» (esta página no tiene un artículo que guardar sin conexión)");
+      } catch { toast("Guardado en «Para leer»"); }
+      syncNav(); break;
     }
     case "read-aloud": case "reader": case "summary": {
       if (!web || !wv) { toast("El modo lectura funciona en páginas web"); break; }

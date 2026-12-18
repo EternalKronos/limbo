@@ -16,6 +16,10 @@ if (location.protocol === "file:") {
     openFile: p => ipcRenderer.send("limbo:open-file", p),
     info: () => ipcRenderer.invoke("limbo-info"),
     recall: q => ipcRenderer.invoke("limbo:recall", q),
+    offlineSave: (url, data) => ipcRenderer.invoke("limbo:offline-save", url, data),
+    offlineGet: url => ipcRenderer.invoke("limbo:offline-get", url),
+    offlineHas: urls => ipcRenderer.invoke("limbo:offline-has", urls),
+    offlineDel: url => ipcRenderer.invoke("limbo:offline-del", url),
     forgetMemory: () => ipcRenderer.invoke("limbo:forget-memory"),
     onChanged: fn => ipcRenderer.on("limbo:changed", (_e, key) => fn(key)),
   });

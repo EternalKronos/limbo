@@ -511,7 +511,8 @@ function resultMenu(url, anchor) {
     [ICON.web, "Abrir en vista dividida", () => API ? API.shell("split-open", url) : window.open(url)],
     [ICON.archive, "Ver copia archivada", () => location.href = "https://web.archive.org/web/2/" + url],
     [ICON.link, "Copiar enlace", () => copyText(url)],
-    [ICON.book, "Leer más tarde", async () => { if (!API) return; const bm = await API.get("bookmarks"); if (!bm.some(b => b.url === url)) { const r = $$(".r").find(x => x.dataset.url === url); bm.unshift({ url, title: r ? $("h3", r).textContent : url, t: Date.now(), later: true }); await API.set("bookmarks", bm); } toast("Guardado en «Para leer»", "Ver", () => API.shell("bookmarks")); }],
+    [ICON.book, "Leer más tarde", async () => { if (!API) return; const bm = await API.get("bookmarks"); if (!bm.some(b => b.url === url)) { const r = $$(".r").find(x => x.dataset.url === url); bm.unshift({ url, title: r ? $("h3", r).textContent : url, t: Date.now(), later: true }); await API.set("bookmarks", bm); } toast("Guardado en «Para leer»", "Ver", () => API.shell("bookmarks"));
+      try { const art = readable(await net(url, { any: true }), url); if (art && API.offlineSave) { await API.offlineSave(url, { title: art.title, site: art.site, byline: art.byline, date: art.date && !isNaN(art.date) ? art.date.toISOString() : null, html: art.html }); toast("Guardado en «Para leer» · disponible sin conexión", "Ver", () => API.shell("bookmarks")); } } catch {} }],
     [ICON.site, "Buscar solo en " + h, () => search(cur.q + " site:" + h)],
     [ICON.web, "Acerca de este sitio", () => aboutSite(url)],
     null,
@@ -677,7 +678,7 @@ async function preview(url) {
     const html = await net(url, { any: true, cloud: SET.source === "nube" });
     const a = readable(html, url); if (!a) throw new Error("esta página no tiene un texto principal que mostrar");
     if (!pv.classList.contains("on")) return;
-    $(".pvb", pv).innerHTML = `<div class="art"><h1 style="font-size:30px">${esc(a.title)}</h1><div class="byline"><span>${esc(a.site)}</span>${a.byline ? `<span>${esc(a.byline)}</span>` : ""}${a.date && !isNaN(a.date) ? `<span>${esc(fmtDate(a.date))}</span>` : ""}<span>${Math.max(1, Math.round(a.len / 1100))} min de lectura</span></div>${a.html}</div>`;
+    $(".pvb", pv).innerHTML = `<div class="art"><h1 style="font-size:30px">${esc(a.title)}</h1><div class="byline"><span>${esc(a.site)}</span>${a.byline ? `<span>${esc(a.byline)}</span>` : ""}${a.date && !isNaN(a.date) ? `<span>${esc(fmtDate(a.date))}</span>` : ""}<span>${Math.max(1, Math.round(a.len / 1100))} min de lectura</span>${typeof offline !== "undefined" && offline ? `<span>copia guardada</span>` : ""}</div>${a.html}</div>`;
   } catch (e) { $(".pvb", pv).innerHTML = `<div class="note"><div class="t">// sin vista previa</div>${esc(e.message)}.<div class="row"><a class="btn" href="${esc(url)}">Abrir la página</a></div></div>`; }
 }
 /* "Acerca de este sitio": qué es, desde cuándo existe y tus ajustes para él */
@@ -739,14 +740,19 @@ function keys(e) {
 async function renderReader(id, url) {
   document.body.innerHTML = `<div class="reader"><div class="sk" style="width:70%;height:36px;margin-bottom:18px"></div>${Array.from({ length: 10 }, (_, i) => `<div class="sk" style="width:${94 - (i % 3) * 8}%;height:15px;margin-bottom:12px"></div>`).join("")}</div>`;
   try {
-    let html = id && API ? await API.take(id) : null;
-    if (!html && url) html = await net(url, { any: true });
-    if (!html) throw new Error("No queda nada que leer: vuelve a abrir el modo lectura desde la página");
-    const a = readable(html, url); if (!a) throw new Error("Esta página no tiene un texto principal que se pueda leer así");
+    let html = id && API ? await API.take(id) : null, a = null, offline = false;
+    const off = !html && url && API && API.offlineGet ? await API.offlineGet(url).catch(() => null) : null;
+    if (off && (new URLSearchParams(location.hash.slice(1)).get("off") || !navigator.onLine)) { a = { title: off.title, site: off.site || host(url), byline: off.byline, date: off.date ? new Date(off.date) : null, html: sanitize(off.html, url), len: off.html.replace(/<[^>]+>/g, "").length }; offline = true; }
+    if (!a) {
+      if (!html && url) html = await net(url, { any: true }).catch(e => { if (off) return null; throw e; });
+      if (!html && off) { a = { title: off.title, site: off.site || host(url), byline: off.byline, date: off.date ? new Date(off.date) : null, html: sanitize(off.html, url), len: off.html.replace(/<[^>]+>/g, "").length }; offline = true; }
+    }
+    if (!a && !html) throw new Error("No queda nada que leer: vuelve a abrir el modo lectura desde la página");
+    if (!a) a = readable(html, url); if (!a) throw new Error("Esta página no tiene un texto principal que se pueda leer así");
     document.title = a.title;
     let size = +(localStorage.getItem("rsize") || 19);
     document.body.innerHTML = `<div class="rtools"><button class="btn ghost" id="rv" title="Leer en voz alta">▶ Escuchar</button><select class="btn ghost" id="rr" title="Velocidad de lectura" style="padding:0 8px"><option value="0.85">0,85×</option><option value="1" selected>1×</option><option value="1.2">1,2×</option><option value="1.5">1,5×</option></select><button class="btn ghost" id="rs" title="Marca las frases más importantes del texto">Resumir</button><button class="btn ghost" id="rm" title="Letra más pequeña">A−</button><button class="btn ghost" id="rp" title="Letra más grande">A+</button><a class="btn ghost" href="${esc(url)}">Ver original</a></div>
-      <div class="reader"><div class="art" id="art"><h1>${esc(a.title)}</h1><div class="byline"><span>${esc(a.site)}</span>${a.byline ? `<span>${esc(a.byline)}</span>` : ""}${a.date && !isNaN(a.date) ? `<span>${esc(fmtDate(a.date))}</span>` : ""}<span>${Math.max(1, Math.round(a.len / 1100))} min de lectura</span></div>${a.html}</div></div>`;
+      <div class="reader"><div class="art" id="art"><h1>${esc(a.title)}</h1><div class="byline"><span>${esc(a.site)}</span>${a.byline ? `<span>${esc(a.byline)}</span>` : ""}${a.date && !isNaN(a.date) ? `<span>${esc(fmtDate(a.date))}</span>` : ""}<span>${Math.max(1, Math.round(a.len / 1100))} min de lectura</span>${typeof offline !== "undefined" && offline ? `<span>copia guardada</span>` : ""}</div>${a.html}</div></div>`;
     const setSize = () => { $("#art").style.fontSize = size + "px"; try { localStorage.setItem("rsize", size); } catch {} };
     $("#rm").onclick = () => { size = Math.max(14, size - 1); setSize(); }; $("#rp").onclick = () => { size = Math.min(28, size + 1); setSize(); }; setSize();
     readAloud($("#art"), $("#rv"), $("#rr"));
@@ -957,13 +963,15 @@ async function pageHistory() {
 async function pageBookmarks() {
   document.title = "Marcadores";
   const bm = await API.get("bookmarks");
-  document.body.innerHTML = `<div class="page"><h1>marcadores</h1><p class="lead">Guarda cualquier página con Ctrl D o la estrella de la barra. Lo que guardes con «Leer más tarde» aparece en su propia lista.</p><input class="search-in" id="bf" placeholder="Buscar en marcadores"><div class="list" id="bl"></div></div>`;
+  const offl = API.offlineHas ? await API.offlineHas(bm.filter(b => b.later).map(b => b.url)).catch(() => []) : [];
+  const offSet = new Set(bm.filter(b => b.later).filter((_, i) => offl[i]).map(b => b.url));
+  document.body.innerHTML = `<div class="page"><h1>marcadores</h1><p class="lead">Guarda cualquier página con Ctrl D o la estrella de la barra. Lo que guardes con «Leer más tarde» aparece en su propia lista y se puede leer sin conexión.</p><input class="search-in" id="bf" placeholder="Buscar en marcadores"><div class="list" id="bl"></div></div>`;
   const draw = () => {
     const f = norm($("#bf").value);
-    const row = (b, i) => f && !norm(b.title + " " + b.url).includes(f) ? "" : `<div class="it">${favIMG(b.url)}<a class="tt" href="${esc(b.url)}"><b>${esc(b.title || b.url)}</b><span>${esc(crumbs(b.url))}</span></a>${b.later ? `<button class="ib" data-done="${i}" title="Marcar como leído">✓</button>` : `<button class="ib" data-ren="${i}" title="Renombrar">✎</button>`}<button class="ib" data-del="${i}" title="Quitar">${ICON.x}</button></div>`;
+    const row = (b, i) => f && !norm(b.title + " " + b.url).includes(f) ? "" : `<div class="it">${favIMG(b.url)}<a class="tt" href="${esc(b.url)}"><b>${esc(b.title || b.url)}</b><span>${esc(crumbs(b.url))}</span></a>${b.later && offSet.has(b.url) ? `<a class="btn ghost offbtn" href="#${esc(new URLSearchParams({ lector: "1", u: b.url, off: "1" }).toString())}" title="Leer la copia guardada, aunque no haya internet">leer sin conexión</a>` : ""}${b.later ? `<button class="ib" data-done="${i}" title="Marcar como leído">✓</button>` : `<button class="ib" data-ren="${i}" title="Renombrar">✎</button>`}<button class="ib" data-del="${i}" title="Quitar">${ICON.x}</button></div>`;
     const later = bm.map((b, i) => b.later ? row(b, i) : "").join(""), rest = bm.map((b, i) => b.later ? "" : row(b, i)).join("");
     $("#bl").innerHTML = (later ? `<div class="day">para leer</div>${later}<div class="day">marcadores</div>` : "") + (rest || `<div class="dim" style="padding:20px 10px">Aún no hay marcadores.</div>`);
-    $$("[data-done]").forEach(b => b.onclick = async () => { bm.splice(+b.dataset.done, 1); await API.set("bookmarks", bm); draw(); });
+    $$("[data-done]").forEach(b => b.onclick = async () => { const [x] = bm.splice(+b.dataset.done, 1); if (x && API.offlineDel) API.offlineDel(x.url); await API.set("bookmarks", bm); draw(); });
     $$("[data-del]").forEach(b => b.onclick = async () => { bm.splice(+b.dataset.del, 1); await API.set("bookmarks", bm); draw(); });
     $$("[data-ren]").forEach(b => b.onclick = async () => { const x = bm[+b.dataset.ren]; const t = prompt("Nombre del marcador", x.title); if (t != null) { x.title = t; await API.set("bookmarks", bm); draw(); } });
   };

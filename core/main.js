@@ -184,6 +184,19 @@ ipcMain.on("limbo:copy", (e, text) => { if (isInternal(e)) clipboard.writeText(S
 ipcMain.on("limbo:open-tab", (e, url, focus = true) => { if (isInternal(e)) send("open-tab", url, focus); });
 ipcMain.on("limbo:navigate-shell", (e, cmd, arg) => { if (isInternal(e)) send("cmd", cmd, arg); });
 ipcMain.handle("limbo:open-external-folder", guard(() => shell.openPath(app.getPath("downloads"))));
+// Copias para leer sin conexión (artículo limpio de «Para leer»)
+const OFF_DIR = path.join(app.getPath("userData"), "offline");
+const offFile = url => path.join(OFF_DIR, require("crypto").createHash("sha1").update(String(url)).digest("hex") + ".json");
+ipcMain.handle("limbo:offline-save", guard((_e, url, data) => {
+  fs.mkdirSync(OFF_DIR, { recursive: true });
+  const d = { url, title: String(data.title || "").slice(0, 300), site: String(data.site || "").slice(0, 100), byline: String(data.byline || "").slice(0, 200), date: data.date || null, html: String(data.html || "").slice(0, 3e6), t: Date.now() };
+  fs.writeFileSync(offFile(url), JSON.stringify(d)); return true;
+}));
+ipcMain.handle("limbo:offline-get", guard((_e, url) => { try { return JSON.parse(fs.readFileSync(offFile(url), "utf8")); } catch { return null; } }));
+ipcMain.handle("limbo:offline-has", guard((_e, urls) => (urls || []).map(u => fs.existsSync(offFile(u)))));
+ipcMain.handle("limbo:offline-del", guard((_e, url) => { try { fs.unlinkSync(offFile(url)); } catch {} return true; }));
+ipcMain.handle("limbo:readability-src", guard(() => fs.readFileSync(path.join(__dirname, "vendor", "Readability.js"), "utf8")));
+
 // Captura de la página entera (no solo lo visible), con el protocolo de las herramientas de desarrollo
 ipcMain.handle("limbo:capture-full", guard(async (_e, wcid, name) => {
   const wc = require("electron").webContents.fromId(wcid); if (!wc) throw new Error("pestaña no encontrada");
@@ -399,6 +412,7 @@ app.on("web-contents-created", (_e, contents) => {
       if (!internal) t.push({ type: "separator" },
         { label: "Modo lectura", click: () => send("cmd", "reader") },
         { label: "Resumir esta página", click: () => send("cmd", "summary") },
+        { label: "Leer más tarde (sin conexión)", click: () => send("cmd", "later") },
         { label: "Traducir página", click: () => send("cmd", "translate") },
         { label: "Captura de pantalla", click: () => send("cmd", "capture") },
         { label: "Captura de la página entera", click: () => send("cmd", "capture-full") },

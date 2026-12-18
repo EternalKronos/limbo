@@ -414,3 +414,4 @@ mark.sum-hl{background:rgba(226,196,92,.16);color:inherit;border-bottom:1px soli
 .nct svg{width:13px;height:13px;color:var(--dim)}.nct span{font:11.5px var(--mono);color:var(--dim);margin-left:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}.nct:hover{color:var(--txt)}
 .ncl{display:none;border-left:1px solid var(--line2);margin:6px 0 4px 8px;padding-left:14px}.ncov.on .ncl{display:block}
 .ncl a{display:grid;grid-template-columns:18px 1fr;column-gap:10px;padding:6px 0}.ncl a img,.ncl a .fav{grid-row:span 2;margin-top:2px}.ncl b{font-weight:500;font-size:14px;color:var(--txt)}.ncl a:hover b{text-decoration:underline}.ncl span{font:11.5px var(--mono);color:var(--dim)}
+.offbtn{height:26px;padding:0 10px;font:11.5px var(--mono);display:inline-flex;align-items:center;white-space:nowrap}
