@@ -674,6 +674,35 @@ const ANSWERS = [
     };
     draw();
   } },
+  { id: "proj", test: q => /^(proyectil(es)?|tiro (parab[oó]lico|oblicuo|horizontal)|lanzamiento (de proyectiles|parab[oó]lico|oblicuo|horizontal)|projectiles?( motion)?|calculadora de (proyectiles|tiro parab[oó]lico))$/i.test(q.trim()) ? { horiz: /horizontal/i.test(q) } : null, run: (m, el) => {
+    const V = [["u", "velocidad inicial", "m/s", ""], ["th", "ángulo", "°", m.horiz ? "0" : ""], ["h", "altura inicial", "m", "0"], ["g", "gravedad", "m/s²", "9,81"]];
+    el.innerHTML = card("física · proyectiles con SUVAT", `<div class="sv" style="grid-template-columns:repeat(4,1fr)">${V.map(([k, n, u, d]) => `<label><b>${k === "th" ? "θ" : k}</b><span>${n}</span><input data-k="${k}" inputmode="decimal" value="${d}" placeholder="?" spellcheck="false"><i>${u}</i></label>`).join("")}</div>
+      <div class="cas" id="po" style="margin-top:12px"></div><div class="sm" style="margin-top:6px">Hacia arriba positivo, a = −g en vertical y sin aceleración en horizontal.</div>`);
+    const v = k => { const s = $(`[data-k=${k}]`, el).value.trim().replace(",", "."); return s === "" || !isFinite(+s) ? null : +s; };
+    const f = x => fmt(Math.round(x * 1000) / 1000).replace(/^-/, "−"), line = (l, r, big) => `<div class="cl${big ? " cbig" : ""}"><span>${l}</span><b>${r}</b></div>`, hd = t => `<div class="cl" style="margin-top:12px"><span style="font:11.5px var(--mono)">${t}</span></div>`;
+    const calc = () => {
+      const u = v("u"), th = v("th"), h = v("h") || 0, g = v("g") || 9.81, o = $("#po", el);
+      if (u == null || th == null) { o.innerHTML = `<div class="sm">Escribe la velocidad inicial y el ángulo.</div>`; return; }
+      if (h < 0 || g <= 0 || th < -90 || th > 90) { o.innerHTML = `<div class="sm">Revisa los datos: altura ≥ 0, g > 0 y ángulo entre −90° y 90°.</div>`; return; }
+      const r = th * Math.PI / 180, ux = u * Math.cos(r), uy = u * Math.sin(r), fp = x => x < 0 ? "(" + f(x) + ")" : f(x);
+      let H = hd("componentes") + line("<i>u<sub>x</sub></i> = <i>u</i> cos θ =", `${f(u)} · cos ${f(th)}° = ${f(ux)} m/s`) + line("<i>u<sub>y</sub></i> = <i>u</i> sen θ =", `${f(u)} · sen ${f(th)}° = ${f(uy)} m/s`);
+      if (uy > 0) {
+        const s = uy * uy / (2 * g), tt = uy / g;
+        H += hd("altura máxima (vertical: <i>v</i> = 0 arriba del todo)") + line("<i>v</i><sup>2</sup> = <i>u</i><sup>2</sup> + 2<i>as</i> →", `0 = ${fp(uy)}<sup>2</sup> − 2 · ${f(g)} · <i>s</i>`) + line("<i>s</i> =", `${CAS.frac(fp(uy) + "<sup>2</sup>", "2 · " + f(g))} = ${f(s)} m${h ? ` &nbsp;(${f(s + h)} m sobre el suelo)` : ""}`) + line("<i>v</i> = <i>u</i> + <i>at</i> →", `0 = ${f(uy)} − ${f(g)}<i>t</i> → <i>t</i> = ${f(tt)} s`);
+      }
+      // tiempo de vuelo: −h = uy·t − ½g·t²  →  ½g t² − uy t − h = 0
+      const T = (uy + Math.sqrt(uy * uy + 2 * g * h)) / g;
+      const mh = h ? "−" + f(h) : "0";
+      H += hd("tiempo de vuelo (vertical, hasta <i>s</i> = " + mh + " m)") + line("<i>s</i> = <i>ut</i> + ½<i>at</i><sup>2</sup> →", `${mh} = ${f(uy)}<i>t</i> − ½ · ${f(g)} · <i>t</i><sup>2</sup>`);
+      if (h) H += line("", `${f(g / 2)}<i>t</i><sup>2</sup> ${uy < 0 ? "+" : "−"} ${f(Math.abs(uy))}<i>t</i> − ${f(h)} = 0`) + line("<i>t</i> =", `${CAS.frac(f(uy) + " + √(" + fp(uy) + "<sup>2</sup> + 2 · " + f(g) + " · " + f(h) + ")", f(g))} = ${f(T)} s`, true);
+      else H += line("", `<i>t</i>(${f(uy)} − ${f(g / 2)}<i>t</i>) = 0 → <i>t</i> = ${CAS.frac(f(uy), f(g / 2))} = ${f(T)} s`, true);
+      const X = ux * T, vy = uy - g * T, vf = Math.sqrt(ux * ux + vy * vy), ang = Math.atan2(-vy, ux) * 180 / Math.PI;
+      H += hd("alcance (horizontal, velocidad constante)") + line("<i>x</i> = <i>u<sub>x</sub></i> · <i>t</i> =", `${f(ux)} · ${f(T)} = ${f(X)} m`, true);
+      H += hd("velocidad al llegar") + line("<i>v<sub>y</sub></i> = <i>u<sub>y</sub></i> + <i>at</i> =", `${f(uy)} − ${f(g)} · ${f(T)} = ${f(vy)} m/s`) + line("<i>v</i> = √(<i>v<sub>x</sub></i><sup>2</sup> + <i>v<sub>y</sub></i><sup>2</sup>) =", `√(${fp(ux)}<sup>2</sup> + ${fp(vy)}<sup>2</sup>) = ${f(vf)} m/s`) + line("ángulo bajo la horizontal:", `tan<sup>−1</sup>(${f(Math.abs(vy))} / ${f(ux)}) = ${f(ang)}°`);
+      o.innerHTML = H;
+    };
+    el.oninput = calc; calc();
+  } },
   { id: "calculus", test: q => {
     const t = q.trim().replace(/[¿?]/g, "").replace(/\s+/g, " ");
     const clean = e => e.replace(/^(?:la\s+(?:curva|función)\s+)?(?:y|f\s*\(\s*x\s*\))\s*=\s*/i, "").replace(/\s*d\s*x$/i, "").trim();
