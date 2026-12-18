@@ -66,6 +66,8 @@ body.incog #nav{background:#16141b}
 #lock.ok{color:var(--ok)}#lock.bad{color:var(--bad)}#lock.incog{color:#8f8aa3}
 #url{flex:1;min-width:0;height:100%;border:0;outline:0;background:none;color:var(--txt);font:13.5px var(--sans);user-select:text;padding-left:4px}
 #url::placeholder{color:var(--dim)}
+#scope{display:none;flex:none;font:12px var(--mono);color:var(--txt);background:var(--surface);border:1px solid var(--line2);border-radius:6px;padding:2px 8px;white-space:nowrap}#scope.on{display:block}
+#sugg .u kbd{font:11px var(--mono);border:1px solid var(--line2);border-radius:4px;padding:0 5px;color:var(--mut)}
 .ai{width:28px;height:28px;border:0;background:none;border-radius:7px;display:grid;place-items:center;color:var(--dim);cursor:pointer;flex:none}
 .ai:hover{background:var(--hover);color:var(--txt)}
 .ai.on{color:var(--acc)}
@@ -196,7 +198,7 @@ body.split #splitline{display:block}
     <button class="ib" id="bReload" title="Recargar (Ctrl+R)"><svg id="icoReload" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
     <form id="addr" autocomplete="off">
       <span id="lock"></span>
-      <input id="url" spellcheck="false" placeholder="Busca o escribe una dirección">
+      <span id="scope"></span><input id="url" spellcheck="false" placeholder="Busca o escribe una dirección">
       <span id="zoom" title="Restablecer zoom"></span>
       <button type="button" class="ai" id="bReader" title="Modo lectura (F9)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 5.5C5 4.5 8 4.5 12 6.5c4-2 7-2 9-1v13c-2-1-5-1-9 1-4-2-7-2-9-1z"/><path d="M12 6.5v13"/></svg></button>
       <button type="button" class="ai" id="pwb" title="Rellenar con una contraseña guardada" style="display:none"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3m-4 4 3 3m-6-0 2 2"/></svg></button>
@@ -249,6 +251,7 @@ const I = {
   star: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>',
   tab: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18"/></svg>',
   go: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  pen: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg>',
   cmd: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="m5 8 4 4-4 4M12 16h7"/></svg>',
   mask: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 10c3-1 6-1 9 0 3-1 6-1 9 0-1 5-3 7-5 7s-3-2-4-3c-1 1-2 3-4 3s-4-2-5-7z"/></svg>',
   vol: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6"/></svg>',
@@ -324,7 +327,7 @@ function mount(t) {
       t.memT = setTimeout(() => { if (!t.wv || t.url !== u) return; t.wv.executeJavaScript(`(document.body&&document.body.innerText||"").slice(0,20000)`).then(txt => L.remember(u, t.title, txt)).catch(() => {}); }, 2500);
     }
   });
-  wv.addEventListener("did-navigate", e => { wv.classList.toggle("web", !isHome(e.url) && /^(https?|file):/.test(e.url)); if (t === active && document.activeElement === $("#url") && !urlDirty) $("#url").blur(); const prev = t.url; if (hostOf(prev) !== hostOf(e.url)) t.darkOff = false; if (isHome(prev)) t.hlQ = serpQ(prev); else if (!t.hlKeep && normU(e.url) !== normU(prev)) t.hlQ = null; t.hlKeep = false; t.hlq = 0; t.hli = 0; t.url = e.url; t.fav = ""; t.blocked = 0; if (t === active) syncNav(); paintTab(t); record(t); saveSession(); });
+  wv.addEventListener("did-navigate", e => { wv.classList.toggle("web", !isHome(e.url) && /^(https?|file):/.test(e.url)); if (t === active && document.activeElement === $("#url") && !urlDirty) $("#url").blur(); const prev = t.url; if (hostOf(prev) !== hostOf(e.url)) t.darkOff = false; if (isHome(prev)) t.hlQ = serpQ(prev); else if (!t.hlKeep && normU(e.url) !== normU(prev)) t.hlQ = null; t.hlKeep = false; t.hlq = 0; t.hli = 0; t.url = e.url; t.fav = ""; t.blocked = 0; if (t === active) syncNav(); paintTab(t); record(t, ""); saveSession(); });   // el título llega después (page-title-updated): así no se guarda el de la página anterior
   wv.addEventListener("did-navigate-in-page", e => { if (e.isMainFrame) { t.url = e.url; if (t === active) syncNav(); saveSession(); } });
   wv.addEventListener("page-title-updated", e => { t.title = /^(untitled|sin título)?$/i.test(e.title || "") && /\.pdf($|[?#])/i.test(t.url) ? decodeURIComponent(t.url.split(/[?#]/)[0].split("/").pop()) : e.title; paintTab(t); if (t === active) L.title(t.title); record(t); });
   wv.addEventListener("page-favicon-updated", e => { t.fav = (e.favicons || [])[0] || ""; paintTab(t); });
@@ -343,7 +346,7 @@ function mount(t) {
   });
   $("#views").appendChild(wv);
 }
-function record(t) { if (!t.incog && !isHome(t.url) && /^https?:/.test(t.url)) L.visit(t.url, t.title, false, t.hlQ || t.fromQ || undefined); }
+function record(t, title = t.title) { if (!t.incog && !isHome(t.url) && /^https?:/.test(t.url)) L.visit(t.url, title, false, t.hlQ || t.fromQ || undefined); }
 function errorPage(url, msg, code) {
   const offline = String(code) === "-106";
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${offline ? "Sin conexión" : "No se pudo abrir"}</title><style>body{margin:0;height:100vh;display:grid;place-items:center;background:#0b0b0d;color:#e6e4df;font-family:"IBM Plex Sans","Segoe UI",sans-serif}
@@ -753,14 +756,94 @@ function quickCalc(src) {
 
 /* sugerencias: pestañas abiertas, marcadores, historial y búsquedas */
 let sIdx = -1, sItems = [], sSeq = 0, sTm;
+/* buscar dentro de una web desde la barra: escribe «youtube» y pulsa Tab. Y @pestañas, @historial, @marcadores, @subrayados */
+const SITES = [
+  ["YouTube", "youtube.com", "https://www.youtube.com/results?search_query=%s"], ["Wikipedia", "es.wikipedia.org", "https://es.wikipedia.org/w/index.php?search=%s"],
+  ["Wikipedia en inglés", "en.wikipedia.org", "https://en.wikipedia.org/w/index.php?search=%s"], ["GitHub", "github.com", "https://github.com/search?q=%s"],
+  ["Stack Overflow", "stackoverflow.com", "https://stackoverflow.com/search?q=%s"], ["MDN", "developer.mozilla.org", "https://developer.mozilla.org/es/search?q=%s"],
+  ["Amazon", "amazon.es", "https://www.amazon.es/s?k=%s"], ["Reddit", "reddit.com", "https://www.reddit.com/search/?q=%s"],
+  ["RAE", "dle.rae.es", "https://dle.rae.es/%s"], ["WordReference", "wordreference.com", "https://www.wordreference.com/es/en/translation.asp?spen=%s"],
+  ["IMDb", "imdb.com", "https://www.imdb.com/find/?q=%s"], ["FilmAffinity", "filmaffinity.com", "https://www.filmaffinity.com/es/search.php?stext=%s"],
+  ["X", "x.com", "https://x.com/search?q=%s"], ["Twitter", "twitter.com", "https://x.com/search?q=%s"], ["Instagram", "instagram.com", "https://www.instagram.com/explore/search/keyword/?q=%s"],
+  ["TikTok", "tiktok.com", "https://www.tiktok.com/search?q=%s"], ["Spotify", "open.spotify.com", "https://open.spotify.com/search/%s"], ["Twitch", "twitch.tv", "https://www.twitch.tv/search?term=%s"],
+  ["Wallapop", "es.wallapop.com", "https://es.wallapop.com/app/search?keywords=%s"], ["Vinted", "vinted.es", "https://www.vinted.es/catalog?search_text=%s"],
+  ["AliExpress", "aliexpress.com", "https://es.aliexpress.com/w/wholesale-%s.html"], ["PcComponentes", "pccomponentes.com", "https://www.pccomponentes.com/buscar/?query=%s"],
+  ["npm", "npmjs.com", "https://www.npmjs.com/search?q=%s"], ["PyPI", "pypi.org", "https://pypi.org/search/?q=%s"], ["arXiv", "arxiv.org", "https://arxiv.org/search/?searchtype=all&query=%s"],
+  ["Wolfram Alpha", "wolframalpha.com", "https://www.wolframalpha.com/input?i=%s"], ["Google", "google.com", "https://www.google.com/search?q=%s"], ["Google Maps", "maps.google.com", "https://www.google.com/maps/search/%s"],
+  ["Google Académico", "scholar.google.com", "https://scholar.google.com/scholar?q=%s"], ["Traductor de Google", "translate.google.com", "https://translate.google.com/?sl=auto&tl=es&text=%s"],
+  ["DeepL", "deepl.com", "https://www.deepl.com/translator#auto/es/%s"], ["Bing", "bing.com", "https://www.bing.com/search?q=%s"],
+  ["DuckDuckGo", "duckduckgo.com", "https://duckduckgo.com/?q=%s"], ["Brave Search", "search.brave.com", "https://search.brave.com/search?q=%s"],
+];
+function allSites() {
+  const own = [];
+  for (const line of String(S.customBangs || "").split(/\n/)) { const m = line.trim().match(/^!\S+\s+(https?:\/\/\S+)$/i); if (m) { const h = hostOf(m[1]); if (h) own.push([h, h, m[1].includes("%s") ? m[1] : m[1] + "%s"]); } }
+  return own.concat(SITES);
+}
+function siteFor(q) {
+  const n = q.toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/$/, "");
+  if (n.length < 2 || /\s/.test(n)) return null;
+  const list = allSites();
+  return list.find(([name, host]) => host === n || name.toLowerCase().replace(/\s/g, "") === n)
+    || (n.length >= 3 ? list.find(([name, host]) => host.startsWith(n) || host.replace(/^[a-z]{2}\./, "").startsWith(n) || name.toLowerCase().replace(/\s/g, "").startsWith(n)) : null);
+}
+let siteMode = null;
+function enterSite(site) {
+  siteMode = site; $("#scope").textContent = site[0]; $("#scope").classList.add("on");
+  $("#url").value = ""; $("#url").placeholder = "Buscar en " + site[0]; closeSugg(); $("#url").focus();
+}
+function exitSite() { siteMode = null; $("#scope").classList.remove("on"); $("#url").placeholder = "Busca o escribe una dirección"; }
+const siteURL = (site, q) => q ? site[2].replace("%s", encodeURIComponent(q)) : "https://" + site[1].replace(/^maps\.google\.com$/, "www.google.com/maps");
+const SCOPES = [
+  { k: "pestañas", alt: ["tabs", "pestanas"], d: "en tus pestañas abiertas" },
+  { k: "historial", alt: ["history"], d: "en lo que has visitado" },
+  { k: "marcadores", alt: ["bookmarks", "favoritos"], d: "en tus marcadores" },
+  { k: "subrayados", alt: ["marks"], d: "en lo que has subrayado" },
+];
+async function scopeSugg(q, my) {
+  const m = q.match(/^@(\S*)(\s+)?(.*)$/), w = (m[1] || "").toLowerCase();
+  const sc = w && SCOPES.find(s => [s.k, ...s.alt].some(k => k.startsWith(w)));
+  if (!m[2] || !sc) {
+    return SCOPES.filter(s => !w || [s.k, ...s.alt].some(k => k.startsWith(w))).map(s => ({ k: "scope", t: "@" + s.k, u: "busca " + s.d, act: () => { $("#url").value = "@" + s.k + " "; $("#url").focus(); loadSugg(); } }));
+  }
+  const n = (m[3] || "").toLowerCase().trim(), has = x => !n || x.toLowerCase().includes(n), out = [];
+  if (sc.k === "pestañas") tabs.filter(x => has((x.title || "") + " " + (x.url || ""))).slice(0, 8).forEach(x => out.push({ k: "tab", t: x.title || x.url, u: x === active ? "pestaña actual" : "cambiar a esta pestaña", img: favURL(x.url), act: () => select(x) }));
+  if (sc.k === "marcadores") BM.filter(b => has((b.title || "") + " " + b.url)).slice(0, 8).forEach(b => out.push({ k: "star", t: b.title || b.url, u: b.url.replace(/^https?:\/\/(www\.)?/, ""), img: favURL(b.url), act: () => go(b.url) }));
+  if (sc.k === "historial" && !active.incog) {
+    const hist = (await L.get("history").catch(() => [])) || []; if (my !== sSeq) return null;
+    const seen = new Set();
+    for (const h of hist) { if (out.length >= 8) break; if (has((h.title || "") + " " + h.url) && !seen.has(h.url)) { seen.add(h.url); out.push({ k: "hist", t: h.title || h.url, u: h.url.replace(/^https?:\/\/(www\.)?/, ""), img: favURL(h.url), act: () => go(h.url) }); } }
+  }
+  if (sc.k === "subrayados") {
+    const ms = (await L.get("marks").catch(() => [])) || []; if (my !== sSeq) return null;
+    ms.slice().reverse().filter(x => has(x.text + " " + (x.title || ""))).slice(0, 8).forEach(x => out.push({ k: "mark", t: x.text.slice(0, 120), u: x.title || hostOf(x.url), act: () => go(x.url) }));
+  }
+  if (!out.length) out.push({ k: "scope", t: "Nada " + sc.d.replace(/^en /, "en ") + (n ? " con «" + m[3].trim() + "»" : ""), u: "", act: () => {} });
+  return out;
+}
 function closeSugg() { $("#sugg").classList.remove("on"); $("#addr").classList.remove("open"); sIdx = -1; sItems = []; }
 async function loadSugg() {
   const q = $("#url").value.trim(), my = ++sSeq;
+  if (siteMode) {
+    const site = siteMode;
+    if (!q) { closeSugg(); return; }
+    paintSugg([{ k: "search", t: q, u: "en " + site[0], act: () => { exitSite(); go(siteURL(site, q)); } }]);
+    if (S.suggest === false || active.incog) return;
+    try {
+      const r = await L.fetch("https://api.bing.com/osjson.aspx?query=" + encodeURIComponent(q) + "&market=es-ES");
+      if (my !== sSeq || siteMode !== site) return;
+      const sug = JSON.parse(r.text)[1].filter(x => x.toLowerCase() !== q.toLowerCase()).slice(0, 5).map(x => ({ k: "search", t: x, u: "en " + site[0], act: () => { exitSite(); go(siteURL(site, x)); } }));
+      paintSugg([sItems[0] || { k: "search", t: q, u: "en " + site[0], act: () => { exitSite(); go(siteURL(site, q)); } }, ...sug]);
+    } catch {}
+    return;
+  }
   if (!q) { closeSugg(); return; }
+  if (q.startsWith("@")) { const r = await scopeSugg($("#url").value.trimStart(), my); if (r && my === sSeq) paintSugg(r); return; }
   const n = q.toLowerCase(), out = [];
   const qc = quickCalc(q);
   if (qc != null) out.push({ k: "calc", t: "= " + qc, u: "copiar resultado", act: () => { L.copy(qc.replace(/\./g, "")); toast("Resultado copiado: " + qc); } });
   out.push(looksUrl(q) && !/\s/.test(q) ? { k: "go", t: q, u: "", act: () => go(q) } : { k: "search", t: q, u: "buscar con limbo", act: () => go(q) });
+  const site = siteFor(q);
+  if (site) out.push({ k: "site", t: "Buscar en " + site[0], u: "<kbd>Tab</kbd>", html: true, act: () => enterSite(site) });
   tabs.filter(x => x !== active && ((x.title || "").toLowerCase().includes(n) || (x.url || "").toLowerCase().includes(n))).slice(0, 2).forEach(x => out.push({ k: "tab", t: x.title || x.url, u: "cambiar a esta pestaña", img: favURL(x.url), act: () => select(x) }));
   BM.filter(b => (b.title || "").toLowerCase().includes(n) || b.url.toLowerCase().includes(n)).slice(0, 2).forEach(b => out.push({ k: "star", t: b.title || b.url, u: b.url.replace(/^https?:\/\/(www\.)?/, ""), img: favURL(b.url), act: () => go(b.url) }));
   if (S.history !== false && !active.incog) {
@@ -780,26 +863,34 @@ async function loadSugg() {
     const s = JSON.parse(r.text)[1].filter(x => x.toLowerCase() !== n).slice(0, 5);
     const at = out.findIndex(o => o.k !== "search" && o.k !== "go");
     const sug = s.map(x => ({ k: "search", t: x, u: "", act: () => go(x) }));
-    paintSugg(at < 0 ? [...out, ...sug] : [out[0], ...sug.slice(0, 4), ...out.slice(1)]);
+    const head = out[1] && out[1].k === "site" ? 2 : 1;
+    paintSugg(at < 0 ? [...out, ...sug] : [...out.slice(0, head), ...sug.slice(0, 4), ...out.slice(head)]);
   } catch {}
 }
 function paintSugg(list) {
   sItems = list; sIdx = -1;
   const box = $("#sugg");
-  box.innerHTML = list.map((o, i) => `<div data-i="${i}">${o.img ? `<img src="${esc(o.img)}" onerror="this.outerHTML='${o.k === "star" ? "★" : "·"}'">` : o.k === "calc" ? I.calc : o.k === "go" ? I.go : o.k === "tab" ? I.tab : o.k === "hist" ? I.clock : I.search}<span class="t">${esc(o.t)}</span><span class="u">${esc(o.u)}</span>${o.k === "tab" ? `<span class="k">pestaña</span>` : o.k === "star" ? `<span class="k">marcador</span>` : ""}</div>`).join("");
+  box.innerHTML = list.map((o, i) => `<div data-i="${i}">${o.img ? `<img src="${esc(o.img)}" onerror="this.outerHTML='${o.k === "star" ? "★" : "·"}'">` : o.k === "calc" ? I.calc : o.k === "go" ? I.go : o.k === "tab" ? I.tab : o.k === "hist" ? I.clock : o.k === "scope" ? I.cmd : o.k === "mark" ? I.pen : I.search}<span class="t">${esc(o.t)}</span><span class="u">${o.html ? o.u : esc(o.u)}</span>${o.k === "tab" ? `<span class="k">pestaña</span>` : o.k === "star" ? `<span class="k">marcador</span>` : ""}</div>`).join("");
   box.classList.toggle("on", list.length > 0); $("#addr").classList.toggle("open", list.length > 0);
 }
 $("#sugg").addEventListener("mousedown", e => { e.preventDefault(); const d = e.target.closest("[data-i]"); if (d) { const o = sItems[+d.dataset.i]; closeSugg(); o.act(); } });
 $("#url").addEventListener("input", () => { clearTimeout(sTm); sTm = setTimeout(loadSugg, 90); });
 $("#url").addEventListener("keydown", e => {
+  if (e.key === "Tab" && !e.shiftKey && !e.ctrlKey && !e.altKey) {
+    const v = $("#url").value.trim();
+    if (!siteMode && v && !v.startsWith("@")) { const site = siteFor(v); if (site) { e.preventDefault(); enterSite(site); return; } }
+    if (v.startsWith("@") && !/\s/.test(v)) { const w = v.slice(1).toLowerCase(), sc = SCOPES.find(x => [x.k, ...x.alt].some(k => k.startsWith(w))); if (sc) { e.preventDefault(); $("#url").value = "@" + sc.k + " "; loadSugg(); return; } }
+  }
+  if (e.key === "Backspace" && siteMode && !$("#url").value) { e.preventDefault(); exitSite(); closeSugg(); return; }
+  if (e.key === "Escape" && siteMode) { exitSite(); closeSugg(); return; }
   if (e.key === "Escape") { if ($("#sugg").classList.contains("on")) closeSugg(); else { $("#url").value = shown(active); active.wv && active.wv.focus(); } return; }
   if (!sItems.length) return;
   if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); sIdx = (sIdx + (e.key === "ArrowDown" ? 1 : -1) + sItems.length) % sItems.length; $$("#sugg [data-i]").forEach((d, i) => d.classList.toggle("on", i === sIdx)); }
   if (e.key === "Enter" && e.altKey) { e.preventDefault(); const v = $("#url").value; closeSugg(); newTab(resolve(v)); }
 });
-$("#addr").onsubmit = e => { e.preventDefault(); if (sIdx >= 0 && sItems[sIdx]) { const o = sItems[sIdx]; closeSugg(); o.act(); } else go($("#url").value); };
+$("#addr").onsubmit = e => { e.preventDefault(); if (sIdx >= 0 && sItems[sIdx]) { const o = sItems[sIdx]; closeSugg(); o.act(); } else if (siteMode) { const site = siteMode, q = $("#url").value.trim(); exitSite(); closeSugg(); go(siteURL(site, q)); } else if (/^@\S+\s/.test($("#url").value) && sItems.length && sItems[0].k !== "scope") { const o = sItems[0]; closeSugg(); o.act(); } else go($("#url").value); };
 $("#url").addEventListener("focus", () => setTimeout(() => $("#url").select(), 0));
-$("#url").addEventListener("blur", () => setTimeout(closeSugg, 150));
+$("#url").addEventListener("blur", () => setTimeout(() => { closeSugg(); if (siteMode && document.activeElement !== $("#url")) { exitSite(); $("#url").value = shown(active); } }, 150));
 $("#bBack").onclick = () => active.wv && active.wv.goBack();
 $("#bFwd").onclick = () => active.wv && active.wv.goForward();
 $("#bReload").onclick = () => active.wv && (active.loading ? active.wv.stop() : active.wv.reload());
