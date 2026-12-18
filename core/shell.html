@@ -982,12 +982,14 @@ function mainMenu(x, y) {
   popMenu([
     ["Nueva pestaña", "Ctrl T", () => run("new-tab")], ["Nueva pestaña de incógnito", "Ctrl Mayús N", () => run("incognito")], ["Reabrir pestaña cerrada", "Ctrl Mayús T", () => run("reopen")],
     null,
-    ["Historial", "Ctrl H", () => run("history")], ["Marcadores", "Ctrl Mayús O", () => run("bookmarks")], ["Subrayados", "", () => run("marks")], ["Páginas vigiladas", "", () => run("watches")], ["Novedades", "", () => openInternal("novedades")], ["Descargas", "Ctrl J", () => run("downloads")],
+    ["Historial", "Ctrl H", () => run("history")], ["Marcadores", "Ctrl Mayús O", () => run("bookmarks")], ["Subrayados", "", () => run("marks")], ["Webs que sigo", "", () => run("following")], ["Páginas vigiladas", "", () => run("watches")], ["Descargas", "Ctrl J", () => run("downloads")],
     null,
-    ["Buscar en la página", "Ctrl F", () => run("find")], ["Modo lectura", "F9", () => run("reader")], ["Traducir página", "", () => run("translate")], ["Recortar una captura", "Ctrl Mayús S", () => run("capture-area")], ["Guardar como PDF", "", () => run("pdf")], ["Imprimir", "Ctrl P", () => run("print")],
+    [P.on ? "Cerrar el panel lateral" : "Panel lateral y notas", "Ctrl Mayús E", () => run("panel")],
+    null,
+    ["Buscar en la página", "Ctrl F", () => run("find")], ["Modo lectura", "F9", () => run("reader")], ["Traducir página", "", () => run("translate")], ["Recortar una captura", "Ctrl Mayús S", () => run("capture-area")], ["Copiar el texto de una zona", "Ctrl Mayús X", () => run("capture-text")], ["Guardar como PDF", "", () => run("pdf")], ["Imprimir", "Ctrl P", () => run("print")],
     [split ? "Salir de la vista dividida" : "Vista dividida", "", () => run("split")], ["Pantalla completa", "F11", () => run("fullscreen")],
     null,
-    ["Paleta de comandos", "Ctrl K", () => run("palette")], ["Ajustes", "Ctrl ,", () => run("settings")], ["Acerca de Limbo", "", () => run("about")],
+    ["Paleta de comandos", "Ctrl K", () => run("palette")], ["Ajustes", "Ctrl ,", () => run("settings")], ["Novedades", "", () => openInternal("novedades")], ["Acerca de Limbo", "", () => run("about")],
   ], x, y);
 }
 
