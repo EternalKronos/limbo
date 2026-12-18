@@ -445,7 +445,7 @@ async function renderWeb(my) {
   main.innerHTML = `<div id="answers"></div><div id="res">${skel(6)}</div>`;
   const ansP = runAnswers(cur.q, $("#answers"));
   // dudas de programación: respuesta aceptada de Stack Overflow
-  if (looksCode(cur.q) || cur.f.lens === "code") ansP.then(had => had ? null : stackAnswer(cur.q)).then(so => {
+  if ((looksCode(cur.q) && !/^[\s\d.,+\-*/^()×÷√π!²³%=_]*$|^[\s\d.,+\-*/^()×÷√π!²³%=_ixyz]*$|^\s*(log|ln|sin|cos|tan|sen|sqrt|ra[ií]z)/i.test(cur.q)) || cur.f.lens === "code") ansP.then(had => had ? null : stackAnswer(cur.q)).then(so => {
     if (!so || stale(my)) return;
     const box = document.createElement("div"); $("#answers").appendChild(box);
     box.innerHTML = `<div class="ans"><div class="lbl"><span>${esc(so.site === "stackoverflow" ? "stack overflow" : "stack overflow en español")} · respuesta aceptada · ▲ ${so.score}</span><span>${so.tags.slice(0, 4).map(esc).join(" · ")}</span></div>

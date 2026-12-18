@@ -6,8 +6,21 @@ const num = s => { s = String(s).trim().replace(/\s/g, ""); if (/^\d{1,3}(\.\d{3
 const fmt = (n, d = 10) => { if (!isFinite(n)) return String(n); const a = Math.abs(n); if (a !== 0 && (a >= 1e15 || a < 1e-6)) return n.toExponential(6).replace(/\.?0+e/, "e").replace(".", ","); return Number(n.toPrecision(d)).toLocaleString("es-ES", { maximumFractionDigits: 10 }); };
 
 /* ---------- calculadora (también sirve para graficar y resolver ecuaciones) ---------- */
+// log en otra base: log2(8), log_3(81), log en base 2 de 8, logaritmo de 8 en base 2 → (ln(x)/ln(b))
+function logBase(s) {
+  s = s.replace(/\blog(?:aritmo)?\s+(?:en\s+)?base\s+([\d.,]+)\s+de\s+([\d.,]+)/g, "(ln($2)/ln($1))").replace(/\blog(?:aritmo)?\s+de\s+([\d.,]+)\s+en\s+base\s+([\d.,]+)/g, "(ln($1)/ln($2))");
+  for (let k = 0; k < 6; k++) {
+    const m = s.match(/\blog_?(\d+(?:[.,]\d+)?)\s*(\(|[\d.,]+)/); if (!m) break;
+    const st = m.index, b = m[1];
+    if (m[2] !== "(") { s = s.slice(0, st) + `(ln(${m[2]})/ln(${b}))` + s.slice(st + m[0].length); continue; }
+    let d = 0, j = st + m[0].length - 1; for (; j < s.length; j++) { if (s[j] === "(") d++; else if (s[j] === ")" && !--d) break; }
+    if (j >= s.length) break;
+    s = s.slice(0, st) + `(ln(${s.slice(st + m[0].length, j)})/ln(${b}))` + s.slice(j + 1);
+  }
+  return s;
+}
 function prep(expr) {
-  return expr.toLowerCase().replace(/×|·/g, "*").replace(/÷|:/g, "/").replace(/π/g, "pi").replace(/√/g, "sqrt").replace(/²/g, "^2").replace(/³/g, "^3")
+  return logBase(expr.toLowerCase()).replace(/×|·/g, "*").replace(/÷|:/g, "/").replace(/π/g, "pi").replace(/√/g, "sqrt").replace(/²/g, "^2").replace(/³/g, "^3")
     .replace(/(\d+(?:[.,]\d+)?)\s*(?:%|por\s*ciento)\s+de(?:l)?\s+/g, "($1/100)*")
     .replace(/(\d+(?:[.,]\d+)?)\s*([+\-])\s*(\d+(?:[.,]\d+)?)\s*%(?!\s*\d)/g, "$1*(1$2$3/100)")
     .replace(/raiz(\s*cuadrada)?(\s*de)?/g, "sqrt").replace(/\bmod\b/g, "%").replace(/(\d),(\d)/g, "$1.$2").replace(/\*\*/g, "^")
@@ -54,8 +67,8 @@ function calc(expr) { return compile(expr)({}); }
 const looksMath = q => {
   const s = q.replace(/^(calcula(r)?|cu[aá]nto es|resultado de)\s+/i, "").trim();
   if (!/\d/.test(s) && !/^(pi|π)$/i.test(s)) return null;
-  if (!/^[\d\s.,+\-*/^%()×÷π√!e²³]+$|^.*\b(sqrt|raiz|sin|cos|tan|sen|log|ln|abs|pi)\b.*$|^[\d.,]+\s*(%|por ?ciento)\s+de(l)?\s+[\d.,]+$/i.test(s)) return null;
-  if (!/[+\-*/^%×÷√!²³]|\b(sqrt|raiz|sin|cos|tan|sen|log|ln|abs)\b|por ?ciento/i.test(s.replace(/^-/, ""))) return null;
+  if (!/^[\d\s.,+\-*/^%()×÷π√!e²³]+$|^.*\b(sqrt|raiz|sin|cos|tan|sen|log\d*|log_\d+|logaritmo|ln|abs|pi)\b.*$|^[\d.,]+\s*(%|por ?ciento)\s+de(l)?\s+[\d.,]+$/i.test(s)) return null;
+  if (!/[+\-*/^%×÷√!²³]|\b(sqrt|raiz|sin|cos|tan|sen|log\d*|log_\d+|logaritmo|ln|abs)\b|por ?ciento/i.test(s.replace(/^-/, ""))) return null;
   if (/^\d{1,2}[\/\-]\d{1,2}([\/\-]\d{2,4})?$/.test(s)) return null; // fechas
   try { const v = calc(s); return isFinite(v) ? { s, v } : null; } catch { return null; }
 };
