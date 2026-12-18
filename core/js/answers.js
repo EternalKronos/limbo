@@ -1210,7 +1210,7 @@ const ANSWERS = [
     if (/^(formulario|f[oó]rmulas)( de f[ií]sica)?$|^(physics )?formulas?( sheet)?$|^f[oó]rmulas f[ií]sica$/i.test(t)) return { f: null };
     const pre = t.match(/^(?:f[oó]rmula(?: de(?:l| la| los| las)?)?|calcular(?: el| la| los| las)?|calculadora(?: de(?:l| la)?)?|formula for|calculate(?: the)?)\s+(.+)$/i) || t.match(/^(.+?)\s+(?:f[oó]rmula|formula)$/i);
     if (pre) { const f = FS.find(pre[1]); return f ? { f } : null; }
-    const f = FS.find(t); if (f && /(ley|law|stokes|upthrust|empuje|arqu[ií]medes|archimedes|arco|arc length|sector|young|modulus|centr[ií]pet|cin[eé]tica|potencial|kinetic|potential|resistividad|resistivity|refracci|refractive|cr[ií]tico|critical|interna|internal|electromotriz|emf|gravitaci|=|momentum|momento lineal|fot[oó]n|photon|hooke|snell|coulomb|ohm)/i.test(t)) return { f };
+    const f = FS.find(t); if (f && /(ley|law|kepler|orbital|campo gravitatorio|gravitational field|progresi[oó]n|sequence|series|stokes|upthrust|empuje|arqu[ií]medes|archimedes|arco|arc length|sector|young|modulus|centr[ií]pet|cin[eé]tica|potencial|kinetic|potential|resistividad|resistivity|refracci|refractive|cr[ií]tico|critical|interna|internal|electromotriz|emf|gravitaci|=|momentum|momento lineal|fot[oó]n|photon|hooke|snell|coulomb|ohm)/i.test(t)) return { f };
     return null;
   }, run: (m, el) => {
     const FS = window.FORMULAS, groups = [...new Set(FS.F.map(f => f.g))];
@@ -1241,7 +1241,7 @@ const ANSWERS = [
         }
         const k = empty[0], [, s, d, u] = f.v.find(x => x[0] === k), sy = s.startsWith("<") || s.length > 2 ? s : `<i>${s}</i>`, r = FS.ev(f.ast[k], vals);
         let Hh = line("despejando " + esc(d) + ":", `${sy} = ${FS.H(f.ast[k], f.sym)}`) + line("sustituyendo:", `${sy} = ${FS.H(f.ast[k], f.sym, vals)}`);
-        Hh += Number.isFinite(r) ? line("", `${sy} = ${FS.num(r)}${u ? (u === "°" ? "" : " ") + esc(u) : ""}`, true) : line("", "no tiene solución con esos datos" + (/asin/.test(f.s[k]) ? " (el seno saldría mayor que 1: no hay refracción, hay reflexión total)" : ""), true);
+        Hh += Number.isFinite(r) ? line("", `${sy} = ${FS.num(r)}${u ? (u === "°" ? "" : " ") + esc(u) : ""}${u === "s" && r >= 120 ? ` <span style="color:var(--dim);font-size:.7em">(≈ ${r >= 7200 ? FS.num(Math.round(r / 360) / 10) + " h" : FS.num(Math.round(r / 6) / 10) + " min"})</span>` : u === "m" && r >= 1e4 ? ` <span style="color:var(--dim);font-size:.7em">(≈ ${FS.num(Math.round(r / 100) / 10)} km)</span>` : ""}`, true) : line("", "no tiene solución con esos datos" + (/asin/.test(f.s[k]) ? " (el seno saldría mayor que 1: no hay refracción, hay reflexión total)" : ""), true);
         o.innerHTML = Hh; const inp = $(`input[data-k=${k}]`, box); if (inp) inp.classList.add("calc");
       };
       box.oninput = calc; calc();

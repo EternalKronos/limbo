@@ -10,7 +10,7 @@
       if (k === "(") { const e = add(); next(); return e; }
       if (k === "-") return { o: "neg", a: pow() };
       if (/^\d/.test(k)) return { o: "n", v: +k };
-      if (["sqrt", "sin", "cos", "tan", "asin", "acos", "atan"].includes(k)) { next(); const e = add(); next(); return { o: "f", f: k, a: e }; }
+      if (["sqrt", "sin", "cos", "tan", "asin", "acos", "atan", "ln"].includes(k)) { next(); const e = add(); next(); return { o: "f", f: k, a: e }; }
       if (k === "pi") return { o: "pi" };
       return { o: "v", v: k };
     };
@@ -25,12 +25,12 @@
       case "n": return n.v; case "pi": return Math.PI; case "v": return val[n.v]; case "neg": return -ev(n.a, val);
       case "+": return ev(n.a, val) + ev(n.b, val); case "-": return ev(n.a, val) - ev(n.b, val);
       case "*": return ev(n.a, val) * ev(n.b, val); case "/": return ev(n.a, val) / ev(n.b, val); case "^": return Math.pow(ev(n.a, val), ev(n.b, val));
-      case "f": { const x = ev(n.a, val); return { sqrt: Math.sqrt(x), sin: Math.sin(x * D), cos: Math.cos(x * D), tan: Math.tan(x * D), asin: Math.asin(x) / D, acos: Math.acos(x) / D, atan: Math.atan(x) / D }[n.f]; }
+      case "f": { const x = ev(n.a, val); return { sqrt: Math.sqrt(x), sin: Math.sin(x * D), cos: Math.cos(x * D), tan: Math.tan(x * D), asin: Math.asin(x) / D, acos: Math.acos(x) / D, atan: Math.atan(x) / D, ln: Math.log(x) }[n.f]; }
     }
   }
   // ---------- dibujo en HTML (fracciones de verdad, exponentes arriba) ----------
   const fr = (a, b) => `<span class="mf"><span>${a}</span><span>${b}</span></span>`;
-  const FN = { sin: "sen", cos: "cos", tan: "tg", asin: "arcsen", acos: "arccos", atan: "arctg" };
+  const FN = { sin: "sen", cos: "cos", tan: "tg", asin: "arcsen", acos: "arccos", atan: "arctg", ln: "ln" };
   function H(n, sym, val) {
     const atom = x => x.o === "n" || x.o === "v" || x.o === "pi" || x.o === "f" && x.f === "sqrt";
     const P = x => `(${H(x, sym, val)})`;
@@ -48,7 +48,7 @@
         return side(n.a) + " · " + side(n.b);
       }
       case "/": return fr(H(n.a, sym, val), H(n.b, sym, val));
-      case "^": return (atom(n.a) && !(val && n.a.o === "v" && val[n.a.v] < 0) && n.a.o !== "f" ? H(n.a, sym, val) : P(n.a)) + "<sup>" + (n.b.o === "n" ? num(n.b.v) : H(n.b, sym, val)) + "</sup>";
+      case "^": return (atom(n.a) && !(val && n.a.o === "v" && (val[n.a.v] < 0 || /×/.test(num(val[n.a.v])))) && n.a.o !== "f" ? H(n.a, sym, val) : P(n.a)) + "<sup>" + (n.b.o === "n" ? num(n.b.v) : H(n.b, sym, val)) + "</sup>";
       case "f": if (n.f === "sqrt") { const inn = H(n.a, sym, val); return `<span class="rad${inn.includes('class="mf"') ? " rdB" : ""}"><span class="rdS">√</span><span class="rdI">${inn}</span></span>`; }
         // en la sustitución, los ángulos se escriben en grados: sen 30°
         if (val && n.a.o === "v" && /^(sin|cos|tan)$/.test(n.f)) return FN[n.f] + "&#8196;" + num(val[n.a.v]) + "°";
@@ -82,6 +82,9 @@
     G("Aceleración centrípeta", "Movimiento circular y gravitación", [["a", "a", "aceleración centrípeta", "m/s²"], ["v", "v", "velocidad", "m/s"], ["r", "r", "radio", "m"]], { a: "v^2/r", v: "sqrt(a*r)", r: "v^2/a" }, ["aceleración centrípeta", "centripetal acceleration", "aceleración normal"]),
     G("Fuerza centrípeta", "Movimiento circular y gravitación", [["F", "F", "fuerza centrípeta", "N"], ["m", "m", "masa", "kg"], ["v", "v", "velocidad", "m/s"], ["r", "r", "radio", "m"]], { F: "m*v^2/r", m: "F*r/v^2", v: "sqrt(F*r/m)", r: "m*v^2/F" }, ["fuerza centrípeta", "centripetal force"]),
     G("Ley de gravitación universal", "Movimiento circular y gravitación", [["F", "F", "fuerza", "N"], ["G", "G", "constante de gravitación", "N m²/kg²", "6,674e-11"], ["M", "M", "masa 1", "kg"], ["m", "m", "masa 2", "kg"], ["r", "r", "distancia entre centros", "m"]], { F: "G*M*m/r^2", M: "F*r^2/(G*m)", m: "F*r^2/(G*M)", r: "sqrt(G*M*m/F)", G: "F*r^2/(M*m)" }, ["ley de gravitación universal", "gravitación universal", "ley de la gravitación universal", "newton's law of gravitation", "fuerza gravitatoria"]),
+    G("Campo gravitatorio", "Movimiento circular y gravitación", [["g", "g", "intensidad del campo", "N/kg"], ["G", "G", "constante de gravitación", "N m²/kg²", "6,674e-11"], ["M", "M", "masa del planeta", "kg"], ["r", "r", "distancia al centro", "m"]], { g: "G*M/r^2", M: "g*r^2/G", r: "sqrt(G*M/g)", G: "g*r^2/M" }, ["campo gravitatorio", "intensidad del campo gravitatorio", "gravitational field strength", "gravedad en un planeta"]),
+    G("Velocidad orbital", "Movimiento circular y gravitación", [["v", "v", "velocidad orbital", "m/s"], ["G", "G", "constante de gravitación", "N m²/kg²", "6,674e-11"], ["M", "M", "masa del planeta", "kg"], ["r", "r", "radio de la órbita", "m"]], { v: "sqrt(G*M/r)", M: "v^2*r/G", r: "G*M/v^2", G: "v^2*r/M" }, ["velocidad orbital", "orbital speed", "orbital velocity", "velocidad de un satélite"]),
+    G("Tercera ley de Kepler", "Movimiento circular y gravitación", [["T", "T", "periodo", "s"], ["G", "G", "constante de gravitación", "N m²/kg²", "6,674e-11"], ["M", "M", "masa central", "kg"], ["r", "r", "radio de la órbita", "m"]], { T: "2*pi*sqrt(r^3/(G*M))", r: "(G*M*T^2/(4*pi^2))^(1/3)", M: "4*pi^2*r^3/(G*T^2)", G: "4*pi^2*r^3/(M*T^2)" }, ["tercera ley de kepler", "ley de kepler", "kepler's third law", "periodo orbital"]),
     G("Energía cinética", "Energía, trabajo y potencia", [["Ek", "E<sub>c</sub>", "energía cinética", "J"], ["m", "m", "masa", "kg"], ["v", "v", "velocidad", "m/s"]], { Ek: "1/2*m*v^2", m: "2*Ek/v^2", v: "sqrt(2*Ek/m)" }, ["energía cinética", "kinetic energy", "ec"]),
     G("Energía potencial gravitatoria", "Energía, trabajo y potencia", [["Ep", "E<sub>p</sub>", "energía potencial", "J"], ["m", "m", "masa", "kg"], g98, ["h", "h", "altura", "m"]], { Ep: "m*g*h", m: "Ep/(g*h)", g: "Ep/(m*h)", h: "Ep/(m*g)" }, ["energía potencial", "energía potencial gravitatoria", "gravitational potential energy", "potential energy", "ep"]),
     G("Energía potencial elástica", "Energía, trabajo y potencia", [["Ee", "E<sub>e</sub>", "energía elástica", "J"], ["k", "k", "constante elástica", "N/m"], ["x", "x", "alargamiento", "m"]], { Ee: "1/2*k*x^2", k: "2*Ee/x^2", x: "sqrt(2*Ee/k)" }, ["energía potencial elástica", "energía elástica", "elastic potential energy", "elastic strain energy"]),
@@ -106,6 +109,10 @@
     G("Longitud de arco", "Matemáticas: arcos, sectores y triángulos", [["s", "s", "longitud de arco", ""], ["r", "r", "radio", ""], ["th", "θ", "ángulo en radianes", "rad"]], { s: "r*th", r: "s/th", th: "s/r" }, ["longitud de arco", "longitud de un arco", "arc length", "longitud del arco"]),
     G("Área de un sector circular", "Matemáticas: arcos, sectores y triángulos", [["A", "A", "área del sector", ""], ["r", "r", "radio", ""], ["th", "θ", "ángulo en radianes", "rad"]], { A: "1/2*r^2*th", r: "sqrt(2*A/th)", th: "2*A/r^2" }, ["área de un sector", "área del sector", "área del sector circular", "sector area", "area of a sector"]),
     G("Área de un triángulo (½ab sen C)", "Matemáticas: arcos, sectores y triángulos", [["S", "S", "área", ""], ["a", "a", "lado", ""], ["b", "b", "lado", ""], ["C", "C", "ángulo entre a y b", "°"]], { S: "1/2*a*b*sin(C)", a: "2*S/(b*sin(C))", b: "2*S/(a*sin(C))", C: "asin(2*S/(a*b))" }, ["área de un triángulo con trigonometría", "area of a triangle", "½ab sin c", "1/2 ab sin c"]),
+    G("Progresión aritmética: término general", "Matemáticas: progresiones", [["an", "a<sub>n</sub>", "término n", ""], ["a1", "a<sub>1</sub>", "primer término", ""], ["n", "n", "posición", ""], ["d", "d", "diferencia", ""]], { an: "a1+(n-1)*d", a1: "an-(n-1)*d", n: "(an-a1)/d+1", d: "(an-a1)/(n-1)" }, ["progresión aritmética", "progresion aritmetica", "arithmetic sequence", "término general de una progresión aritmética"]),
+    G("Progresión aritmética: suma", "Matemáticas: progresiones", [["S", "S<sub>n</sub>", "suma de n términos", ""], ["n", "n", "número de términos", ""], ["a1", "a<sub>1</sub>", "primer término", ""], ["an", "a<sub>n</sub>", "último término", ""]], { S: "n*(a1+an)/2", n: "2*S/(a1+an)", a1: "2*S/n-an", an: "2*S/n-a1" }, ["suma de una progresión aritmética", "arithmetic series", "suma progresión aritmética"]),
+    G("Progresión geométrica: término general", "Matemáticas: progresiones", [["an", "a<sub>n</sub>", "término n", ""], ["a1", "a<sub>1</sub>", "primer término", ""], ["r", "r", "razón", ""], ["n", "n", "posición", ""]], { an: "a1*r^(n-1)", a1: "an/r^(n-1)", r: "(an/a1)^(1/(n-1))", n: "1+ln(an/a1)/ln(r)" }, ["progresión geométrica", "progresion geometrica", "geometric sequence", "término general de una progresión geométrica"]),
+    G("Progresión geométrica: suma", "Matemáticas: progresiones", [["S", "S<sub>n</sub>", "suma de n términos", ""], ["a1", "a<sub>1</sub>", "primer término", ""], ["r", "r", "razón (≠ 1)", ""], ["n", "n", "número de términos", ""]], { S: "a1*(r^n-1)/(r-1)", a1: "S*(r-1)/(r^n-1)", n: "ln(S*(r-1)/a1+1)/ln(r)" }, ["suma de una progresión geométrica", "geometric series", "suma progresión geométrica"]),
     G("Ecuación de ondas", "Ondas y luz", [["v", "v", "velocidad de la onda", "m/s"], ["f", "f", "frecuencia", "Hz"], ["lam", "λ", "longitud de onda", "m"]], { v: "f*lam", f: "v/lam", lam: "v/f" }, ["ecuación de ondas", "wave equation", "v=fλ", "v = fλ", "longitud de onda"]),
     G("Frecuencia y periodo", "Ondas y luz", [["f", "f", "frecuencia", "Hz"], ["T", "T", "periodo", "s"]], { f: "1/T", T: "1/f" }, ["frecuencia y periodo", "f=1/t"]),
     G("Índice de refracción", "Ondas y luz", [["n", "n", "índice de refracción", ""], ["c", "c", "velocidad de la luz en el vacío", "m/s", "3e8"], ["v", "v", "velocidad en el medio", "m/s"]], { n: "c/v", v: "c/n", c: "n*v" }, ["índice de refracción", "indice de refraccion", "refractive index"]),
