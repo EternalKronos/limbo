@@ -39,6 +39,7 @@ const DEFAULTS = {
     highlightQ: true,         // resaltar lo buscado al abrir un resultado
     resume: true,             // recordar por dónde ibas leyendo
     autoDark: false,          // oscurecer todas las webs claras
+    autoPip: false,           // al cambiar de pestaña, el vídeo que suena sigue en una ventanita
     darkSites: [],            // webs que el usuario ha pedido oscurecer
     perms: {},                // permisos por sitio: { "https://meet.google.com": { media: "allow" } }
     focusSites: ["youtube.com", "tiktok.com", "instagram.com", "x.com", "twitter.com", "reddit.com", "twitch.tv", "netflix.com", "facebook.com", "9gag.com"],

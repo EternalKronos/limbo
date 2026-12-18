@@ -336,7 +336,11 @@ function paintTab(t) {
 }
 function select(t, keepSplit) {
   if (!t) return;
+  const prev = active;
   if (active) active.used = Date.now(); t.used = Date.now();
+  if (S.autoPip && prev && prev !== t && prev.wv && prev.audible && !(split && (split.a === prev || split.b === prev) && (split.a === t || split.b === t)))
+    prev.wv.executeJavaScript(`(()=>{const v=[...document.querySelectorAll("video")].find(v=>!v.paused&&!v.muted&&v.readyState>1&&v.videoWidth);if(v&&document.pictureInPictureElement!==v&&!v.disablePictureInPicture)return v.requestPictureInPicture().then(()=>1,()=>0);return 0})()`, true).then(r => { if (r) prev.pip = true; }).catch(() => {});
+  if (t.pip && t.wv) { t.pip = false; t.wv.executeJavaScript(`document.pictureInPictureElement&&document.exitPictureInPicture()`, true).catch(() => {}); }
   if (split && !keepSplit && t !== split.a && t !== split.b) split = null;
   active = t; mount(t);
   document.body.classList.toggle("incog", t.incog);
@@ -510,6 +514,7 @@ function tabMenu(t, x, y) {
     null,
     ["Cerrar otras pestañas", "", () => tabs.filter(x => x !== t && !x.pinned).forEach(closeTab)],
     ["Cerrar las de la derecha", "", () => tabs.slice(i + 1).filter(x => !x.pinned).forEach(closeTab)],
+    ["Cerrar duplicadas", "", () => run("close-dupes")],
     ["Cerrar", "Ctrl W", () => closeTab(t)],
   ], x, y);
 }
@@ -655,7 +660,7 @@ $("#fClose").onclick = closeFind;
 /* ---------- paleta de comandos (Ctrl K) ---------- */
 const CMDS = [
   ["Nueva pestaña", "new-tab", "Ctrl T"], ["Nueva pestaña de incógnito", "incognito", "Ctrl Mayús N"], ["Reabrir pestaña cerrada", "reopen", "Ctrl Mayús T"], ["Cerrar pestaña", "close-tab", "Ctrl W"],
-  ["Historial", "history", "Ctrl H"], ["Marcadores", "bookmarks", ""], ["Subrayados", "marks", ""], ["Oscurecer / aclarar esta web", "dark-site", ""], ["Resumir esta página", "summary", ""], ["Leer más tarde (guardar sin conexión)", "later", ""], ["Guardar pestañas como colección", "save-collection", ""], ["Oscurecer todas las webs claras (activar/desactivar)", "auto-dark", ""], ["Captura de la página entera", "capture-full", ""], ["Quitar subrayados de esta página", "unmark-page", ""], ["Siguiente coincidencia de mi búsqueda", "hl-next", ""], ["Guardar en marcadores", "bookmark", "Ctrl D"], ["Descargas", "downloads", "Ctrl J"], ["Ajustes", "settings", "Ctrl ,"],
+  ["Historial", "history", "Ctrl H"], ["Marcadores", "bookmarks", ""], ["Subrayados", "marks", ""], ["Oscurecer / aclarar esta web", "dark-site", ""], ["Resumir esta página", "summary", ""], ["Leer más tarde (guardar sin conexión)", "later", ""], ["Guardar pestañas como colección", "save-collection", ""], ["Cerrar pestañas duplicadas", "close-dupes", ""], ["Oscurecer todas las webs claras (activar/desactivar)", "auto-dark", ""], ["Captura de la página entera", "capture-full", ""], ["Quitar subrayados de esta página", "unmark-page", ""], ["Siguiente coincidencia de mi búsqueda", "hl-next", ""], ["Guardar en marcadores", "bookmark", "Ctrl D"], ["Descargas", "downloads", "Ctrl J"], ["Ajustes", "settings", "Ctrl ,"],
   ["Modo lectura", "reader", "F9"], ["Leer la página en voz alta", "read-aloud", ""], ["Traducir página al español", "translate", ""], ["Captura de pantalla", "capture", "Ctrl Mayús S"], ["Imprimir", "print", "Ctrl P"], ["Guardar página como PDF", "pdf", ""], ["Vista dividida", "split", ""], ["Pantalla completa", "fullscreen", "F11"],
   ["Buscar en la página", "find", "Ctrl F"], ["Silenciar / activar sonido de la pestaña", "mute", ""], ["Fijar / desfijar pestaña", "pin", ""], ["Duplicar pestaña", "duplicate", ""],
   ["Ver copia archivada (archive.org)", "archive", ""], ["Copiar cita de la página (APA)", "cite", ""], ["Modo foco: 25 minutos", "focus-25", ""], ["Modo foco: 50 minutos", "focus-50", ""], ["Terminar el modo foco", "focus-stop", ""], ["Copiar dirección de la página", "copy-url", ""], ["Ver código fuente", "source", ""], ["Herramientas de desarrollo", "devtools", "F12"],
@@ -770,6 +775,7 @@ async function runCmd(c, arg) {
       } catch { toast("Guardado en «Para leer»"); }
       syncNav(); break;
     }
+    case "close-dupes": { const seen = new Set(); let n = 0; for (const x of tabs.slice()) { const k = normU(x.url); if (isHome(x.url) && !shown(x)) continue; if (seen.has(k) && !x.pinned && x !== active) { closeTab(x); n++; } else seen.add(k); } toast(n ? `${n} ${n === 1 ? "pestaña duplicada cerrada" : "pestañas duplicadas cerradas"}` : "No hay pestañas duplicadas"); break; }
     case "save-collection": {
       const list = tabs.filter(x => !x.incog && /^https?:/.test(x.url)).map(x => ({ url: x.url, title: x.title || hostOf(x.url) }));
       if (!list.length) { toast("No hay pestañas con webs que guardar"); break; }
