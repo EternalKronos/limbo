@@ -1,5 +1,5 @@
 // Limbo — núcleo (se actualiza solo desde GitHub)
-const { app, BrowserWindow, Menu, ipcMain, clipboard, session, nativeImage, nativeTheme, shell } = require("electron");
+const { app, BrowserWindow, Menu, ipcMain, clipboard, session, nativeImage, nativeTheme, shell, net } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const { pathToFileURL } = require("url");
@@ -255,6 +255,46 @@ const pwProbe = new Map();
 ipcMain.on("limbo:pw-probe-answer", (e, has) => { const r = pwProbe.get(e.sender.id); if (r) { pwProbe.delete(e.sender.id); r(has); } });
 ipcMain.handle("limbo:pw-probe", guard((_e, wcid) => new Promise(ok => { const wc = require("electron").webContents.fromId(wcid); if (!wc) return ok(false); pwProbe.set(wcid, ok); wc.send("limbo:pw-probe"); setTimeout(() => { if (pwProbe.get(wcid) === ok) { pwProbe.delete(wcid); ok(false); } }, 1500); })));
 
+// Reconocimiento de texto (OCR): sus archivos (≈9 MB) se bajan del repositorio de Limbo la primera vez que se usan
+const OCR_DIR = path.join(app.getPath("userData"), "ocr");
+const OCR_FILES = {
+  "tesseract.min.js": "000c27d9cd0def655f77b36c72a389c0ab13793aa31cb4d7aab56d09c0afbc7e",
+  "worker.min.js": "576b7df7e3393e137e51849357c9adb53fe7ac1bb69bfa06cf3d61520f182c6d",
+  "tesseract-core-simd-lstm.wasm.js": "c58b46a4c796c0b8afccf77591d5b875b6896b45d402bbce8caa6f5362447b38",
+  "spa.traineddata.gz": "40be52f97b5d4eb7460073dc1f94cd546b27150333c0bf854ed7e7132db6bceb",
+  "eng.traineddata.gz": "45b4cb346724ac1774f1c36f42f182b887bcdb28ebe63e6fff90ac41f3fcff91",
+};
+const OCR_SRC = ["https://raw.githubusercontent.com/EternalKronos/limbo/main/assets/ocr/", "https://cdn.jsdelivr.net/gh/EternalKronos/limbo@main/assets/ocr/"];
+let ocrReady = null;
+ipcMain.handle("limbo:ocr-ready", guard(() => ocrReady || (ocrReady = (async () => {
+  const sha = b => require("crypto").createHash("sha256").update(b).digest("hex");
+  fs.mkdirSync(OCR_DIR, { recursive: true });
+  for (const [f, h] of Object.entries(OCR_FILES)) {
+    const p = path.join(OCR_DIR, f);
+    try { if (sha(fs.readFileSync(p)) === h) continue; } catch {}
+    let err = null, ok = false;
+    for (const base of OCR_SRC) {
+      try {
+        const r = await net.fetch(base + f, { cache: "no-store" });
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        const b = Buffer.from(await r.arrayBuffer());
+        if (sha(b) !== h) throw new Error("archivo dañado");
+        fs.writeFileSync(p + ".part", b); fs.renameSync(p + ".part", p); ok = true; break;
+      } catch (e) { err = e; }
+    }
+    if (!ok) throw err || new Error("sin conexión");
+  }
+  return pathToFileURL(OCR_DIR).href.replace(/\/$/, "") + "/";
+})().catch(e => { ocrReady = null; throw e; }))));
+// la imagen de una web, como data: URL, para leer su texto (con la sesión de la propia web)
+async function imageData(contents, src) {
+  if (/^data:image\//.test(src)) return src;
+  const r = await contents.session.fetch(src, { headers: { Referer: contents.getURL() } });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  const type = (r.headers.get("content-type") || "image/png").split(";")[0];
+  return "data:" + type + ";base64," + Buffer.from(await r.arrayBuffer()).toString("base64");
+}
+
 // Captura de la página entera (no solo lo visible), con el protocolo de las herramientas de desarrollo
 ipcMain.handle("limbo:capture-full", guard(async (_e, wcid, name) => {
   const wc = require("electron").webContents.fromId(wcid); if (!wc) throw new Error("pestaña no encontrada");
@@ -409,6 +449,7 @@ function shortcut(input) {
   if (c && input.shift && k === "n") return "incognito";
   if (c && input.shift && k === "p") return "palette";
   if (c && input.shift && k === "s") return "capture-area";
+  if (c && input.shift && k === "x") return "capture-text";
   if (c && input.shift && input.code === "Period") return "rate-up";     // vídeo más rápido
   if (c && input.shift && input.code === "Comma") return "rate-down";    // vídeo más lento
   if (c && k === "t") return "new-tab";
@@ -486,6 +527,7 @@ app.on("web-contents-created", (_e, contents) => {
       { label: "Abrir imagen en pestaña nueva", click: () => send("open-tab", p.srcURL, true) },
       { label: "Guardar imagen como…", click: () => contents.downloadURL(p.srcURL) },
       { label: "Copiar imagen", click: () => contents.copyImageAt(p.x, p.y) },
+      { label: "Copiar el texto de la imagen", click: () => imageData(contents, p.srcURL).then(d => send("cmd", "ocr-image", d)).catch(() => send("cmd", "ocr-image", null)) },
       { label: "Buscar esta imagen en la web", click: () => send("open-tab", "https://www.bing.com/images/search?view=detailv2&iss=sbi&q=imgurl:" + encodeURIComponent(p.srcURL), true) },
       { type: "separator" });
     if (p.mediaType === "video") t.push(

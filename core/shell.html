@@ -136,6 +136,12 @@ body.split #splitline{display:block}
 .bt button,.pbtn{height:34px;padding:0 14px;border-radius:8px;border:1px solid var(--line2);background:var(--surface);color:var(--txt);cursor:pointer}
 .bt button:hover{border-color:var(--acc)}
 
+/* copiar el texto de una imagen o de una zona */
+#ocrm .box{width:min(640px,92vw);background:var(--raise);border:1px solid var(--line2);border-radius:14px;box-shadow:0 24px 70px #000c;padding:18px 18px 16px}
+#ocrm .ot{font-size:13px;color:var(--mut);margin-bottom:10px;display:flex;align-items:center;gap:8px}#ocrm .ot b{color:var(--txt);font-weight:500}
+#ocrm textarea{width:100%;height:160px;resize:vertical;background:var(--surface);color:var(--txt);border:1px solid var(--line2);border-radius:10px;padding:12px 14px;font:14px/1.55 inherit;font-family:inherit;outline:0}
+#ocrm textarea:focus{border-color:#4a4536}#ocrm .ab{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}#ocrm .os{margin-right:auto;align-self:center;font:12px var(--mono);color:var(--dim)}
+#ocrm.busy textarea{opacity:.35}#ocrm.busy .ab button:not(#ocrx){opacity:.4;pointer-events:none}
 /* abrir en el móvil (QR) */
 #qrm .box{width:min(360px,92vw);background:var(--raise);border:1px solid var(--line2);border-radius:14px;box-shadow:0 24px 70px #000c;padding:20px;text-align:center}
 #qrm .qrq{display:inline-block;background:#fff;padding:12px;border-radius:12px;line-height:0}#qrm .qrq svg{width:220px;height:220px}
@@ -223,8 +229,9 @@ body.split #splitline{display:block}
 </div></div>
 <div id="perm"></div>
 <div id="hovercard"></div>
+<div class="modal" id="ocrm"><div class="box"><div class="ot"><b>Texto de la imagen</b><span id="ocrn"></span></div><textarea id="ocrt" spellcheck="false"></textarea><div class="ab"><span class="os" id="ocrs"></span><button class="pbtn" id="ocrq">Buscar</button><button class="pbtn" id="ocrtr">Traducir</button><button class="pbtn" id="ocrc">Copiar</button><button class="pbtn" id="ocrx">Cerrar</button></div></div></div>
 <div class="modal" id="qrm"><div class="box"><div class="qrq"></div><div class="qrt"></div><div class="qru"></div><div class="ab"><button class="pbtn" id="qrc">Copiar enlace</button><button class="pbtn" id="qrx">Cerrar</button></div></div></div>
-<div id="crop"><div class="ch">Arrastra para recortar · <b>Enter</b> toda la parte visible · <b>Esc</b> cancelar</div><div class="cr" id="cropr"></div><div class="cb" id="cropb"><button class="pbtn" data-c="copy">Copiar</button><button class="pbtn" data-c="save">Guardar</button><button class="pbtn" data-c="no">Cancelar</button></div></div>
+<div id="crop"><div class="ch">Arrastra para recortar · <b>Enter</b> toda la parte visible · <b>Esc</b> cancelar</div><div class="cr" id="cropr"></div><div class="cb" id="cropb"><button class="pbtn" data-c="text">Copiar texto</button><button class="pbtn" data-c="copy">Copiar</button><button class="pbtn" data-c="save">Guardar</button><button class="pbtn" data-c="no">Cancelar</button></div></div>
 <div class="modal" id="ask"><div class="box"><div class="aq" id="askt"></div><input id="aski" spellcheck="false"><div class="ab"><button class="pbtn" id="askn">Cancelar</button><button class="pbtn" id="asky">Aceptar</button></div></div></div>
 <div class="modal" id="pal"><div class="box"><input id="palq" placeholder="Escribe un comando, una pestaña o un marcador…" spellcheck="false"><div class="ls" id="pall"></div></div></div>
 
@@ -607,6 +614,53 @@ async function applyHide(t) {
   if (sels.length) { t.hideKeys = [await t.wv.insertCSS(sels.join(",") + "{display:none!important}").catch(() => null)].filter(Boolean); }
 }
 
+/* leer el texto de una imagen (OCR, sin internet una vez descargado) */
+let OCRW = null, ocrIdle = 0, ocrN = 0;
+async function ocrWorker() {
+  const base = await L.ocrReady();
+  if (!window.Tesseract) await new Promise((ok, ko) => { const sc = document.createElement("script"); sc.src = base + "tesseract.min.js"; sc.onload = ok; sc.onerror = () => ko(new Error("no se pudo cargar el lector")); document.head.appendChild(sc); });
+  if (!OCRW) OCRW = Tesseract.createWorker(["spa", "eng"], 1, { workerPath: base + "worker.min.js", corePath: base + "tesseract-core-simd-lstm.wasm.js", langPath: base.replace(/\/$/, ""), gzip: true, cacheMethod: "none", workerBlobURL: false }).catch(e => { OCRW = null; throw e; });
+  const w = await OCRW;
+  clearTimeout(ocrIdle); ocrIdle = setTimeout(() => { const p = OCRW; OCRW = null; if (p) p.then(x => x.terminate()).catch(() => {}); }, 180000);   // suelta la memoria a los 3 min sin uso
+  return w;
+}
+// las capturas pequeñas se amplían: el reconocimiento acierta mucho más con letra grande
+function ocrPrep(url) { return new Promise(ok => { const im = new Image(); im.onload = () => { const k = im.naturalHeight < 1400 && im.naturalWidth < 2200 ? 2 : 1; if (k === 1) return ok(url); const c = document.createElement("canvas"); c.width = im.naturalWidth * k; c.height = im.naturalHeight * k; const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = "high"; x.drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL("image/png")); }; im.onerror = () => ok(url); im.src = url; }); }
+function ocrTidy(t) {
+  return String(t || "").replace(/\r/g, "").replace(/[ \t]+\n/g, "\n").replace(/(\p{L})-\n(\p{Ll})/gu, "$1$2")   // palabras partidas con guion al final de línea
+    .replace(/([^\n.:;!?»"”)\]])\n(?=[\p{Ll}(¿¡«"“\d])/gu, "$1 ")   // une líneas del mismo párrafo
+    .replace(/\n{3,}/g, "\n\n").trim();
+}
+async function ocrShow(url) {
+  const m = $("#ocrm"), ta = $("#ocrt"), st = $("#ocrs"), my = ++ocrN;
+  m.classList.add("on", "busy"); ta.value = ""; ta.style.height = ""; $("#ocrn").textContent = "";
+  st.textContent = window.Tesseract ? "Leyendo…" : "Preparando el lector (la primera vez descarga 9 MB)…";
+  const close = () => { m.classList.remove("on"); ocrN++; };
+  $("#ocrx").onclick = close; m.onmousedown = e => { if (e.target === m) close(); };
+  m.onkeydown = e => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
+  $("#ocrc").onclick = () => { L.copy(ta.value); st.textContent = "Copiado"; };
+  $("#ocrq").onclick = () => { const q = (ta.value.slice(ta.selectionStart, ta.selectionEnd) || ta.value).replace(/\s+/g, " ").trim().slice(0, 300); if (q) { close(); newTab(HOME + "#" + new URLSearchParams({ q }).toString(), true); } };
+  $("#ocrtr").onclick = () => { const q = (ta.value.slice(ta.selectionStart, ta.selectionEnd) || ta.value).replace(/\s+/g, " ").trim().slice(0, 450); if (q) { close(); newTab(HOME + "#" + new URLSearchParams({ q: "traducir " + q + " al español" }).toString(), true); } };
+  try {
+    const w = await ocrWorker(); if (my !== ocrN) return;
+    st.textContent = "Leyendo…";
+    const r = await w.recognize(await ocrPrep(url)); if (my !== ocrN) return;
+    const text = ocrTidy(r.data.text);
+    m.classList.remove("busy");
+    if (!text) { st.textContent = "No se ha encontrado texto en la imagen"; return; }
+    ta.value = text; L.copy(text);
+    ta.style.height = "auto"; ta.style.height = Math.min(Math.max(ta.scrollHeight + 4, 96), innerHeight * 0.5) + "px";
+    const words = text.split(/\s+/).filter(Boolean).length, conf = Math.round(r.data.confidence || 0);
+    $("#ocrn").textContent = `· ${words} ${words === 1 ? "palabra" : "palabras"}`;
+    st.textContent = conf && conf < 60 ? "Copiado · revísalo: la imagen no se leía bien" : "Copiado al portapapeles";
+    ta.focus(); ta.setSelectionRange(0, 0); ta.scrollTop = 0;
+  } catch (e) {
+    if (my !== ocrN) return;
+    m.classList.remove("busy");
+    st.textContent = /HTTP|fetch|conex|ERR_/i.test(String(e && e.message)) ? "Sin conexión: la primera vez hace falta internet para bajar el lector" : "No se ha podido leer: " + String(e && e.message || e).slice(0, 80);
+  }
+}
+
 /* lo que suena en cualquier pestaña: pausar o ir a ella */
 function paintMedia() { const m = $("#media"); if (!m) return; const on = tabs.some(x => x.audible && x.wv); m.style.display = on ? "" : "none"; m.classList.toggle("on", on); }
 $("#media").onclick = e => {
@@ -786,7 +840,7 @@ $("#fClose").onclick = closeFind;
 /* ---------- paleta de comandos (Ctrl K) ---------- */
 const CMDS = [
   ["Nueva pestaña", "new-tab", "Ctrl T"], ["Nueva pestaña de incógnito", "incognito", "Ctrl Mayús N"], ["Reabrir pestaña cerrada", "reopen", "Ctrl Mayús T"], ["Cerrar pestaña", "close-tab", "Ctrl W"],
-  ["Historial", "history", "Ctrl H"], ["Marcadores", "bookmarks", ""], ["Subrayados", "marks", ""], ["Oscurecer / aclarar esta web", "dark-site", ""], ["Resumir esta página", "summary", ""], ["Leer más tarde (guardar sin conexión)", "later", ""], ["Guardar pestañas como colección", "save-collection", ""], ["Cerrar pestañas duplicadas", "close-dupes", ""], ["Pestañas en vertical / arriba", "vtabs", ""], ["Avisarme si cambia esta página", "watch", ""], ["Páginas vigiladas", "watches", ""], ["Tiempo en cada web", "usage", ""], ["Abrir esta página en el móvil (código QR)", "qr", ""], ["Oscurecer todas las webs claras (activar/desactivar)", "auto-dark", ""], ["Recortar una captura", "capture-area", "Ctrl Mayús S"], ["Captura de la página entera", "capture-full", ""], ["Quitar subrayados de esta página", "unmark-page", ""], ["Siguiente coincidencia de mi búsqueda", "hl-next", ""], ["Guardar en marcadores", "bookmark", "Ctrl D"], ["Descargas", "downloads", "Ctrl J"], ["Ajustes", "settings", "Ctrl ,"],
+  ["Historial", "history", "Ctrl H"], ["Marcadores", "bookmarks", ""], ["Subrayados", "marks", ""], ["Oscurecer / aclarar esta web", "dark-site", ""], ["Resumir esta página", "summary", ""], ["Leer más tarde (guardar sin conexión)", "later", ""], ["Guardar pestañas como colección", "save-collection", ""], ["Cerrar pestañas duplicadas", "close-dupes", ""], ["Pestañas en vertical / arriba", "vtabs", ""], ["Avisarme si cambia esta página", "watch", ""], ["Páginas vigiladas", "watches", ""], ["Tiempo en cada web", "usage", ""], ["Abrir esta página en el móvil (código QR)", "qr", ""], ["Oscurecer todas las webs claras (activar/desactivar)", "auto-dark", ""], ["Recortar una captura", "capture-area", "Ctrl Mayús S"], ["Copiar el texto de una zona (de una imagen, un PDF escaneado, un vídeo…)", "capture-text", "Ctrl Mayús X"], ["Captura de la página entera", "capture-full", ""], ["Quitar subrayados de esta página", "unmark-page", ""], ["Siguiente coincidencia de mi búsqueda", "hl-next", ""], ["Guardar en marcadores", "bookmark", "Ctrl D"], ["Descargas", "downloads", "Ctrl J"], ["Ajustes", "settings", "Ctrl ,"],
   ["Modo lectura", "reader", "F9"], ["Leer la página en voz alta", "read-aloud", ""], ["Traducir página al español", "translate", ""], ["Captura de lo visible", "capture", ""], ["Imprimir", "print", "Ctrl P"], ["Guardar página como PDF", "pdf", ""], ["Vista dividida", "split", ""], ["Pantalla completa", "fullscreen", "F11"],
   ["Buscar en la página", "find", "Ctrl F"], ["Silenciar / activar sonido de la pestaña", "mute", ""], ["Fijar / desfijar pestaña", "pin", ""], ["Duplicar pestaña", "duplicate", ""],
   ["Ver copia archivada (archive.org)", "archive", ""], ["Copiar cita de la página (APA)", "cite", ""], ["Modo foco: 25 minutos", "focus-25", ""], ["Modo foco: 50 minutos", "focus-50", ""], ["Terminar el modo foco", "focus-stop", ""], ["Copiar dirección de la página", "copy-url", ""], ["Ver código fuente", "source", ""], ["Herramientas de desarrollo", "devtools", "F12"],
@@ -858,7 +912,7 @@ async function runCmd(c, arg) {
     case "forward": if (wv && wv.canGoForward()) wv.goForward(); break;
     case "home": go(""); break;
     case "find": openFind(); break;
-    case "escape": closeFind(); closePalette(); $("#qrm").classList.remove("on"); $$(".menu").forEach(m => m.remove()); break;
+    case "escape": closeFind(); closePalette(); $("#qrm").classList.remove("on"); $("#ocrm").classList.remove("on"); $$(".menu").forEach(m => m.remove()); break;
     case "fullscreen": L.toggleFullscreen(); break;
     case "next-tab": select(tabs[(tabs.indexOf(t) + 1) % tabs.length]); break;
     case "prev-tab": select(tabs[(tabs.indexOf(t) - 1 + tabs.length) % tabs.length]); break;
@@ -1000,8 +1054,9 @@ async function runCmd(c, arg) {
     }
     case "capture-area": {
       if (!wv) break;
-      const box = $("#crop"), rect = $("#cropr"), bar = $("#cropb"), vb = wv.getBoundingClientRect();
+      const box = $("#crop"), rect = $("#cropr"), bar = $("#cropb"), vb = wv.getBoundingClientRect(), textMode = arg === "text";
       box.className = "on"; rect.style.display = "none"; bar.classList.remove("on");
+      $("#crop .ch").innerHTML = textMode ? "Arrastra sobre el texto que quieras copiar · <b>Esc</b> cancelar" : "Arrastra para recortar · <b>Enter</b> toda la parte visible · <b>Esc</b> cancelar";
       let x0, y0, sel = null;
       const finish = () => { box.className = ""; box.onmousedown = box.onmousemove = box.onmouseup = null; document.removeEventListener("keydown", key, true); };
       const shoot = async r => {
@@ -1012,17 +1067,20 @@ async function runCmd(c, arg) {
       const act = async c => {
         if (c === "no") return finish();
         const url = await shoot(sel);
+        if (c === "text") return ocrShow(url);
         if (c === "copy") { L.copyImage(url); toast("Captura copiada: pégala donde quieras (Ctrl V)"); }
         else { await L.saveCapture(url, "Limbo " + new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-") + ".png"); toast("Captura guardada en Descargas", "Ver", () => run("downloads")); }
       };
-      const key = e => { if (e.key === "Escape") { e.preventDefault(); finish(); } if (e.key === "Enter") { e.preventDefault(); sel = null; act("save"); } };
+      const key = e => { if (e.key === "Escape") { e.preventDefault(); finish(); } if (e.key === "Enter") { e.preventDefault(); sel = null; act(textMode ? "text" : "save"); } };
       document.addEventListener("keydown", key, true);
       box.onmousedown = e => { if (e.target.closest(".cb")) return; x0 = Math.max(vb.left, e.clientX); y0 = Math.max(vb.top, e.clientY); sel = null; bar.classList.remove("on"); rect.style.display = "block"; box.classList.add("sel"); Object.assign(rect.style, { left: x0 + "px", top: y0 + "px", width: 0, height: 0 }); };
       box.onmousemove = e => { if (x0 == null || !(e.buttons & 1)) return; const x1 = Math.min(Math.max(vb.left, e.clientX), vb.right), y1 = Math.min(Math.max(vb.top, e.clientY), vb.bottom); Object.assign(rect.style, { left: Math.min(x0, x1) + "px", top: Math.min(y0, y1) + "px", width: Math.abs(x1 - x0) + "px", height: Math.abs(y1 - y0) + "px" }); };
-      box.onmouseup = e => { if (x0 == null || e.target.closest(".cb")) return; const r = rect.getBoundingClientRect(); x0 = null; if (r.width < 8 || r.height < 8) { rect.style.display = "none"; box.classList.remove("sel"); return; } sel = { x: r.left, y: r.top, w: r.width, h: r.height }; bar.classList.add("on"); bar.style.left = Math.min(r.right - 240, innerWidth - 250) + "px"; bar.style.top = Math.min(r.bottom + 8, innerHeight - 44) + "px"; };
+      box.onmouseup = e => { if (x0 == null || e.target.closest(".cb")) return; const r = rect.getBoundingClientRect(); x0 = null; if (r.width < 8 || r.height < 8) { rect.style.display = "none"; box.classList.remove("sel"); return; } sel = { x: r.left, y: r.top, w: r.width, h: r.height }; if (textMode) return act("text"); bar.classList.add("on"); bar.style.left = Math.min(r.right - 240, innerWidth - 250) + "px"; bar.style.top = Math.min(r.bottom + 8, innerHeight - 44) + "px"; };
       bar.onclick = e => { const b = e.target.closest("[data-c]"); if (b) act(b.dataset.c); };
       break;
     }
+    case "capture-text": run("capture-area", "text"); break;
+    case "ocr-image": if (arg) ocrShow(arg); else toast("No se ha podido abrir esa imagen"); break;
     case "capture-full": {
       if (!web || !t.wcid) { toast("Solo se pueden capturar páginas web"); break; }
       toast("Capturando la página entera…");
