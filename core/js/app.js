@@ -504,11 +504,34 @@ async function renderReader(id, url) {
     const a = readable(html, url); if (!a) throw new Error("Esta página no tiene un texto principal que se pueda leer así");
     document.title = a.title;
     let size = +(localStorage.getItem("rsize") || 19);
-    document.body.innerHTML = `<div class="rtools"><button class="btn ghost" id="rm" title="Letra más pequeña">A−</button><button class="btn ghost" id="rp" title="Letra más grande">A+</button><a class="btn ghost" href="${esc(url)}">Ver original</a></div>
+    document.body.innerHTML = `<div class="rtools"><button class="btn ghost" id="rv" title="Leer en voz alta">▶ Escuchar</button><select class="btn ghost" id="rr" title="Velocidad de lectura" style="padding:0 8px"><option value="0.85">0,85×</option><option value="1" selected>1×</option><option value="1.2">1,2×</option><option value="1.5">1,5×</option></select><button class="btn ghost" id="rm" title="Letra más pequeña">A−</button><button class="btn ghost" id="rp" title="Letra más grande">A+</button><a class="btn ghost" href="${esc(url)}">Ver original</a></div>
       <div class="reader"><div class="art" id="art"><h1>${esc(a.title)}</h1><div class="byline"><span>${esc(a.site)}</span>${a.byline ? `<span>${esc(a.byline)}</span>` : ""}${a.date && !isNaN(a.date) ? `<span>${esc(fmtDate(a.date))}</span>` : ""}<span>${Math.max(1, Math.round(a.len / 1100))} min de lectura</span></div>${a.html}</div></div>`;
     const setSize = () => { $("#art").style.fontSize = size + "px"; try { localStorage.setItem("rsize", size); } catch {} };
     $("#rm").onclick = () => { size = Math.max(14, size - 1); setSize(); }; $("#rp").onclick = () => { size = Math.min(28, size + 1); setSize(); }; setSize();
+    readAloud($("#art"), $("#rv"), $("#rr"));
+    if (new URLSearchParams(location.hash.slice(1)).get("voz")) $("#rv").click();
   } catch (e) { document.body.innerHTML = `<div class="reader"><div class="note"><div class="t">// modo lectura</div>${esc(e.message)}.<div class="row">${url ? `<a class="btn" href="${esc(url)}">Volver a la página</a>` : ""}</div></div></div>`; }
+}
+
+/* Leer en voz alta (voces del sistema). Se lee párrafo a párrafo y se resalta el que suena. */
+function readAloud(art, btn, rate) {
+  const synth = window.speechSynthesis; if (!synth) { btn.remove(); rate.remove(); return; }
+  const parts = $$("h1, h2, h3, p, li, blockquote", art).filter(x => x.innerText.trim().length > 1);
+  let i = 0, playing = false;
+  const lang = /[áéíóúñ¿¡]|\b(el|la|los|que|de|y)\b/i.test(art.innerText.slice(0, 600)) ? "es" : "en";
+  const voice = () => { const v = synth.getVoices(); return v.find(x => x.lang.startsWith(lang) && /natural|online|neural/i.test(x.name)) || v.find(x => x.lang.startsWith(lang === "es" ? "es-ES" : "en")) || v.find(x => x.lang.startsWith(lang)); };
+  const mark = n => { parts.forEach((p, k) => p.style.background = k === n ? "#c9bfa614" : ""); if (parts[n]) parts[n].scrollIntoView({ block: "center", behavior: "smooth" }); };
+  const speak = () => {
+    if (i >= parts.length) { stop(); i = 0; return; }
+    const u = new SpeechSynthesisUtterance(parts[i].innerText); u.voice = voice() || null; u.lang = lang === "es" ? "es-ES" : "en-US"; u.rate = +rate.value;
+    u.onend = () => { if (playing) { i++; speak(); } };
+    mark(i); synth.speak(u);
+  };
+  const stop = () => { playing = false; synth.cancel(); btn.textContent = "▶ Escuchar"; mark(-1); };
+  btn.onclick = () => { if (playing) { stop(); return; } playing = true; btn.textContent = "■ Parar"; synth.cancel(); speak(); };
+  rate.onchange = () => { if (playing) { synth.cancel(); speak(); } };
+  parts.forEach((p, k) => p.addEventListener("dblclick", () => { i = k; if (!playing) btn.click(); else { synth.cancel(); speak(); } }));
+  window.addEventListener("hashchange", stop, { once: true });
 }
 
 /* =========================================================

@@ -1,5 +1,5 @@
 {
-  "version": "1.6.0",
+  "version": "1.7.0",
   "minEngine": "1.0.0",
   "engine": {
     "version": "1.0.0",
@@ -19,14 +19,14 @@
     "fonts.css": "fbc432c5e9589bb049f8e671d75e4793cea7c2c1e83141bc45aa905e6cd97fab",
     "home.html": "c1ee0f03a8c5ac1eee8e5c9b1956bf15e4fda6c4d17c59fdf4c2ea5965886df9",
     "icon.png": "0962d9e002291f2ffd36d3e7a3d57e1e8b32123987c021d1af7ab107630f7a89",
-    "js/answers.js": "614107fad6718fa305163223e6dc8598a3d4550ea25f90bb01979dfd73e8680d",
-    "js/app.js": "1eeacc5171111c6f01191f2d5d9397e822ce631736ec91c2b4b6222702c6d806",
+    "js/answers.js": "84b401f5b5309c6b06aeb98a0c76968eaede352bc2e99cd306326c85ff032eda",
+    "js/app.js": "1389932eb36af015397ace79026ebccba30cf8e6ee1dff5cef8a0c9c0ab5c4db",
     "js/sources.js": "0cab05500f95f6506c4123e9fae85daf55eeb9d0c71bb94187e4c60b7280702b",
     "js/util.js": "b5c742a7777ca01f3a0ae2b02016ca4809a65f7e5658911b2d073caca0255766",
-    "main.js": "38c3aa023d9b0ae1729ca14444644ece4c7c724e689dec66666acc9676cd0461",
+    "main.js": "027ab78b85406a1140dd62bdd0776b605f50dcb3c6b48ecfeacee0ca2426ed4b",
     "page-preload.js": "4e549ebe9f818bf54de9ba1e3de8a17826c9f29dce426a3945ec40c1870d6310",
     "preload.js": "e4b87e3bc0fa66231367edd6f2816b17916147f63ed2d9fe348b6f941bc581d3",
-    "shell.html": "9f354f1f82db8a4e77ec7c273cc98b163167baebc894794515f97ea955648a36",
+    "shell.html": "de3a87f7a09bba690a7549dc64049389c72356bf80696e97acd9df70df61d285",
     "vendor/Readability.js": "34dcab3d0832d0019f02990eed6b6124e029e8c32b9f0c6f2550544ff8dff174",
     "vendor/qrcode.js": "79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c"
   }

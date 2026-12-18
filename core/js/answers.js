@@ -705,6 +705,24 @@ const ANSWERS = [
     el.innerHTML = card("conversor de horas", `<div class="big">${t} <small>en ${esc(B.name)}</small></div><div class="sm">cuando son las ${String(m.h).padStart(2, "0")}:${String(m.mi).padStart(2, "0")} del ${esc(dayA)} en ${esc(A.name)}${day !== dayA ? ` · allí ya es ${esc(day)}` : ""}</div>`);
   } },
 
+
+  { id: "onthisday", test: q => /^(efem[eé]rides|tal d[ií]a como hoy|qu[eé] pas[oó] (un d[ií]a como )?hoy( en la historia)?|un d[ií]a como hoy|hoy en la historia|on this day)$/i.test(q.trim().replace(/[¿?]/g, "")) ? {} : null, run: async (_m, el) => {
+    const d = new Date(), mm = String(d.getMonth() + 1).padStart(2, "0"), dd = String(d.getDate()).padStart(2, "0");
+    const j = await net(`https://api.wikimedia.org/feed/v1/wikipedia/es/onthisday/selected/${mm}/${dd}`, { json: true });
+    const ev = (j.selected || j.events || []).filter(e => e.text).sort((a, b) => b.year - a.year).slice(0, 7);
+    if (!ev.length) throw new Error("sin efemérides");
+    el.innerHTML = card("tal día como hoy · " + d.toLocaleDateString("es-ES", { day: "numeric", month: "long" }), ev.map(e => { const p = (e.pages || [])[0]; return `<div style="display:flex;gap:16px;padding:9px 0;border-top:1px solid var(--line)"><span style="font:500 14px var(--mono);color:var(--acc);min-width:44px">${e.year}</span><span style="font:15px/1.55 var(--serif);color:#cfccc5">${esc(e.text)}${p && p.content_urls ? ` <a href="${esc(p.content_urls.desktop.page)}" style="color:var(--dim);font:12px var(--mono)">→</a>` : ""}</span></div>`; }).join(""), `<span>wikipedia</span>`);
+  } },
+
+  { id: "random-wiki", test: q => /^(sorpr[eé]ndeme|algo interesante|aprender algo( nuevo)?|art[ií]culo aleatorio|dato curioso|surprise me)$/i.test(q.trim().replace(/[¿?!¡]/g, "")) ? {} : null, run: async (_m, el) => {
+    const go = async () => {
+      let a; for (let k = 0; k < 4; k++) { a = await net("https://es.wikipedia.org/api/rest_v1/page/random/summary?t=" + Date.now(), { json: true }); if (a.extract && a.extract.length > 160 && a.type === "standard") break; }
+      el.innerHTML = card("sorpréndeme · wikipedia", `<div style="display:flex;gap:18px;align-items:flex-start">${a.thumbnail ? `<img src="${esc(a.thumbnail.source)}" alt="" style="width:110px;height:110px;object-fit:cover;border-radius:10px;border:1px solid var(--line);flex:none">` : ""}<div><div style="font:600 24px var(--serif)">${esc(a.title)}</div><div class="sm" style="margin:2px 0 8px">${esc(a.description || "")}</div><div style="font:15.5px/1.6 var(--serif);color:#c9c6bf">${esc(a.extract.length > 520 ? a.extract.slice(0, 517).replace(/\s\S*$/, "") + "…" : a.extract)}</div></div></div><div class="row"><a class="btn" href="${esc(a.content_urls.desktop.page)}">Leer el artículo</a><button class="btn ghost" id="again">Otro</button></div>`);
+      $("#again", el).onclick = go;
+    };
+    await go();
+  } },
+
   // Algunas sorpresas (en la línea de los guiños clásicos de los buscadores)
   { id: "fun", test: q => {
     const s = norm(q);

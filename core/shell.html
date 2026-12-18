@@ -229,7 +229,8 @@ function newTab(url = HOME, focus = true, opts = {}) {
   const t = { id, wv: null, el, url, title: opts.title || "", fav: "", loading: !opts.lazy, failed: "", ready: false, zoom: 0, incog: !!opts.incog, pinned: !!opts.pinned, muted: false, audible: false, blocked: 0 };
   const after = opts.after === undefined ? active : opts.after;
   let idx = after ? tabs.indexOf(after) + 1 : tabs.length;
-  if (!t.pinned) idx = Math.max(idx, tabs.filter(x => x.pinned).length);
+  const pins = tabs.filter(x => x.pinned).length;
+  idx = t.pinned ? Math.min(idx, pins) : Math.max(idx, pins);
   tabs.splice(idx, 0, t);
   const ref = tabs[idx + 1]; $("#tabs").insertBefore(el, ref ? ref.el : null);
   el.addEventListener("mousedown", e => { if (e.button === 1) { e.preventDefault(); closeTab(t); } else if (e.button === 0 && !e.target.closest(".x,.snd")) select(t); });
@@ -510,7 +511,7 @@ $("#fClose").onclick = closeFind;
 const CMDS = [
   ["Nueva pestaña", "new-tab", "Ctrl T"], ["Nueva pestaña de incógnito", "incognito", "Ctrl Mayús N"], ["Reabrir pestaña cerrada", "reopen", "Ctrl Mayús T"], ["Cerrar pestaña", "close-tab", "Ctrl W"],
   ["Historial", "history", "Ctrl H"], ["Marcadores", "bookmarks", ""], ["Guardar en marcadores", "bookmark", "Ctrl D"], ["Descargas", "downloads", "Ctrl J"], ["Ajustes", "settings", "Ctrl ,"],
-  ["Modo lectura", "reader", "F9"], ["Traducir página al español", "translate", ""], ["Captura de pantalla", "capture", "Ctrl Mayús S"], ["Imprimir", "print", "Ctrl P"], ["Guardar página como PDF", "pdf", ""], ["Vista dividida", "split", ""], ["Pantalla completa", "fullscreen", "F11"],
+  ["Modo lectura", "reader", "F9"], ["Leer la página en voz alta", "read-aloud", ""], ["Traducir página al español", "translate", ""], ["Captura de pantalla", "capture", "Ctrl Mayús S"], ["Imprimir", "print", "Ctrl P"], ["Guardar página como PDF", "pdf", ""], ["Vista dividida", "split", ""], ["Pantalla completa", "fullscreen", "F11"],
   ["Buscar en la página", "find", "Ctrl F"], ["Silenciar / activar sonido de la pestaña", "mute", ""], ["Fijar / desfijar pestaña", "pin", ""], ["Duplicar pestaña", "duplicate", ""],
   ["Ver copia archivada (archive.org)", "archive", ""], ["Copiar cita de la página (APA)", "cite", ""], ["Modo foco: 25 minutos", "focus-25", ""], ["Modo foco: 50 minutos", "focus-50", ""], ["Terminar el modo foco", "focus-stop", ""], ["Copiar dirección de la página", "copy-url", ""], ["Ver código fuente", "source", ""], ["Herramientas de desarrollo", "devtools", "F12"],
   ["Acercar", "zoom-in", "Ctrl +"], ["Alejar", "zoom-out", "Ctrl −"], ["Restablecer zoom", "zoom-reset", "Ctrl 0"],
@@ -589,11 +590,11 @@ async function runCmd(c, arg) {
       if (i >= 0) { BM.splice(i, 1); toast("Quitado de marcadores"); } else { BM.unshift({ url: t.url, title: t.title, t: Date.now() }); toast("Guardado en marcadores", "Ver marcadores", () => run("bookmarks")); }
       await L.set("bookmarks", BM); syncNav(); break;
     }
-    case "reader": {
+    case "read-aloud": case "reader": {
       if (!web || !wv) { toast("El modo lectura funciona en páginas web"); break; }
       const html = await wv.executeJavaScript("document.documentElement.outerHTML");
       const id = await L.handoff(html);
-      go(HOME + "#" + new URLSearchParams({ lector: "1", id, u: t.url }).toString()); break;
+      go(HOME + "#" + new URLSearchParams({ lector: "1", id, u: t.url, ...(c === "read-aloud" ? { voz: "1" } : {}) }).toString()); break;
     }
     case "focus-25": case "focus-50": await L.set("focus", { until: Date.now() + (+c.slice(6)) * 60e3 }); toast("Modo foco: " + c.slice(6) + " minutos. Las webs que distraen quedan bloqueadas."); break;
     case "focus-stop": await L.set("focus", { until: 0 }); toast("Modo foco terminado"); break;

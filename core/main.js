@@ -60,7 +60,7 @@ const guard = fn => async (e, ...a) => { if (!isInternal(e)) throw new Error("no
    ========================================================= */
 const ALLOW = [
   /(^|\.)yahoo\.com$/, /(^|\.)bing\.com$/, /(^|\.)bing\.net$/, /(^|\.)duckduckgo\.com$/, /^www\.youtube\.com$/,
-  /(^|\.)wikipedia\.org$/, /(^|\.)wiktionary\.org$/, /(^|\.)wikimedia\.org$/, /^www\.wikidata\.org$/,
+  /(^|\.)wikipedia\.org$/, /(^|\.)wiktionary\.org$/, /(^|\.)wikimedia\.org$/, /^api\.wikimedia\.org$/, /^www\.wikidata\.org$/,
   /(^|\.)open-meteo\.com$/, /^api\.frankfurter\.app$/, /^news\.google\.com$/, /^r\.jina\.ai$/,
   /^api\.github\.com$/, /^registry\.npmjs\.org$/, /^api\.npmjs\.org$/, /^pypi\.org$/, /^api\.coingecko\.com$/,
   /^api\.mymemory\.translated\.net$/, /^wiby\.me$/, /^archive\.org$/, /^api\.ipify\.org$/, /^ipapi\.co$/,
