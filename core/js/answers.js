@@ -1031,6 +1031,83 @@ const ANSWERS = [
     };
     el.oninput = calc; requestAnimationFrame(calc);
   } },
+  { id: "pulley", test: q => { const t = q.trim().toLowerCase(); if (!/^(calculadora de )?(poleas?|m[aá]quina de atwood|atwood( machine)?|part[ií]culas conectadas|cuerpos (enlazados|conectados)|connected particles|pulleys?|particles connected by a string)$/.test(t)) return null; return { atw: /atwood/.test(t) }; }, run: (m, el) => {
+    el.innerHTML = card("mecánica · partículas conectadas por una cuerda y una polea", `<div class="seg" style="display:flex;gap:6px;margin-bottom:10px"><button class="copy" data-mode="table">A en una mesa o rampa, B colgando</button><button class="copy" data-mode="atw">las dos colgando (Atwood)</button></div>
+      <canvas style="width:100%;height:210px;display:block;margin-bottom:10px"></canvas><div class="sv" style="grid-template-columns:repeat(6,1fr)"></div>
+      <div class="cas" id="pu" style="margin-top:12px"></div><div class="sm" style="margin-top:6px">Cuerda ligera e inextensible y polea lisa: la tensión es la misma a los dos lados y las dos partículas tienen la misma aceleración. Parte del reposo. Con θ = 0, A está en una mesa horizontal.</div>`);
+    let mode = m.atw ? "atw" : "table"; const vals = { m1: "3", th: "0", mu: "0,2", m2: "2", h: "", g: "9,8" };
+    const box = $(".sv", el), cv = $("canvas", el), o = $("#pu", el);
+    const f = x => fmt(Math.round(x * 1000) / 1000).replace(/^-/, "−"), fa = x => x === 1 ? "" : f(x), line = (l, r, big) => `<div class="cl${big ? " cbig" : ""}"><span>${l}</span><b>${r}</b></div>`,
+      hd = t => `<div class="cl" style="margin-top:12px"><span style="font:11.5px var(--mono);color:var(--dim)">${t}</span></div>`;
+    const fields = () => {
+      const F = mode === "atw" ? [["m1", "m<sub>A</sub>", "masa de A", "kg"], ["m2", "m<sub>B</sub>", "masa de B", "kg"], ["h", "h", "cuánto baja (opcional)", "m"], ["g", "g", "gravedad", "m/s²"]]
+        : [["m1", "m<sub>A</sub>", "masa de A", "kg"], ["th", "θ", "inclinación", "°"], ["mu", "μ", "rozamiento", ""], ["m2", "m<sub>B</sub>", "masa de B", "kg"], ["h", "h", "B al suelo (opc.)", "m"], ["g", "g", "gravedad", "m/s²"]];
+      box.style.gridTemplateColumns = `repeat(${F.length},1fr)`;
+      box.innerHTML = F.map(([k, b, n, u]) => `<label><b>${b}</b><span>${n}</span><input data-k="${k}" inputmode="decimal" value="${vals[k]}" placeholder="—" spellcheck="false"><i>${u}</i></label>`).join("");
+      $$("[data-mode]", el).forEach(x => x.classList.toggle("on", x.dataset.mode === mode));
+    };
+    const num = k => { const s = String(vals[k] ?? "").trim().replace(",", "."); return s === "" || !isFinite(+s) ? null : +s; };
+    const draw = s => {
+      const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext("2d"); g.scale(dpr, dpr);
+      g.font = "11.5px IBM Plex Mono, Consolas, monospace"; g.lineWidth = 1.5;
+      const blk = (x, y, ang, lbl) => { g.save(); g.translate(x, y); g.rotate(ang); g.fillStyle = "#26262b"; g.strokeStyle = "#c9bfa6"; g.fillRect(-15, -15, 30, 30); g.strokeRect(-15, -15, 30, 30); g.fillStyle = "#e6e4df"; g.rotate(-ang); g.fillText(lbl, -4, 4); g.restore(); };
+      const acc = (x, y, dx, dy) => { const L2 = Math.hypot(dx, dy), ux = dx / L2, uy = dy / L2; g.strokeStyle = g.fillStyle = "#c97878"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y); g.lineTo(x + dx, y + dy); g.stroke(); g.beginPath(); g.moveTo(x + dx, y + dy); g.lineTo(x + dx - 7 * ux - 4 * uy, y + dy - 7 * uy + 4 * ux); g.lineTo(x + dx - 7 * ux + 4 * uy, y + dy - 7 * uy - 4 * ux); g.closePath(); g.fill(); };
+      if (mode === "atw") {
+        const px = W / 2, py = 30, r = 22; g.strokeStyle = "#62626a"; g.beginPath(); g.moveTo(px, 4); g.lineTo(px, py - r); g.stroke(); g.beginPath(); g.arc(px, py, r, 0, 7); g.stroke();
+        const yA = s && s.dir ? (s.dir > 0 ? 95 : 150) : 120, yB = s && s.dir ? (s.dir > 0 ? 150 : 95) : 120;
+        g.strokeStyle = "#8a8a92"; g.beginPath(); g.moveTo(px - r, py); g.lineTo(px - r, yA - 15); g.moveTo(px + r, py); g.lineTo(px + r, yB - 15); g.stroke();
+        blk(px - r, yA, 0, "A"); blk(px + r, yB, 0, "B");
+        if (s && s.dir) { acc(px - r - 30, yA, 0, -s.dir * 26); acc(px + r + 30, yB, 0, s.dir * 26); }
+        return;
+      }
+      const th = Math.min(60, Math.max(0, s ? s.th : 0)) * Math.PI / 180, ex = W * 0.66, ey = th ? 40 : 70, len = Math.min(W * 0.5, 330, th ? (H - 12 - ey) / Math.sin(th) : 1e9), sx = ex - len * Math.cos(th), sy = ey + len * Math.sin(th);
+      g.strokeStyle = "#62626a"; g.beginPath(); g.moveTo(sx, sy); g.lineTo(ex, ey); g.lineTo(ex, H - 8); g.stroke(); if (th) { g.beginPath(); g.moveTo(sx, sy); g.lineTo(ex, sy); g.stroke(); }
+      const pr = 12, pcx = ex - Math.sin(th) * 3, pcy = ey - Math.cos(th) * 3; g.beginPath(); g.arc(pcx, pcy, pr, 0, 7); g.stroke();
+      const t = 0.45, bx = sx + (ex - sx) * t, by = sy + (ey - sy) * t, nx = -Math.sin(th), ny = -Math.cos(th), ax = bx + nx * 15, ay = by + ny * 15;
+      g.strokeStyle = "#8a8a92"; g.beginPath(); g.moveTo(ax + Math.cos(th) * 15, ay - Math.sin(th) * 15); g.lineTo(pcx + nx * pr, pcy + ny * pr); g.moveTo(pcx + pr, pcy); g.lineTo(pcx + pr, 120); g.stroke();
+      blk(ax, ay, -th, "A"); blk(pcx + pr, 135, 0, "B");
+      if (s && s.dir) { acc(ax - nx * 0 + nx * 26, ay + ny * 26, s.dir * 30 * Math.cos(th), -s.dir * 30 * Math.sin(th)); acc(pcx + pr + 28, 135, 0, s.dir * 26); }
+    };
+    const calc = () => {
+      $$("input[data-k]", el).forEach(i => vals[i.dataset.k] = i.value);
+      const m1 = num("m1"), m2 = num("m2"), g = num("g") || 9.8, h = num("h");
+      if (!m1 || !m2 || m1 <= 0 || m2 <= 0) { o.innerHTML = `<div class="sm">Escribe las dos masas.</div>`; draw(null); return; }
+      let Hh = "", a = 0, T = 0, dir = 0;
+      if (mode === "atw") {
+        const heavy = m2 >= m1 ? "B" : "A"; dir = m2 > m1 ? 1 : m2 < m1 ? -1 : 0;
+        if (!dir) { o.innerHTML = line("", `las masas son iguales: se quedan quietas y <i>T</i> = <i>mg</i> = ${f(m1 * g)} N`, true); draw({ dir: 0 }); return; }
+        const [mh, ml] = dir > 0 ? [m2, m1] : [m1, m2], [nh, nl] = dir > 0 ? ["B", "A"] : ["A", "B"];
+        a = (mh - ml) * g / (m1 + m2); T = ml * (g + a);
+        Hh += hd(`${nh} baja y ${nl} sube · segunda ley de Newton para cada una`) + line(`${nh}:`, `${f(mh)} · ${f(g)} − <i>T</i> = ${fa(mh)}<i>a</i>`) + line(`${nl}:`, `<i>T</i> − ${f(ml)} · ${f(g)} = ${fa(ml)}<i>a</i>`)
+          + line("sumando:", `${f(mh * g)} − ${f(ml * g)} = ${fa(m1 + m2)}<i>a</i>`) + line("<i>a</i> =", `${CAS.frac(f((mh - ml) * g), f(m1 + m2))} = ${f(a)} m/s<sup>2</sup>`, true)
+          + line("<i>T</i> =", `${f(ml)} · (${f(g)} + ${f(a)}) = ${f(T)} N`, true) + hd("fuerza sobre la polea (las dos cuerdas tiran hacia abajo)") + line("2<i>T</i> =", `${f(2 * T)} N`);
+        if (h) { const v2 = Math.sqrt(2 * a * h), tt = Math.sqrt(2 * h / a); Hh += hd(`${nh} baja ${f(h)} m (SUVAT, <i>u</i> = 0)`) + line("<i>v</i><sup>2</sup> = 2<i>as</i> →", `<i>v</i> = √(2 · ${f(a)} · ${f(h)}) = ${f(v2)} m/s`) + line("<i>s</i> = ½<i>at</i><sup>2</sup> →", `<i>t</i> = √(${CAS.frac("2 · " + f(h), f(a))}) = ${f(tt)} s`); }
+        o.innerHTML = Hh; draw({ dir }); return;
+      }
+      const th = num("th") || 0, mu = num("mu") || 0; if (th < 0 || th >= 90) { o.innerHTML = `<div class="sm">La inclinación tiene que estar entre 0° y 90°.</div>`; draw(null); return; }
+      const r = th * Math.PI / 180, R = m1 * g * Math.cos(r), Fm = mu * R, Wd = m1 * g * Math.sin(r), Wb = m2 * g;
+      Hh += hd("A: perpendicular a la superficie") + line("<i>R</i> = <i>m</i><sub>A</sub><i>g</i>" + (th ? " cos θ" : "") + " =", `${f(m1)} · ${f(g)}${th ? " · cos " + f(th) + "°" : ""} = ${f(R)} N`) + line("<i>F</i><sub>máx</sub> = μ<i>R</i> =", mu ? `${f(mu)} · ${f(R)} = ${f(Fm)} N` : "0 N (superficie lisa)");
+      if (th) Hh += line("peso de A a lo largo de la rampa:", `${f(m1)} · ${f(g)} · sen ${f(th)}° = ${f(Wd)} N`);
+      Hh += line("peso de B:", `${f(m2)} · ${f(g)} = ${f(Wb)} N`);
+      if (Wb > Wd + Fm + 1e-9) {
+        dir = 1; a = (Wb - Wd - Fm) / (m1 + m2); T = m2 * (g - a);
+        Hh += hd("B baja y A avanza hacia la polea · segunda ley de Newton para cada una") + line("B:", `${f(Wb)} − <i>T</i> = ${fa(m2)}<i>a</i>`) + line("A:", `<i>T</i>${th ? " − " + f(Wd) : ""}${Fm ? " − " + f(Fm) : ""} = ${fa(m1)}<i>a</i>`)
+          + line("sumando:", `${f(Wb)}${th ? " − " + f(Wd) : ""}${Fm ? " − " + f(Fm) : ""} = ${fa(m1 + m2)}<i>a</i>`) + line("<i>a</i> =", `${CAS.frac(f(Wb - Wd - Fm), f(m1 + m2))} = ${f(a)} m/s<sup>2</sup>`, true) + line("<i>T</i> =", `${f(m2)} · (${f(g)} − ${f(a)}) = ${f(T)} N`, true);
+      } else if (Wd > Wb + Fm + 1e-9) {
+        dir = -1; a = (Wd - Wb - Fm) / (m1 + m2); T = m2 * (g + a);
+        Hh += hd("A resbala rampa abajo y B sube · segunda ley de Newton para cada una") + line("A:", `${f(Wd)} − <i>T</i>${Fm ? " − " + f(Fm) : ""} = ${fa(m1)}<i>a</i>`) + line("B:", `<i>T</i> − ${f(Wb)} = ${fa(m2)}<i>a</i>`)
+          + line("sumando:", `${f(Wd)} − ${f(Wb)}${Fm ? " − " + f(Fm) : ""} = ${fa(m1 + m2)}<i>a</i>`) + line("<i>a</i> =", `${CAS.frac(f(Wd - Wb - Fm), f(m1 + m2))} = ${f(a)} m/s<sup>2</sup>`, true) + line("<i>T</i> =", `${f(m2)} · (${f(g)} + ${f(a)}) = ${f(T)} N`, true);
+      } else {
+        T = Wb; Hh += hd("¿se mueve?") + line("", `el rozamiento (hasta ${f(Fm)} N) basta para frenar la diferencia de ${f(Math.abs(Wb - Wd))} N: <b>se quedan quietas</b>`, true) + line("<i>T</i> = <i>m</i><sub>B</sub><i>g</i> =", `${f(T)} N`);
+      }
+      const ang = 90 - th, Fp = 2 * T * Math.cos(ang / 2 * Math.PI / 180);
+      Hh += hd("fuerza de la cuerda sobre la polea") + line(`las dos tensiones forman ${f(ang)}° →`, `2<i>T</i> cos ${f(ang / 2)}° = ${f(Fp)} N${th ? "" : " (= <i>T</i>√2)"}`);
+      if (h && dir === 1) { const v2 = Math.sqrt(2 * a * h), tt = Math.sqrt(2 * h / a); Hh += hd(`B llega al suelo (${f(h)} m, SUVAT con <i>u</i> = 0)`) + line("<i>v</i><sup>2</sup> = 2<i>as</i> →", `<i>v</i> = √(2 · ${f(a)} · ${f(h)}) = ${f(v2)} m/s`) + line("<i>s</i> = ½<i>at</i><sup>2</sup> →", `<i>t</i> = √(${CAS.frac("2 · " + f(h), f(a))}) = ${f(tt)} s`) + line("", "después la cuerda se afloja y A sigue solo (frenado por el rozamiento si lo hay)"); }
+      o.innerHTML = Hh; draw({ th, dir });
+    };
+    el.addEventListener("click", e => { const b = e.target.closest("[data-mode]"); if (!b) return; $$("input[data-k]", el).forEach(i => vals[i.dataset.k] = i.value); mode = b.dataset.mode; fields(); calc(); });
+    el.oninput = calc; fields(); requestAnimationFrame(calc);
+  } },
   { id: "money", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
     if (/^(calculadora de )?(inter[eé]s compuesto|compound interest( calculator)?)$/.test(t)) return { k: "ci" };
