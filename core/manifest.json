@@ -1,5 +1,5 @@
 {
-  "version": "1.77.1",
+  "version": "1.78.0",
   "minEngine": "1.0.0",
   "engine": {
     "version": "1.0.0",
@@ -7,7 +7,7 @@
     "sha256": "6c16ca8bfb5964711ecf3c49e3bd0a73eb0c53e5d1a76db5bbd4d25fa50121b3"
   },
   "files": {
-    "css/limbo.css": "25c4a9d71f74aa6a8ca74651eb7f6986fa5fa183055471e9a666b1336fb536de",
+    "css/limbo.css": "c4f01305f598541fc09e7d7ab5657a512e4fdc51d6695940c405ee4e521c0e33",
     "fonts/ibm-plex-mono-latin-400-normal.woff2": "7ced53420784c93cecccb7c27237594f0e41e5a7990581565f0aef8eda9e9d2f",
     "fonts/ibm-plex-mono-latin-500-normal.woff2": "6e618344335cc436ffd25deba4f4cb5a60ca6c3a4832e67f236ca43922f74eea",
     "fonts/ibm-plex-sans-latin-400-normal.woff2": "3b646991d30055a93a4ecc499713d4347953a74a947ecab435ab72070cbdab0e",
@@ -17,11 +17,12 @@
     "fonts/source-serif-4-latin-400-normal.woff2": "02194deb92d3975dd30e11a3824a1f1db32b48c93654e60560cb81ce8e7b5f95",
     "fonts/source-serif-4-latin-600-normal.woff2": "f2b7e1cf1d277b7608231868135648f8ad8e2b58d8e97ca088bee15dc357bee7",
     "fonts.css": "fbc432c5e9589bb049f8e671d75e4793cea7c2c1e83141bc45aa905e6cd97fab",
-    "home.html": "f5f1bfa27fed5dbf027768a1fc0403c9a0f7452c2df2226a051043454565b145",
+    "home.html": "507be0376b9bac9b48ae510a0b6d07edb4e22f1db694bda9444c3646d93e9532",
     "icon.png": "0962d9e002291f2ffd36d3e7a3d57e1e8b32123987c021d1af7ab107630f7a89",
-    "js/answers.js": "f71b57697d31a0f03f265dd0d3b33b98252135520ca8cccd6e31e7c6e66299d5",
-    "js/app.js": "59832c7b6999718cf146043670c13f2263e88571f6e5ba0a00bdc78fe49000c2",
+    "js/answers.js": "c71cba500e9c7a4886530d633bd74652b84122b8c8eb83299fb6569c3b7f3414",
+    "js/app.js": "0c0d509e012c13e036013f6ade251585fa44b3e656f7158e625fa57b00dc3f42",
     "js/cas.js": "bb9755cac4cf377177e237dfc2eefc8550f7b4febb8fe6583210550e9b9a4f6e",
+    "js/formulas.js": "3f61bb7ed4cfe98b1bc8be7b7c9e897959aa1bd257b7c853f30d6dc09d829aab",
     "js/metrica.js": "5465629055e8eaf4bc84e6718379e55de5ae8756955bf513790c3dbeff07c296",
     "js/sources.js": "3d1000729bc01dd39511165ddd064ababcad29fde10a7a11487f68fb0c56e3e5",
     "js/util.js": "0ff4fa18d26d16cf454d6bc942af4c015d3a467d716beb28ed9c50e0a7b185b5",

@@ -1136,6 +1136,52 @@ const ANSWERS = [
     const grow = () => { ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight + 2, 420) + "px"; };
     ta.oninput = () => { grow(); run(); }; run(); requestAnimationFrame(grow); if (!m.text) setTimeout(() => ta.focus(), 50);
   } },
+  { id: "formula", test: q => {
+    const FS = window.FORMULAS; if (!FS) return null; const t = q.trim().replace(/[¿?]/g, "");
+    if (/^(formulario|f[oó]rmulas)( de f[ií]sica)?$|^(physics )?formulas?( sheet)?$|^f[oó]rmulas f[ií]sica$/i.test(t)) return { f: null };
+    const pre = t.match(/^(?:f[oó]rmula(?: de(?:l| la| los| las)?)?|calcular(?: el| la| los| las)?|calculadora(?: de(?:l| la)?)?|formula for|calculate(?: the)?)\s+(.+)$/i) || t.match(/^(.+?)\s+(?:f[oó]rmula|formula)$/i);
+    if (pre) { const f = FS.find(pre[1]); return f ? { f } : null; }
+    const f = FS.find(t); if (f && /(ley|law|young|modulus|centr[ií]pet|cin[eé]tica|potencial|kinetic|potential|resistividad|resistivity|refracci|refractive|cr[ií]tico|critical|interna|internal|electromotriz|emf|gravitaci|=|momentum|momento lineal|fot[oó]n|photon|hooke|snell|coulomb|ohm)/i.test(t)) return { f };
+    return null;
+  }, run: (m, el) => {
+    const FS = window.FORMULAS, groups = [...new Set(FS.F.map(f => f.g))];
+    let cur = m.f || null;
+    el.innerHTML = card("física · formulario", `<div class="fmc"></div>
+      <div class="fml"${cur ? ' style="display:none"' : ""}><input class="fms" placeholder="busca: densidad, Ohm, centrípeta, Young…" spellcheck="false" style="width:100%;margin:${cur ? 14 : 0}px 0 10px;border-radius:10px;border:1px solid var(--line2);background:var(--bg);color:var(--txt);padding:9px 12px;outline:0;font-size:14.5px"><div class="fmg"></div></div>
+      ${cur ? `<div class="row"><button class="copy fmall">ver todas las fórmulas</button></div>` : ""}`);
+    const box = $(".fmc", el), list = $(".fmg", el), srch = $(".fms", el);
+    const val = s => { s = String(s || "").trim().replace(/\s/g, "").replace(/[x×·*]10\^?(−|-)?(\d+)/i, (a, sg, e) => "e" + (sg ? "-" : "") + e).replace(",", "."); return s === "" || !isFinite(+s) ? null : +s; };
+    const paintList = () => {
+      const t = FS.norm(srch.value || "");
+      list.innerHTML = groups.map(g => { const fs = FS.F.filter(f => f.g === g && (!t || FS.norm(f.n + " " + f.al.join(" ") + " " + f.v.map(x => x[2]).join(" ")).includes(t))); return fs.length ? `<div style="font:11.5px var(--mono);color:var(--dim);margin:12px 0 4px">${esc(g)}</div>` + fs.map(f => `<a class="fmi${cur === f ? " on" : ""}" data-id="${f.id}"><span>${esc(f.n)}</span><span class="cas" style="font-size:15px">${FS.eqHTML(f)}</span></a>`).join("") : ""; }).join("") || `<div class="sm">No encuentro esa fórmula.</div>`;
+    };
+    const paint = () => {
+      if (!cur) { box.innerHTML = `<div class="sm" style="margin-bottom:4px">Elige una fórmula: rellenas lo que sabes, dejas vacío lo que buscas y la despeja paso a paso.</div>`; return; }
+      const f = cur;
+      box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap"><div style="font:500 16px var(--serif)">${esc(f.n)}</div><div class="sm" style="margin:0">${esc(f.g)}</div></div>
+        <div class="cas" style="font-size:26px;margin:8px 0 12px">${FS.eqHTML(f)}</div>
+        <div class="sv" style="grid-template-columns:repeat(${Math.min(5, f.v.length)},1fr)">${f.v.map(([k, s, d, u, def]) => `<label><b>${s}</b><span>${esc(d)}</span><input data-k="${k}" inputmode="decimal" value="${def || ""}" placeholder="?" spellcheck="false"><i>${esc(u) || "&nbsp;"}</i></label>`).join("")}</div>
+        <div class="cas fmo" style="margin-top:12px"></div>`;
+      const calc = () => {
+        const vals = {}, empty = []; $$("input[data-k]", box).forEach(i => { const x = val(i.value); i.classList.remove("calc"); if (x == null) empty.push(i.dataset.k); else vals[i.dataset.k] = x; });
+        const o = $(".fmo", box), line = (l, r, big) => `<div class="cl${big ? " cbig" : ""}"><span>${l}</span><b>${r}</b></div>`;
+        if (empty.length > 1) { o.innerHTML = `<div class="sm">Rellena todas menos la que quieras calcular (faltan ${empty.length}).</div>`; return; }
+        if (!empty.length) {
+          const k = f.v[0][0], calcd = FS.ev(f.ast[k], vals), ok = Math.abs(calcd - vals[k]) <= 1e-3 * Math.max(Math.abs(calcd), Math.abs(vals[k]), 1e-12);
+          o.innerHTML = line("comprobación:", `${f.sym[k].startsWith("<") ? f.sym[k] : "<i>" + f.sym[k] + "</i>"} = ${FS.H(f.ast[k], f.sym, vals)} = ${FS.num(calcd)} ${esc(f.v[0][3])}`) + line("", ok ? "cuadra con lo que has puesto ✓" : `no cuadra: has puesto ${FS.num(vals[k])}`); return;
+        }
+        const k = empty[0], [, s, d, u] = f.v.find(x => x[0] === k), sy = s.startsWith("<") || s.length > 2 ? s : `<i>${s}</i>`, r = FS.ev(f.ast[k], vals);
+        let Hh = line("despejando " + esc(d) + ":", `${sy} = ${FS.H(f.ast[k], f.sym)}`) + line("sustituyendo:", `${sy} = ${FS.H(f.ast[k], f.sym, vals)}`);
+        Hh += Number.isFinite(r) ? line("", `${sy} = ${FS.num(r)}${u ? (u === "°" ? "" : " ") + esc(u) : ""}`, true) : line("", "no tiene solución con esos datos" + (/asin/.test(f.s[k]) ? " (el seno saldría mayor que 1: no hay refracción, hay reflexión total)" : ""), true);
+        o.innerHTML = Hh; const inp = $(`input[data-k=${k}]`, box); if (inp) inp.classList.add("calc");
+      };
+      box.oninput = calc; calc();
+    };
+    list.onclick = e => { const a = e.target.closest("[data-id]"); if (!a) return; cur = FS.F[+a.dataset.id]; paint(); paintList(); box.scrollIntoView({ block: "nearest", behavior: "smooth" }); const i = $("input[data-k]", box); i && i.focus(); };
+    srch.oninput = paintList;
+    const all = $(".fmall", el); if (all) all.onclick = () => { $(".fml", el).style.display = ""; all.parentNode.remove(); paintList(); };
+    paint(); paintList();
+  } },
   { id: "money", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
     if (/^(calculadora de )?(inter[eé]s compuesto|compound interest( calculator)?)$/.test(t)) return { k: "ci" };

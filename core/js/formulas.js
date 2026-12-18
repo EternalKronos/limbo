@@ -1,0 +1,119 @@
+/* Formulario de física: cada fórmula despejada para cada magnitud.
+   Mini lenguaje de expresiones: + − * / ^, paréntesis, sqrt, sin, cos, asin, acos (en grados), pi. */
+(() => {
+  // ---------- análisis ----------
+  function parse(src) {
+    const t = src.match(/\d+(?:\.\d+)?(?:e[-+]?\d+)?|[A-Za-z_][A-Za-z_0-9]*|[-+*/^()]/g) || []; let i = 0;
+    const peek = () => t[i], next = () => t[i++];
+    const prim = () => {
+      const k = next();
+      if (k === "(") { const e = add(); next(); return e; }
+      if (k === "-") return { o: "neg", a: pow() };
+      if (/^\d/.test(k)) return { o: "n", v: +k };
+      if (["sqrt", "sin", "cos", "tan", "asin", "acos", "atan"].includes(k)) { next(); const e = add(); next(); return { o: "f", f: k, a: e }; }
+      if (k === "pi") return { o: "pi" };
+      return { o: "v", v: k };
+    };
+    const pow = () => { const b = prim(); if (peek() === "^") { next(); return { o: "^", a: b, b: pow() }; } return b; };
+    const mul = () => { let a = pow(); while (peek() === "*" || peek() === "/") { const o = next(); a = { o, a, b: pow() }; } return a; };
+    const add = () => { let a = mul(); while (peek() === "+" || peek() === "-") { const o = next(); a = { o, a, b: mul() }; } return a; };
+    return add();
+  }
+  const D = Math.PI / 180;
+  function ev(n, val) {
+    switch (n.o) {
+      case "n": return n.v; case "pi": return Math.PI; case "v": return val[n.v]; case "neg": return -ev(n.a, val);
+      case "+": return ev(n.a, val) + ev(n.b, val); case "-": return ev(n.a, val) - ev(n.b, val);
+      case "*": return ev(n.a, val) * ev(n.b, val); case "/": return ev(n.a, val) / ev(n.b, val); case "^": return Math.pow(ev(n.a, val), ev(n.b, val));
+      case "f": { const x = ev(n.a, val); return { sqrt: Math.sqrt(x), sin: Math.sin(x * D), cos: Math.cos(x * D), tan: Math.tan(x * D), asin: Math.asin(x) / D, acos: Math.acos(x) / D, atan: Math.atan(x) / D }[n.f]; }
+    }
+  }
+  // ---------- dibujo en HTML (fracciones de verdad, exponentes arriba) ----------
+  const fr = (a, b) => `<span class="mf"><span>${a}</span><span>${b}</span></span>`;
+  const FN = { sin: "sen", cos: "cos", tan: "tg", asin: "arcsen", acos: "arccos", atan: "arctg" };
+  function H(n, sym, val) {
+    const atom = x => x.o === "n" || x.o === "v" || x.o === "pi" || x.o === "f" && x.f === "sqrt";
+    const P = x => `(${H(x, sym, val)})`;
+    switch (n.o) {
+      case "n": return n.v === 0.5 ? "½" : num(n.v);
+      case "pi": return "π";
+      case "v": if (val && val[n.v] != null) { const s = num(val[n.v]); return val[n.v] < 0 ? `(${s})` : s; } return `<i>${sym[n.v] || n.v}</i>`;
+      case "neg": return "−" + (atom(n.a) ? H(n.a, sym, val) : P(n.a));
+      case "+": return H(n.a, sym, val) + " + " + H(n.b, sym, val);
+      case "-": return H(n.a, sym, val) + " − " + (n.b.o === "+" || n.b.o === "-" ? P(n.b) : H(n.b, sym, val));
+      case "*": {
+        const side = x => x.o === "+" || x.o === "-" ? P(x) : H(x, sym, val);
+        // sin números sustituidos se escribe pegado, como en los libros: F = ma, ½mv², n₁ sen θ₁
+        if (!val && n.b.o !== "n") return side(n.a) + (n.b.o === "f" && n.b.f !== "sqrt" ? "&#8196;" : "&#8202;") + side(n.b);
+        return side(n.a) + " · " + side(n.b);
+      }
+      case "/": return fr(H(n.a, sym, val), H(n.b, sym, val));
+      case "^": return (atom(n.a) && !(val && n.a.o === "v" && val[n.a.v] < 0) && n.a.o !== "f" ? H(n.a, sym, val) : P(n.a)) + "<sup>" + (n.b.o === "n" ? num(n.b.v) : H(n.b, sym, val)) + "</sup>";
+      case "f": if (n.f === "sqrt") { const inn = H(n.a, sym, val); return `<span class="rad${inn.includes('class="mf"') ? " rdB" : ""}"><span class="rdS">√</span><span class="rdI">${inn}</span></span>`; }
+        // en la sustitución, los ángulos se escriben en grados: sen 30°
+        if (val && n.a.o === "v" && /^(sin|cos|tan)$/.test(n.f)) return FN[n.f] + "&#8196;" + num(val[n.a.v]) + "°";
+        return FN[n.f] + (n.a.o === "v" ? "&#8196;" + H(n.a, sym, val) : P(n.a));
+    }
+  }
+  function num(v) {
+    if (!isFinite(v)) return "—";
+    const a = Math.abs(v);
+    if (a !== 0 && (a >= 1e6 || a < 1e-3)) { const e = Math.floor(Math.log10(a)), m = v / Math.pow(10, e); return (Math.round(m * 1000) / 1000).toString().replace(".", ",").replace("-", "−") + " × 10<sup>" + String(e).replace("-", "−") + "</sup>"; }
+    return (Math.round(v * 1e4) / 1e4).toLocaleString("es-ES", { maximumFractionDigits: 4 }).replace("-", "−");
+  }
+
+  // ---------- fórmulas ----------
+  // v: [clave, símbolo, qué es, unidad, valor por defecto (constantes)]
+  const G = (n, g, v, s, al, eq) => ({ n, g, v, s, al: al || [], eq });
+  const g98 = ["g", "g", "gravedad", "m/s²", "9,8"];
+  const F = [
+    G("Segunda ley de Newton", "Fuerzas y movimiento", [["F", "F", "fuerza resultante", "N"], ["m", "m", "masa", "kg"], ["a", "a", "aceleración", "m/s²"]], { F: "m*a", m: "F/a", a: "F/m" }, ["segunda ley de newton", "f=ma", "f = ma", "newton's second law", "ley fundamental de la dinámica"]),
+    G("Peso", "Fuerzas y movimiento", [["W", "W", "peso", "N"], ["m", "m", "masa", "kg"], g98], { W: "m*g", m: "W/g", g: "W/m" }, ["peso", "weight"]),
+    G("Rozamiento máximo", "Fuerzas y movimiento", [["F", "F", "rozamiento máximo", "N"], ["mu", "μ", "coeficiente de rozamiento", ""], ["R", "R", "fuerza normal", "N"]], { F: "mu*R", mu: "F/R", R: "F/mu" }, ["rozamiento", "fuerza de rozamiento", "friction", "coeficiente de rozamiento"]),
+    G("Ley de Hooke", "Fuerzas y movimiento", [["F", "F", "fuerza", "N"], ["k", "k", "constante elástica", "N/m"], ["x", "x", "alargamiento", "m"]], { F: "k*x", k: "F/x", x: "F/k" }, ["ley de hooke", "hooke's law", "hookes law", "constante elástica"]),
+    G("Momento lineal", "Fuerzas y movimiento", [["p", "p", "momento lineal", "kg m/s"], ["m", "m", "masa", "kg"], ["v", "v", "velocidad", "m/s"]], { p: "m*v", m: "p/v", v: "p/m" }, ["momento lineal", "cantidad de movimiento", "momentum"]),
+    G("Impulso", "Fuerzas y movimiento", [["I", "I", "impulso", "N s"], ["F", "F", "fuerza", "N"], ["t", "t", "tiempo", "s"]], { I: "F*t", F: "I/t", t: "I/F" }, ["impulso", "impulse"]),
+    G("Momento de una fuerza", "Fuerzas y movimiento", [["M", "M", "momento", "N m"], ["F", "F", "fuerza", "N"], ["d", "d", "distancia perpendicular", "m"]], { M: "F*d", F: "M/d", d: "M/F" }, ["momento de una fuerza", "torque", "moment of a force"]),
+    G("Velocidad media", "Fuerzas y movimiento", [["v", "v", "velocidad", "m/s"], ["s", "s", "distancia", "m"], ["t", "t", "tiempo", "s"]], { v: "s/t", s: "v*t", t: "s/v" }, ["velocidad media", "mru", "average speed", "movimiento rectilíneo uniforme"]),
+    G("Densidad", "Fuerzas y movimiento", [["rho", "ρ", "densidad", "kg/m³"], ["m", "m", "masa", "kg"], ["V", "V", "volumen", "m³"]], { rho: "m/V", m: "rho*V", V: "m/rho" }, ["densidad", "density"]),
+    G("Presión", "Fuerzas y movimiento", [["P", "P", "presión", "Pa"], ["F", "F", "fuerza", "N"], ["A", "A", "área", "m²"]], { P: "F/A", F: "P*A", A: "F/P" }, ["presión", "pressure"]),
+    G("Velocidad angular y periodo", "Movimiento circular y gravitación", [["w", "ω", "velocidad angular", "rad/s"], ["T", "T", "periodo", "s"]], { w: "2*pi/T", T: "2*pi/w" }, ["velocidad angular", "angular velocity", "periodo"]),
+    G("Velocidad lineal en una circunferencia", "Movimiento circular y gravitación", [["v", "v", "velocidad lineal", "m/s"], ["w", "ω", "velocidad angular", "rad/s"], ["r", "r", "radio", "m"]], { v: "w*r", w: "v/r", r: "v/w" }, ["v = ωr", "v=wr"]),
+    G("Aceleración centrípeta", "Movimiento circular y gravitación", [["a", "a", "aceleración centrípeta", "m/s²"], ["v", "v", "velocidad", "m/s"], ["r", "r", "radio", "m"]], { a: "v^2/r", v: "sqrt(a*r)", r: "v^2/a" }, ["aceleración centrípeta", "centripetal acceleration", "aceleración normal"]),
+    G("Fuerza centrípeta", "Movimiento circular y gravitación", [["F", "F", "fuerza centrípeta", "N"], ["m", "m", "masa", "kg"], ["v", "v", "velocidad", "m/s"], ["r", "r", "radio", "m"]], { F: "m*v^2/r", m: "F*r/v^2", v: "sqrt(F*r/m)", r: "m*v^2/F" }, ["fuerza centrípeta", "centripetal force"]),
+    G("Ley de gravitación universal", "Movimiento circular y gravitación", [["F", "F", "fuerza", "N"], ["G", "G", "constante de gravitación", "N m²/kg²", "6,674e-11"], ["M", "M", "masa 1", "kg"], ["m", "m", "masa 2", "kg"], ["r", "r", "distancia entre centros", "m"]], { F: "G*M*m/r^2", M: "F*r^2/(G*m)", m: "F*r^2/(G*M)", r: "sqrt(G*M*m/F)", G: "F*r^2/(M*m)" }, ["ley de gravitación universal", "gravitación universal", "ley de la gravitación universal", "newton's law of gravitation", "fuerza gravitatoria"]),
+    G("Energía cinética", "Energía, trabajo y potencia", [["Ek", "E<sub>c</sub>", "energía cinética", "J"], ["m", "m", "masa", "kg"], ["v", "v", "velocidad", "m/s"]], { Ek: "1/2*m*v^2", m: "2*Ek/v^2", v: "sqrt(2*Ek/m)" }, ["energía cinética", "kinetic energy", "ec"]),
+    G("Energía potencial gravitatoria", "Energía, trabajo y potencia", [["Ep", "E<sub>p</sub>", "energía potencial", "J"], ["m", "m", "masa", "kg"], g98, ["h", "h", "altura", "m"]], { Ep: "m*g*h", m: "Ep/(g*h)", g: "Ep/(m*h)", h: "Ep/(m*g)" }, ["energía potencial", "energía potencial gravitatoria", "gravitational potential energy", "potential energy", "ep"]),
+    G("Energía potencial elástica", "Energía, trabajo y potencia", [["Ee", "E<sub>e</sub>", "energía elástica", "J"], ["k", "k", "constante elástica", "N/m"], ["x", "x", "alargamiento", "m"]], { Ee: "1/2*k*x^2", k: "2*Ee/x^2", x: "sqrt(2*Ee/k)" }, ["energía potencial elástica", "energía elástica", "elastic potential energy", "elastic strain energy"]),
+    G("Trabajo", "Energía, trabajo y potencia", [["W", "W", "trabajo", "J"], ["F", "F", "fuerza", "N"], ["s", "s", "desplazamiento", "m"], ["th", "θ", "ángulo entre F y s", "°", "0"]], { W: "F*s*cos(th)", F: "W/(s*cos(th))", s: "W/(F*cos(th))", th: "acos(W/(F*s))" }, ["trabajo", "work done", "trabajo mecánico"]),
+    G("Potencia", "Energía, trabajo y potencia", [["P", "P", "potencia", "W"], ["W", "W", "trabajo o energía", "J"], ["t", "t", "tiempo", "s"]], { P: "W/t", W: "P*t", t: "W/P" }, ["potencia", "power"]),
+    G("Potencia y velocidad", "Energía, trabajo y potencia", [["P", "P", "potencia", "W"], ["F", "F", "fuerza", "N"], ["v", "v", "velocidad", "m/s"]], { P: "F*v", F: "P/v", v: "P/F" }, ["p = fv", "p=fv"]),
+    G("Rendimiento", "Energía, trabajo y potencia", [["eta", "η", "rendimiento", "%"], ["Eu", "E<sub>útil</sub>", "energía útil", "J"], ["Et", "E<sub>total</sub>", "energía total", "J"]], { eta: "Eu/Et*100", Eu: "eta*Et/100", Et: "Eu*100/eta" }, ["rendimiento", "eficiencia", "efficiency"]),
+    G("Tensión (stress)", "Materiales", [["sig", "σ", "tensión", "Pa"], ["F", "F", "fuerza", "N"], ["A", "A", "sección", "m²"]], { sig: "F/A", F: "sig*A", A: "F/sig" }, ["stress", "tensión", "esfuerzo"]),
+    G("Deformación (strain)", "Materiales", [["eps", "ε", "deformación", ""], ["dL", "ΔL", "alargamiento", "m"], ["L", "L", "longitud inicial", "m"]], { eps: "dL/L", dL: "eps*L", L: "dL/eps" }, ["strain", "deformación unitaria"]),
+    G("Módulo de Young", "Materiales", [["E", "E", "módulo de Young", "Pa"], ["F", "F", "fuerza", "N"], ["L", "L", "longitud inicial", "m"], ["A", "A", "sección", "m²"], ["dL", "ΔL", "alargamiento", "m"]], { E: "F*L/(A*dL)", F: "E*A*dL/L", L: "E*A*dL/F", A: "F*L/(E*dL)", dL: "F*L/(E*A)" }, ["módulo de young", "modulo de young", "young modulus", "young's modulus", "youngs modulus"]),
+    G("Ley de Ohm", "Electricidad", [["V", "V", "diferencia de potencial", "V"], ["I", "I", "intensidad", "A"], ["R", "R", "resistencia", "Ω"]], { V: "I*R", I: "V/R", R: "V/I" }, ["ley de ohm", "ohm's law", "ohms law", "v=ir", "v = ir"]),
+    G("Potencia eléctrica (P = IV)", "Electricidad", [["P", "P", "potencia", "W"], ["I", "I", "intensidad", "A"], ["V", "V", "diferencia de potencial", "V"]], { P: "I*V", I: "P/V", V: "P/I" }, ["potencia eléctrica", "electrical power", "p=iv"]),
+    G("Potencia eléctrica (P = I²R)", "Electricidad", [["P", "P", "potencia", "W"], ["I", "I", "intensidad", "A"], ["R", "R", "resistencia", "Ω"]], { P: "I^2*R", I: "sqrt(P/R)", R: "P/I^2" }, ["efecto joule", "p=i2r"]),
+    G("Potencia eléctrica (P = V²/R)", "Electricidad", [["P", "P", "potencia", "W"], ["V", "V", "diferencia de potencial", "V"], ["R", "R", "resistencia", "Ω"]], { P: "V^2/R", V: "sqrt(P*R)", R: "V^2/P" }, []),
+    G("Carga eléctrica", "Electricidad", [["Q", "Q", "carga", "C"], ["I", "I", "intensidad", "A"], ["t", "t", "tiempo", "s"]], { Q: "I*t", I: "Q/t", t: "Q/I" }, ["carga eléctrica", "q=it", "electric charge"]),
+    G("Energía eléctrica", "Electricidad", [["W", "W", "energía", "J"], ["V", "V", "diferencia de potencial", "V"], ["Q", "Q", "carga", "C"]], { W: "V*Q", V: "W/Q", Q: "W/V" }, ["energía eléctrica", "w=vq"]),
+    G("Resistividad", "Electricidad", [["R", "R", "resistencia", "Ω"], ["rho", "ρ", "resistividad", "Ω m"], ["L", "L", "longitud", "m"], ["A", "A", "sección", "m²"]], { R: "rho*L/A", rho: "R*A/L", L: "R*A/rho", A: "rho*L/R" }, ["resistividad", "resistivity"]),
+    G("Fuerza electromotriz y resistencia interna", "Electricidad", [["e", "ε", "fuerza electromotriz", "V"], ["I", "I", "intensidad", "A"], ["R", "R", "resistencia externa", "Ω"], ["r", "r", "resistencia interna", "Ω"]], { e: "I*(R+r)", I: "e/(R+r)", R: "e/I-r", r: "e/I-R" }, ["fuerza electromotriz", "fem", "resistencia interna", "internal resistance", "emf"]),
+    G("Ley de Coulomb", "Electricidad", [["F", "F", "fuerza", "N"], ["k", "k", "constante de Coulomb", "N m²/C²", "8,99e9"], ["q1", "q<sub>1</sub>", "carga 1", "C"], ["q2", "q<sub>2</sub>", "carga 2", "C"], ["r", "r", "distancia", "m"]], { F: "k*q1*q2/r^2", q1: "F*r^2/(k*q2)", q2: "F*r^2/(k*q1)", r: "sqrt(k*q1*q2/F)", k: "F*r^2/(q1*q2)" }, ["ley de coulomb", "coulomb's law", "coulombs law", "fuerza eléctrica"]),
+    G("Ecuación de ondas", "Ondas y luz", [["v", "v", "velocidad de la onda", "m/s"], ["f", "f", "frecuencia", "Hz"], ["lam", "λ", "longitud de onda", "m"]], { v: "f*lam", f: "v/lam", lam: "v/f" }, ["ecuación de ondas", "wave equation", "v=fλ", "v = fλ", "longitud de onda"]),
+    G("Frecuencia y periodo", "Ondas y luz", [["f", "f", "frecuencia", "Hz"], ["T", "T", "periodo", "s"]], { f: "1/T", T: "1/f" }, ["frecuencia y periodo", "f=1/t"]),
+    G("Índice de refracción", "Ondas y luz", [["n", "n", "índice de refracción", ""], ["c", "c", "velocidad de la luz en el vacío", "m/s", "3e8"], ["v", "v", "velocidad en el medio", "m/s"]], { n: "c/v", v: "c/n", c: "n*v" }, ["índice de refracción", "indice de refraccion", "refractive index"]),
+    G("Ley de Snell", "Ondas y luz", [["th2", "θ<sub>2</sub>", "ángulo de refracción", "°"], ["n1", "n<sub>1</sub>", "índice del medio 1", "", "1"], ["th1", "θ<sub>1</sub>", "ángulo de incidencia", "°"], ["n2", "n<sub>2</sub>", "índice del medio 2", ""]], { th2: "asin(n1*sin(th1)/n2)", th1: "asin(n2*sin(th2)/n1)", n1: "n2*sin(th2)/sin(th1)", n2: "n1*sin(th1)/sin(th2)" }, ["ley de snell", "snell's law", "snells law", "refracción", "ley de la refracción"], "n1*sin(th1) = n2*sin(th2)"),
+    G("Ángulo crítico", "Ondas y luz", [["C", "C", "ángulo crítico", "°"], ["n", "n", "índice de refracción", ""]], { C: "asin(1/n)", n: "1/sin(C)" }, ["ángulo crítico", "angulo critico", "critical angle", "reflexión total"]),
+    G("Energía de un fotón", "Ondas y luz", [["E", "E", "energía", "J"], ["h", "h", "constante de Planck", "J s", "6,63e-34"], ["f", "f", "frecuencia", "Hz"]], { E: "h*f", f: "E/h", h: "E/f" }, ["energía de un fotón", "energía del fotón", "photon energy", "e=hf", "ecuación de planck"]),
+  ];
+  F.forEach((f, i) => { f.id = i; f.ast = {}; for (const k in f.s) f.ast[k] = parse(f.s[k]); f.sym = Object.fromEntries(f.v.map(x => [x[0], x[1]])); });
+  const eqHTML = f => { if (f.eq) { const [l, r] = f.eq.split("="); return H(parse(l), f.sym) + " = " + H(parse(r), f.sym); } const k = f.v[0][0]; return `<i>${f.sym[k]}</i> = ` + H(f.ast[k], f.sym); };
+  const norm = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’']/g, "'").replace(/\s+/g, " ").trim();
+  function find(q) {
+    const t = norm(q); if (!t) return null;
+    return F.find(f => f.al.some(a => norm(a) === t) || norm(f.n) === t) || null;
+  }
+  window.FORMULAS = { F, H, ev, parse, num, eqHTML, find, norm };
+})();
