@@ -519,12 +519,15 @@ const ANSWERS = [
     el.innerHTML = card("matemáticas · raíces y potencias exactas", `<div class="cas">${r.steps.map(([h, x]) => hd(h) + line("", x)).join("")}${hd("resultado")}${line("", r.html + (r.v.size && ![...r.v.keys()].every(n => n === 1) ? ` <span style="color:var(--dim);font-size:.75em">≈ ${fmt(Math.round(r.val * 1e6) / 1e6)}</span>` : ""), true)}</div>`);
   } },
   { id: "complex", test: q => {
+    const asked = /(m[oó]dulo|argumento|conjugado|forma (polar|bin[oó]mica|trigonom)|modulus|argument|conjugate|polar)/i.test(q);
+    if (/^\s*i[3579]\b/i.test(q) && !/[+*/^()|√=]/.test(q.slice(2))) return null;   // procesadores (i5 12400), no complejos
     let t = q.trim().toLowerCase().replace(/[¿?]/g, "").replace(/^(calcula(r)?|simplifica(r)?|opera(r)?|resolver|el|la|forma (bin[oó]mica|polar|trigonom[eé]trica) de|m[oó]dulo( y argumento)? de|argumento de|conjugado de|modulus of|argument of|conjugate of|polar form of)\s+/g, "");
     t = t.replace(/^(?:del?|of)\s+/, "").replace(/\s+(en forma (polar|bin[oó]mica|trigonom[eé]trica)|en polar)$/, "");
     if (!/i/.test(t) && !/√\s*\(?\s*-|ra[ií]z de\s*-/.test(t)) return null;
     t = t.replace(/ra[ií]z(?: cuadrada)? de\s*/g, "√").replace(/sqrt\s*\(/g, "√(").replace(/[×·]/g, "*").replace(/−/g, "-").replace(/,/g, ".").replace(/\s+/g, "");
     if (/[a-hj-z]/.test(t) || !/\d|i/.test(t)) return null;
     if (/[^0-9i.+\-*/^()|√]/.test(t)) return null;
+    if (!asked && !/[+\-*/^()|√]/.test(t)) return null;
     // ¿i aparece como unidad imaginaria? (2i, i, 3+i…)
     if (!/(^|[^a-z])i([^a-z]|$)/.test(t) && !/√\(?-/.test(t)) return null;
     try { const r = CPLX.run(t); return { t, r }; } catch { return null; }
