@@ -982,6 +982,55 @@ const ANSWERS = [
     };
     el.oninput = calc; requestAnimationFrame(calc);
   } },
+  { id: "beam", test: q => /^(calculadora de )?(momentos?( de (una )?fuerzas?)?|viga|varilla|barra (uniforme|apoyada)|viga (apoyada|uniforme)|reacciones en (los )?apoyos|moments?|uniform (rod|beam|plank)|rod on (two )?supports|beam on (two )?supports|plank on (two )?supports|tilting (rod|beam|plank)|on the point of tilting)$/i.test(q.trim()) ? {} : null, run: (m, el) => {
+    const V = [["L", "longitud AB", "m", "6"], ["M", "masa de la viga (uniforme)", "kg", "20"], ["c", "apoyo C a … de A", "m", "1"], ["d", "apoyo D a … de A", "m", "5"], ["m1", "carga 1", "kg", "10"], ["x1", "carga 1 a … de A", "m", "4,5"], ["m2", "carga 2", "kg", ""], ["x2", "carga 2 a … de A", "m", ""]];
+    el.innerHTML = card("mecánica · momentos en una viga con dos apoyos", `<canvas style="width:100%;height:190px;display:block;margin-bottom:10px"></canvas><div class="sv" style="grid-template-columns:repeat(4,1fr)">${V.map(([k, n, u, d]) => `<label><b>${k.length > 1 ? k[0] + "<sub>" + k[1] + "</sub>" : k}</b><span>${n}</span><input data-k="${k}" inputmode="decimal" value="${d}" placeholder="—" spellcheck="false"><i>${u}</i></label>`).join("")}</div>
+      <div class="cas" id="bo" style="margin-top:12px"></div><div class="sm" style="margin-top:6px">Distancias medidas desde el extremo A. La viga es uniforme, así que su peso actúa en el centro. Resultado en función de <i>g</i> y con <i>g</i> = 9,8 m/s².</div>`);
+    const v = k => { const s = $(`[data-k=${k}]`, el).value.trim().replace(",", "."); return s === "" || !isFinite(+s) ? null : +s; };
+    const f = x => fmt(Math.round(x * 1000) / 1000).replace(/^-/, "−"), fp = x => x < 0 ? "(" + f(x) + ")" : f(x), line = (l, r, big) => `<div class="cl${big ? " cbig" : ""}"><span>${l}</span><b>${r}</b></div>`,
+      hd = t => `<div class="cl" style="margin-top:12px"><span style="font:11.5px var(--mono);color:var(--dim)">${t}</span></div>`, G = 9.8;
+    const cv = $("canvas", el);
+    const draw = s => {
+      const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext("2d"); g.scale(dpr, dpr);
+      g.font = "11.5px IBM Plex Mono, Consolas, monospace"; if (!s) return;
+      const x0 = 40, x1 = W - 40, X = x => x0 + (x1 - x0) * x / s.L, yb = 96;
+      g.fillStyle = "#3a3a42"; g.fillRect(x0, yb - 6, x1 - x0, 12); g.strokeStyle = "#62626a"; g.strokeRect(x0, yb - 6, x1 - x0, 12);
+      g.fillStyle = "#8a8a92"; g.fillText("A", x0 - 4, yb - 14); g.fillText("B", x1 - 4, yb - 14);
+      const tri = (x, lbl) => { g.fillStyle = "#26262b"; g.strokeStyle = "#62626a"; g.beginPath(); g.moveTo(X(x), yb + 6); g.lineTo(X(x) - 10, yb + 26); g.lineTo(X(x) + 10, yb + 26); g.closePath(); g.fill(); g.stroke(); g.fillStyle = "#8a8a92"; g.fillText(lbl, X(x) - 4, yb + 42); };
+      tri(s.c, "C"); tri(s.d, "D");
+      const maxF = Math.max(...s.loads.map(l => l.w), Math.abs(s.RC), Math.abs(s.RD), 1e-9);
+      const arr = (x, y, len, col, lbl) => { const d = Math.sign(len); g.strokeStyle = g.fillStyle = col; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + len); g.stroke(); g.beginPath(); g.moveTo(x, y + len); g.lineTo(x - 4.5, y + len - d * 8); g.lineTo(x + 4.5, y + len - d * 8); g.closePath(); g.fill(); g.fillText(lbl, x + 6, y + len + (d > 0 ? 0 : 10)); };
+      for (const l of s.loads) arr(X(l.x), yb + 6, 18 + 50 * l.w / maxF, l.beam ? "#8a8a92" : "#e6e4df", f(l.w) + "g");
+      for (const [x, R, n] of [[s.c, s.RC, "R_C"], [s.d, s.RD, "R_D"]]) if (Math.abs(R) > 1e-9) arr(X(x) + (n === "R_C" ? -14 : 14), yb - 8, -(18 + 50 * Math.abs(R) / maxF) * Math.sign(R), R < 0 ? "#c97878" : "#c9bfa6", n.replace("_", "") + " = " + f(R) + "g");
+    };
+    const calc = () => {
+      const L = v("L"), M = v("M") ?? 0, c = v("c"), d = v("d"), o = $("#bo", el);
+      if (L == null || c == null || d == null || L <= 0) { o.innerHTML = `<div class="sm">Escribe la longitud y dónde están los dos apoyos.</div>`; draw(null); return; }
+      if (c < 0 || d > L || c >= d) { o.innerHTML = `<div class="sm">Los apoyos tienen que estar dentro de la viga y C antes que D (0 ≤ C &lt; D ≤ L).</div>`; draw(null); return; }
+      const loads = []; if (M > 0) loads.push({ w: M, x: L / 2, n: "peso de la viga", beam: true });
+      for (const i of [1, 2]) { const mm = v("m" + i), xx = v("x" + i); if (mm && xx != null) { if (xx < 0 || xx > L) { o.innerHTML = `<div class="sm">La carga ${i} tiene que estar sobre la viga (entre 0 y ${f(L)} m).</div>`; draw(null); return; } loads.push({ w: mm, x: xx, n: "carga " + i }); } }
+      if (!loads.length) { o.innerHTML = `<div class="sm">Pon la masa de la viga o alguna carga.</div>`; draw(null); return; }
+      const tot = loads.reduce((s2, l) => s2 + l.w, 0), mC = loads.reduce((s2, l) => s2 + l.w * (l.x - c), 0), RD = mC / (d - c), RC = tot - RD;
+      let Hh = hd("momentos respecto a C (así R<sub>C</sub> no aparece)") + line("", `R<sub>D</sub> · ${f(d - c)} = ${loads.map(l => `${f(l.w)}<i>g</i> · ${fp(l.x - c)}`).join(" + ")}`)
+        + line("", `${f(d - c)} R<sub>D</sub> = ${f(mC)}<i>g</i>`) + line("R<sub>D</sub> =", `${CAS.frac(f(mC) + "<i>g</i>", f(d - c))} = ${f(RD)}<i>g</i> = ${f(RD * G)} N`, true);
+      Hh += hd("fuerzas verticales (arriba = abajo)") + line("", `R<sub>C</sub> + R<sub>D</sub> = ${loads.map(l => f(l.w) + "<i>g</i>").join(" + ")} = ${f(tot)}<i>g</i>`) + line("R<sub>C</sub> =", `${f(tot)}<i>g</i> − ${f(RD)}<i>g</i> = ${f(RC)}<i>g</i> = ${f(RC * G)} N`, true);
+      const lo = loads.map(l => l.x < c || l.x > d ? l : null).filter(Boolean);
+      if (RC < -1e-9) Hh += line("", "R<sub>C</sub> sale negativa: con estas cargas la viga volcaría girando sobre D (el apoyo C tendría que tirar hacia abajo)");
+      else if (RD < -1e-9) Hh += line("", "R<sub>D</sub> sale negativa: con estas cargas la viga volcaría girando sobre C");
+      else if (Math.abs(RC) < 1e-9 || Math.abs(RD) < 1e-9) Hh += line("", `a punto de volcar: ${Math.abs(RC) < 1e-9 ? "R<sub>C</sub> = 0, giraría sobre D" : "R<sub>D</sub> = 0, giraría sobre C"}`, true);
+      else if (lo.length) Hh += line("", "en equilibrio (las dos reacciones son positivas)");
+      // carga máxima en el extremo B y en el extremo A antes de volcar
+      const tipB = d < L ? loads.reduce((s2, l) => s2 + l.w * (d - l.x), 0) / (L - d) : null, tipA = c > 0 ? loads.reduce((s2, l) => s2 + l.w * (l.x - c), 0) / (c) : null;
+      if ((tipB != null && tipB > 0) || (tipA != null && tipA > 0)) {
+        Hh += hd("a punto de volcar (la reacción del otro apoyo se hace 0)");
+        const sumT = (p, sg) => loads.map(l => `${f(l.w)}<i>g</i> · ${fp(sg * (p - l.x))}`).join(" + ");
+        if (tipB != null && tipB > 0) Hh += line("masa <i>m</i> en B, momentos respecto a D:", `<i>mg</i> · ${f(L - d)} = ${sumT(d, 1)} → <i>m</i> = ${f(tipB)} kg`);
+        if (tipA != null && tipA > 0) Hh += line("masa <i>m</i> en A, momentos respecto a C:", `<i>mg</i> · ${f(c)} = ${sumT(c, -1)} → <i>m</i> = ${f(tipA)} kg`);
+      }
+      o.innerHTML = Hh; draw({ L, c, d, loads, RC, RD });
+    };
+    el.oninput = calc; requestAnimationFrame(calc);
+  } },
   { id: "money", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
     if (/^(calculadora de )?(inter[eé]s compuesto|compound interest( calculator)?)$/.test(t)) return { k: "ci" };
