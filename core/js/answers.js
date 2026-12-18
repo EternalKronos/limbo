@@ -80,6 +80,29 @@ function polyParse(s) {
   if (out[0][0] === 0) return null;
   return out;
 }
+// propagación de incertidumbres al estilo A-level: { v, u } con u absoluta
+const UNC = (() => {
+  function run(src) {
+    const t = src.match(/\d+(?:\.\d+)?|±|[-+*/^()%]/g) || []; if (t.join("") !== src) return null;
+    let p = 0; const items = [], steps = [], peek = () => t[p], next = () => t[p++];
+    const pct = x => x.v === 0 ? 0 : x.u / Math.abs(x.v) * 100, f = x => fmt(Number(x.toPrecision(3)));
+    const prim = () => {
+      const k = next();
+      if (k === "(") { const e = add(); if (next() !== ")") throw 0; if (peek() === "±") { next(); const u = +next(); if (e.u) throw 0; const it = { v: e.v, u }; if (peek() === "%") { next(); it.u = Math.abs(e.v) * u / 100; } items.push(it); return it; } return e; }
+      if (k === "-") { const e = pow(); return { v: -e.v, u: e.u }; }
+      if (/^\d/.test(k)) { const v = +k; if (peek() === "±") { next(); let u = +next(); if (peek() === "%") { next(); u = Math.abs(v) * u / 100; } const it = { v, u }; items.push(it); return it; } return { v, u: 0 }; }
+      throw 0;
+    };
+    const pow = () => { const b = prim(); if (peek() === "^") { next(); const neg = peek() === "-" ? (next(), -1) : 1; const n = neg * +next(); const v = b.v ** n, pc = pct(b) * Math.abs(n); if (b.u) steps.push(`potencia ${n}: ${f(pct(b))} % × ${Math.abs(n)} = ${f(pc)} %`); return { v, u: Math.abs(v) * pc / 100 }; } return b; };
+    const mul = () => { let a = pow(); while (peek() === "*" || peek() === "/") { const o = next(), b = pow(); const v = o === "*" ? a.v * b.v : a.v / b.v, pc = pct(a) + pct(b);
+        if (a.u || b.u) steps.push(`${o === "*" ? "producto" : "cociente"}: se suman los porcentajes ${f(pct(a))} % + ${f(pct(b))} % = ${f(pc)} %`); a = { v, u: Math.abs(v) * pc / 100 }; } return a; };
+    const add = () => { let a = mul(); while (peek() === "+" || peek() === "-") { const o = next(), b = mul(); const v = o === "+" ? a.v + b.v : a.v - b.v, u = a.u + b.u;
+        if (a.u || b.u) steps.push(`${o === "+" ? "suma" : "resta"}: se suman las absolutas ${f(a.u)} + ${f(b.u)} = ${f(u)}`); a = { v, u }; } return a; };
+    const r = add(); if (p < t.length || !items.length) return null;
+    return { ...r, items, steps };
+  }
+  return { run };
+})();
 const looksMath = q => {
   const s = q.replace(/^(calcula(r)?|cu[aá]nto es|resultado de)\s+/i, "").trim();
   if (!/\d/.test(s) && !/^(pi|π)$/i.test(s)) return null;
@@ -2090,6 +2113,22 @@ const ANSWERS = [
       const cl = $(".exclr", el); if (cl) cl.onclick = async () => { await save((await load()).filter(x => days(x.date) >= 0)); m.add = null; paint(); };
     };
     await paint();
+  } },
+  { id: "uncert", test: q => {
+    let t = q.trim().replace(/^(?:incertidumbre(?:s)?(?: de)?|uncertaint(?:y|ies)(?: of| in)?|error(?:es)? (?:absoluto|relativo)s?(?: de)?|propagaci[oó]n de errores(?: de)?)\s*:?\s*/i, "");
+    if (!/±|\+\/-|\+-/.test(t)) return null;
+    t = t.replace(/\+\/-|\+-/g, "±").replace(/−/g, "-").replace(/×|·/g, "*").replace(/÷/g, "/").replace(/,(?=\d)/g, ".").replace(/\s+/g, "");
+    if (/[^0-9.±+\-*/^()%]/.test(t)) return null;
+    try { const r = UNC.run(t); return r ? { t, r } : null; } catch { return null; }
+  }, run: (m, el) => {
+    const r = m.r, sig = (x, n = 2) => x === 0 ? "0" : fmt(Number(x.toPrecision(n))), line = (l, x, big) => `<div class="cl${big ? " cbig" : ""}"><span>${l}</span><b>${x}</b></div>`, hd = t => `<div class="cl" style="margin-top:12px"><span style="font:11.5px var(--mono);color:var(--dim)">${t}</span></div>`;
+    // redondeo del resultado a las cifras de la incertidumbre (1 cifra significativa, 2 si empieza por 1)
+    const first = r.u === 0 ? "" : r.u.toExponential(3)[0], nsf = first === "1" ? 2 : 1, u1 = r.u === 0 ? 0 : Number(r.u.toPrecision(nsf)), dec = r.u === 0 ? 4 : Math.max(0, -Math.floor(Math.log10(u1)) + nsf - 1);
+    const vR = r.u === 0 ? fmt(r.v) : (Math.round(r.v * 10 ** dec) / 10 ** dec).toFixed(Math.min(dec, 12)).replace(".", ",");
+    let H = hd("cada medida: incertidumbre en porcentaje = absoluta ÷ valor × 100") + r.items.map(x => line("", `${fmt(x.v)} ± ${fmt(x.u)} → ${CAS.frac(fmt(x.u), fmt(Math.abs(x.v)))} × 100 = ${sig(x.u / Math.abs(x.v) * 100, 3)} %`)).join("");
+    H += hd("al combinar") + r.steps.map(s => line("", s)).join("");
+    H += hd("resultado") + line("", `${vR} ± ${fmt(u1)}  (${sig(r.u / Math.abs(r.v) * 100, 2)} %)`, true);
+    el.innerHTML = card("física · incertidumbres (cómo se propagan)", `<div class="cas">${H}</div><div class="sm" style="margin-top:6px">Reglas de A-level: en sumas y restas se suman las incertidumbres absolutas; en productos y cocientes, las de porcentaje; en una potencia, el porcentaje se multiplica por el exponente. El resultado se da con la incertidumbre a 1 cifra significativa (2 si empieza por 1).</div>`);
   } },
   { id: "money", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
