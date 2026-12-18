@@ -1506,6 +1506,33 @@ const ANSWERS = [
       next();
     };
   } },
+  { id: "wordform", test: q => {
+    const W = window.WORDFAM; if (!W) return null; const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
+    if (/^(word formation|word families|word family|familias de palabras( en ingl[eé]s)?|cpe word formation|use of english part 3)$/.test(t)) return { f: null };
+    const m = t.match(/^(?:word formation|word family(?: of)?|familia de palabras de|derivados de|derivatives of|forms of)\s+([a-z-]+)$/) || t.match(/^([a-z-]+)\s+(?:word family|word formation|derivatives)$/);
+    if (!m) return null; const f = W.find(x => x.root === m[1] || x.forms.some(y => y.w === m[1]));
+    return f ? { f, w: m[1] } : null;
+  }, run: (m, el) => {
+    const W = window.WORDFAM, P = { v: "verb", n: "noun", a: "adjective", d: "adverb" }, PES = { v: "verbo", n: "sustantivo", a: "adjetivo", d: "adverbio" };
+    const neg = w => /^(un|in|im|il|ir|dis|mis)/.test(w) && !/^(inform|interact|international|interest|imagin|immov|indescr|insect|ill)/.test(w) || /less$/.test(w) && false;
+    const fam = f => `<div class="wf"><div class="wfr">${esc(f.root.toUpperCase())}</div><div class="wff">${["v", "n", "a", "d"].map(p => { const L = f.forms.filter(x => x.p === p); return L.length ? `<div><span>${PES[p]}</span>${L.map(x => `<b class="${neg(x.w) ? "ng" : ""}${m.w === x.w ? " me" : ""}">${esc(x.w)}</b>`).join("")}</div>` : ""; }).join("")}</div></div>`;
+    el.innerHTML = card("inglés · word formation (familias de palabras)", `${m.f ? fam(m.f) : ""}<div class="row" style="margin-top:${m.f ? 12 : 0}px;gap:8px"><input class="wfs" placeholder="busca una palabra: succeed, rely, patient…" spellcheck="false" style="flex:1;min-width:180px;border-radius:10px;border:1px solid var(--line2);background:var(--bg);color:var(--txt);padding:9px 12px;outline:0;font-size:14.5px"><button class="copy wfq">practicar</button></div><div class="wfl"${m.f ? ' style="display:none"' : ""}></div><div class="sm" style="margin-top:8px">En rojo apagado, las formas negativas (un-, in-, im-, ir-, il-, dis-, mis-), que en el examen suelen ser la trampa.</div>`);
+    const list = $(".wfl", el), s = $(".wfs", el);
+    const paint = () => { const t = s.value.trim().toLowerCase(); const L = W.filter(f => !t || f.root.includes(t) || f.forms.some(x => x.w.includes(t))); list.innerHTML = `<div class="sm" style="margin:8px 0">${L.length} familias</div>` + L.map(fam).join(""); };
+    s.oninput = () => { list.style.display = ""; paint(); }; paint();
+    $(".wfq", el).onclick = () => {
+      list.style.display = ""; let ok = 0, n = 0;
+      const next = () => {
+        const f = W[Math.floor(Math.random() * W.length)], cands = f.forms.filter(x => x.w !== f.root), target = cands[Math.floor(Math.random() * cands.length)], ng = neg(target.w);
+        const good = f.forms.filter(x => x.p === target.p && neg(x.w) === ng && x.w !== f.root).map(x => x.w);
+        list.innerHTML = `<div style="padding:12px 0 6px"><div class="sm" style="margin:0">Escribe un <b>${PES[target.p]}${ng ? " negativo" : ""}</b> (${P[target.p]}) de:</div><div style="font:500 26px var(--mono);letter-spacing:.05em;margin-top:4px">${esc(f.root.toUpperCase())}</div></div><div class="row"><input class="wfa" spellcheck="false" autocomplete="off" style="flex:1;border-radius:10px;border:1px solid var(--line2);background:var(--bg);color:var(--txt);padding:9px 12px;outline:0;font:15px var(--mono)"><button class="btn wfok">comprobar</button><button class="copy wfsk">no lo sé</button></div><div class="sm wfr2" style="min-height:20px"></div><div class="sm">llevas ${ok} de ${n}</div>`;
+        const inp = $(".wfa", list); inp.focus();
+        const check = give => { const a = inp.value.trim().toLowerCase(); n++; const right = !give && good.includes(a); if (right) ok++; $(".wfr2", list).innerHTML = (right ? "✓ " : "✗ ") + "vale: <b>" + good.map(esc).join(", ") + "</b>"; setTimeout(next, right ? 1000 : 2600); };
+        $(".wfok", list).onclick = () => check(false); $(".wfsk", list).onclick = () => check(true); inp.onkeydown = e => { if (e.key === "Enter") check(false); };
+      };
+      next();
+    };
+  } },
   { id: "money", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
     if (/^(calculadora de )?(inter[eé]s compuesto|compound interest( calculator)?)$/.test(t)) return { k: "ci" };
