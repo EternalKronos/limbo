@@ -443,3 +443,36 @@ function openNow(oh, d = new Date()) {
   return parsed ? !!res : null;
 }
 const ohES = oh => oh.replace(/\bMo\b/g, "L").replace(/\bTu\b/g, "M").replace(/\bWe\b/g, "X").replace(/\bTh\b/g, "J").replace(/\bFr\b/g, "V").replace(/\bSa\b/g, "S").replace(/\bSu\b/g, "D").replace(/\bPH\b/g, "festivos").replace(/\boff\b/g, "cerrado").replace(/24\/7/, "24 h todos los días").replace(/;\s*/g, " · ");
+
+/* ---------------- Académico (OpenAlex: artículos científicos) ---------------- */
+async function scholarSearch(q, page = 1, f = {}) {
+  const p = new URLSearchParams({ per_page: "20", page: String(page), select: "id,display_name,publication_year,cited_by_count,authorships,primary_location,open_access,doi,abstract_inverted_index,type" });
+  const flt = [];
+  // por relevancia se busca en todo; si se ordena por citas o fecha, solo en título y resumen (si no, salen artículos famosos sin relación)
+  if (f.sort === "cites" || f.sort === "date") { flt.push("title_and_abstract.search:" + q.replace(/[,:|]/g, " ")); p.set("sort", f.sort === "cites" ? "cited_by_count:desc" : "publication_date:desc"); }
+  else p.set("search", q);
+  if (f.oa) flt.push("is_oa:true"); if (f.since) flt.push("publication_year:>" + (+f.since - 1)); if (flt.length) p.set("filter", flt.join(","));
+  const j = await net("https://api.openalex.org/works?" + p, { json: true });
+  const abs = inv => { if (!inv) return ""; const w = []; for (const [k, pos] of Object.entries(inv)) for (const i of pos) w[i] = k; return w.filter(Boolean).join(" "); };
+  return { total: j.meta?.count || 0, list: (j.results || []).map(w => {
+    const loc = w.primary_location || {}, src = loc.source || {};
+    return { title: (w.display_name || "").replace(/<[^>]+>/g, "").replace(/\$\$?([^$]+)\$\$?/g, "$1").replace(/\s+/g, " ").trim(), year: w.publication_year, cites: w.cited_by_count || 0, type: w.type,
+      authors: (w.authorships || []).map(a => a.author?.display_name).filter(Boolean), venue: src.display_name || "",
+      url: w.doi || loc.landing_page_url || w.id, doi: (w.doi || "").replace(/^https?:\/\/doi\.org\//, ""), pdf: w.open_access?.oa_url || "", oa: !!w.open_access?.is_oa, abstract: abs(w.abstract_inverted_index) };
+  }) };
+}
+// Cita en formato APA (7.ª ed.) a partir de los datos del artículo
+function apaPaper(x) {
+  const ini = n => { const p = n.trim().split(/\s+/); const last = p.pop(); return last + (p.length ? ", " + p.map(s => s[0] + ".").join(" ") : ""); };
+  const au = x.authors.slice(0, 20).map(ini), list = au.length <= 1 ? au.join("") : au.length === 2 ? au.join(", & ") : au.slice(0, -1).join(", ") + ", & " + au.at(-1);
+  return `${list}${list ? " " : ""}(${x.year || "s. f."}). ${x.title}.${x.venue ? " " + x.venue + "." : ""}${x.doi ? " https://doi.org/" + x.doi : x.url ? " " + x.url : ""}`;
+}
+
+/* ---------------- Libros (Open Library) ---------------- */
+async function bookSearch(q, page = 1, f = {}) {
+  const p = new URLSearchParams({ q: q + (f.blang ? " language:" + f.blang : ""), page: String(page), limit: "24", fields: "key,title,subtitle,author_name,first_publish_year,cover_i,edition_count,ebook_access,ia,number_of_pages_median,subject" });
+  if (f.free) p.set("has_fulltext", "true");
+  const j = await net("https://openlibrary.org/search.json?" + p, { json: true });
+  return { total: j.numFound || 0, list: (j.docs || []).map(b => ({ title: b.title + (b.subtitle ? ": " + b.subtitle : ""), authors: b.author_name || [], year: b.first_publish_year, editions: b.edition_count || 0, pages: b.number_of_pages_median || 0,
+    cover: b.cover_i ? `https://covers.openlibrary.org/b/id/${b.cover_i}-M.jpg` : "", url: "https://openlibrary.org" + b.key, access: b.ebook_access || "no_ebook", ia: (b.ia || [])[0] || "", subjects: (b.subject || []).slice(0, 3) })) };
+}

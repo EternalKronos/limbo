@@ -64,7 +64,7 @@ function route() {
   const bw = q.trim().split(/\s+/), bang = bw.find(w => EXT[w.toLowerCase()]);
   if (bang) { location.replace(bangURL(bang, bw.filter(w => w !== bang).join(" "))); return; }
   if (API && (!cur || cur.q !== q)) API.logSearch(q);
-  cur = { q, t: p.get("t") || "web", f: { exact: p.get("exact") || "", license: p.get("license") || "", lang: p.get("lang") || "", time: p.get("time") || "", lens: p.get("lens") || "", size: p.get("size") || "", color: p.get("color") || "", itype: p.get("itype") || "", dur: p.get("dur") || "", sort: p.get("sort") || "" } };
+  cur = { q, t: p.get("t") || "web", f: { exact: p.get("exact") || "", license: p.get("license") || "", lang: p.get("lang") || "", time: p.get("time") || "", lens: p.get("lens") || "", sort: p.get("sort") || "", oa: p.get("oa") || "", since: p.get("since") || "", blang: p.get("blang") || "", free: p.get("free") || "", size: p.get("size") || "", color: p.get("color") || "", itype: p.get("itype") || "", dur: p.get("dur") || "", sort: p.get("sort") || "" } };
   renderSerp();
 }
 
@@ -163,7 +163,7 @@ async function startInfo() {
 /* =========================================================
    Resultados
    ========================================================= */
-const TABS = [["web", "Todo", ICON.web], ["images", "Imágenes", ICON.img], ["videos", "Vídeos", ICON.play], ["news", "Noticias", ICON.news], ["maps", "Mapas", ICON.pin], ["wiki", "Wikipedia", ICON.book]];
+const TABS = [["web", "Todo", ICON.web], ["images", "Imágenes", ICON.img], ["videos", "Vídeos", ICON.play], ["news", "Noticias", ICON.news], ["maps", "Mapas", ICON.pin], ["wiki", "Wikipedia", ICON.book], ["scholar", "Académico", ICON.cap], ["books", "Libros", ICON.books]];
 const TOOLS = {
   web: [["time", "Fecha", [["", "Cualquier fecha"], ["d", "Último día"], ["w", "Última semana"], ["m", "Último mes"]]],
     ["exact", "Literal", [["", "Todos los resultados"], ["1", "Literal: frase exacta"]]],
@@ -178,6 +178,8 @@ const TOOLS = {
   news: [["time", "Fecha", [["", "Cualquier fecha"], ["d", "Últimas 24 h"], ["w", "Última semana"], ["m", "Último mes"]]],
     ["sort", "Orden", [["", "Más relevantes"], ["date", "Más recientes"]]]],
   wiki: [], maps: [],
+  scholar: [["sort", "Orden", [["", "Más relevantes"], ["cites", "Más citados"], ["date", "Más recientes"]]], ["oa", "Acceso", [["", "Todos"], ["1", "Solo acceso abierto (PDF gratis)"]]], ["since", "Desde", [["", "Cualquier año"], ["2024", "Desde 2024"], ["2020", "Desde 2020"], ["2015", "Desde 2015"], ["2000", "Desde 2000"]]]],
+  books: [["blang", "Idioma", [["", "Cualquier idioma"], ["spa", "Español"], ["eng", "Inglés"]]], ["free", "Lectura", [["", "Todos"], ["1", "Con texto completo en línea"]]]],
 };
 function renderSerp() {
   const my = ++ctl; sel = -1;
@@ -198,7 +200,7 @@ function renderSerp() {
   if ($("#treset")) $("#treset").onclick = () => go({ q: cur.q, t: cur.t });
   if ($("#treg")) $("#treg").onchange = async e => { await API.set("settings", { region: e.target.value }); await loadSettings(); route(); };
   window.scrollTo(0, 0);
-  ({ web: renderWeb, images: renderImages, videos: renderVideos, news: renderNews, wiki: renderWiki, maps: renderMaps }[cur.t] || renderWeb)(my);
+  ({ web: renderWeb, images: renderImages, videos: renderVideos, news: renderNews, wiki: renderWiki, maps: renderMaps, scholar: renderScholar, books: renderBooks }[cur.t] || renderWeb)(my);
 }
 const stale = my => my !== ctl;
 const skel = n => Array.from({ length: n }, (_, i) => `<div style="padding:14px 0 22px"><div style="display:flex;gap:11px;align-items:center;margin-bottom:10px"><div class="sk" style="width:28px;height:28px;border-radius:8px"></div><div><div class="sk" style="width:${110 + i * 13}px;height:10px;margin-bottom:6px"></div><div class="sk" style="width:${170 + i * 9}px;height:9px"></div></div></div><div class="sk" style="width:${72 - i * 4}%;height:17px;margin-bottom:10px"></div><div class="sk" style="width:96%;height:11px;margin-bottom:7px"></div><div class="sk" style="width:${58 + i * 5}%;height:11px"></div></div>`).join("");
@@ -634,6 +636,41 @@ async function renderNews(my) {
 }
 
 /* ---------- Wikipedia ---------- */
+/* ---------- Académico ---------- */
+async function renderScholar(my) {
+  const main = $("#main"); main.style.maxWidth = "820px"; main.innerHTML = skel(6);
+  let page = 1, done = false, busy = false;
+  const item = (x, i) => `<article class="sch" data-i="${i}"><h3><a href="${esc(x.url)}">${esc(x.title)}</a></h3>
+    <div class="sa">${esc(x.authors.slice(0, 4).join(", ") + (x.authors.length > 4 ? " et al." : ""))}${x.venue ? ` · <i>${esc(x.venue)}</i>` : ""}${x.year ? " · " + x.year : ""}</div>
+    ${x.abstract ? `<p>${esc(x.abstract.split(/\s+/).slice(0, 55).join(" "))}${x.abstract.split(/\s+/).length > 55 ? "…" : ""}</p>` : ""}
+    <div class="sm2"><span>citado ${fmtNum(x.cites)} ${x.cites === 1 ? "vez" : "veces"}</span>${x.pdf ? `<a href="${esc(x.pdf)}" class="pdf">PDF gratis</a>` : x.oa ? `<span>acceso abierto</span>` : ""}${x.doi ? `<span>doi ${esc(x.doi)}</span>` : ""}<button class="lk" data-cite="${i}">Citar (APA)</button></div></article>`;
+  const all = [];
+  const load = async () => {
+    if (busy || done) return; busy = true;
+    try {
+      const r = await scholarSearch(cur.q, page, cur.f); if (stale(my)) return;
+      if (page === 1) { if (!r.list.length) throw new Error("sin artículos"); main.innerHTML = `<div class="meta"><span>${fmtNum(r.total)} artículos</span><span>fuente: OpenAlex</span></div><div id="schl"></div><div id="more" class="loadmore"></div>`; }
+      const base = all.length; all.push(...r.list);
+      $("#schl").insertAdjacentHTML("beforeend", r.list.map((x, i) => item(x, base + i)).join(""));
+      $$("[data-cite]").forEach(b => b.onclick = () => copyText(apaPaper(all[+b.dataset.cite])));
+      page++; if (r.list.length < 20 || page > 10) { done = true; $("#more").textContent = ""; }
+    } catch (e) { if (page === 1 && !stale(my)) main.innerHTML = errorBox("No se han podido cargar artículos (" + e.message + ")."); done = true; }
+    busy = false;
+  };
+  await load();
+  const io = new IntersectionObserver(es => { if (es[0].isIntersecting) load(); }, { rootMargin: "600px" }); if ($("#more")) io.observe($("#more"));
+}
+/* ---------- Libros ---------- */
+async function renderBooks(my) {
+  const main = $("#main"); main.style.maxWidth = "960px"; main.innerHTML = skel(4);
+  try {
+    const r = await bookSearch(cur.q, 1, cur.f); if (stale(my)) return;
+    if (!r.list.length) throw new Error("sin libros");
+    const acc = b => b.access === "public" && b.ia ? `<a class="pdf" href="https://archive.org/details/${esc(b.ia)}">Leer gratis</a>` : b.access === "borrowable" && b.ia ? `<a href="https://archive.org/details/${esc(b.ia)}">Préstamo digital</a>` : "";
+    main.innerHTML = `<div class="meta"><span>${fmtNum(r.total)} libros</span><span>fuente: Open Library</span></div><div class="bgrid">${r.list.map(b => `<div class="bk"><a class="bc" href="${esc(b.url)}">${b.cover ? `<img src="${esc(b.cover)}" alt="" loading="lazy" onerror="this.remove()">` : ""}<span>${esc(b.title.slice(0, 60))}</span></a><div class="bi"><a href="${esc(b.url)}"><b>${esc(b.title)}</b></a><div class="sa">${esc(b.authors.slice(0, 2).join(", "))}${b.year ? " · " + b.year : ""}</div><div class="sm2">${b.editions > 1 ? `<span>${fmtNum(b.editions)} ediciones</span>` : ""}${b.pages ? `<span>${b.pages} págs.</span>` : ""}${acc(b)}</div></div></div>`).join("")}</div>`;
+  } catch (e) { if (!stale(my)) main.innerHTML = errorBox("No se han podido cargar libros (" + e.message + ")."); }
+}
+
 async function renderWiki(my) {
   const main = $("#main"); main.innerHTML = skel(6);
   try {

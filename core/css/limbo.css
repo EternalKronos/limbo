@@ -421,3 +421,14 @@ mark.sum-hl{background:rgba(226,196,92,.16);color:inherit;border-bottom:1px soli
 .askt{font-size:14px;color:var(--mut);margin-bottom:10px}.askb input{width:100%;height:40px;border-radius:9px;border:1px solid var(--line2);background:var(--surface);padding:0 12px;outline:0;font-size:15px}.askr{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
 .col{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 10px}.colh{display:flex;align-items:center;gap:10px}.colh b{font-weight:500;font-size:15px}.colh span{flex:1;font:11.5px var(--mono);color:var(--dim)}.colh .btn{height:28px;padding:0 12px}
 .colt{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.colt a{display:flex;gap:6px;align-items:center;max-width:220px;padding:4px 9px 4px 6px;border:1px solid var(--line);border-radius:20px;font-size:12.5px;color:var(--mut)}.colt a:hover{color:var(--txt);border-color:var(--line2)}.colt a span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.colt .dim{font:12px var(--mono);align-self:center}
+
+/* académico y libros */
+.sch{padding:14px 0 18px;border-bottom:1px solid var(--line)}.sch h3{margin:0 0 4px;font:500 17px/1.35 var(--sans)}.sch h3 a{color:#ebe9e4}.sch h3 a:hover{text-decoration:underline}
+.sa{font-size:13px;color:var(--mut);margin-bottom:6px}.sa i{font-style:italic}
+.sch p{margin:0 0 8px;font-size:14px;line-height:1.55;color:var(--mut)}
+.sm2{display:flex;flex-wrap:wrap;gap:6px 14px;font:12px var(--mono);color:var(--dim);align-items:center}.sm2 a{color:var(--mut);border-bottom:1px solid var(--line2)}.sm2 a.pdf{color:var(--ok);border-color:#3a4a37}
+.lk{background:none;border:0;padding:0;font:12px var(--mono);color:var(--mut);cursor:pointer;border-bottom:1px solid var(--line2)}.lk:hover{color:var(--txt)}
+.bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.bk{display:flex;gap:12px;padding:10px;border:1px solid var(--line);border-radius:12px}.bc{flex:none;width:64px;height:96px;border-radius:5px;overflow:hidden;background:var(--raise);display:grid;place-items:center;position:relative}
+.bc img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}.bc span{font-size:9px;color:var(--dim);padding:4px;text-align:center;line-height:1.2}
+.bi{min-width:0}.bi b{font-weight:500;font-size:14.5px;color:var(--txt);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.bi .sa{margin:4px 0 6px}
