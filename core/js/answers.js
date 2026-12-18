@@ -2042,6 +2042,26 @@ const ANSWERS = [
     const plotS = c.map((k, i) => { const e = deg - i, v = k[0] / k[1]; if (!v) return ""; return (v < 0 ? "-" : "+") + Math.abs(v) + (e ? "*x" + (e > 1 ? "^" + e : "") : ""); }).join("").replace(/^\+/, "");
     el.innerHTML = card("análisis · estudio de la función", `<div class="cas">${H}</div><div class="row"><a class="copy" data-q="gráfica de y = ${esc(plotS)}">ver la gráfica</a></div>`);
   } },
+  { id: "comb", test: q => {
+    const t = norm(q.trim().replace(/[¿?]/g, "")).replace(/\s+/g, " ");
+    let m = t.match(/^(combinaciones|variaciones|permutaciones)( con repeticion| sin repeticion)? de (\d+)(?: elementos)?(?: tomad[oa]s? de (\d+) en \d+| de (\d+) en \d+| tomad[oa]s? (\d+) a \d+)?$/);
+    if (m) { const kind = m[1], rep = /con/.test(m[2] || ""), n = +m[3], k = +(m[4] || m[5] || m[6] || (kind === "permutaciones" ? m[3] : NaN)); return isFinite(k) && n <= 170 && k <= 170 ? { kind, rep, n, k } : null; }
+    m = t.match(/^(?:ncr|combinatorio|numero combinatorio|c)\s*\(?\s*(\d+)\s*(?:,|\s|sobre)\s*(\d+)\s*\)?$/) || t.match(/^(\d+)\s*c\s*(\d+)$/) || t.match(/^(\d+) sobre (\d+)$/);
+    if (m) return { kind: "combinaciones", rep: false, n: +m[1], k: +m[2] };
+    m = t.match(/^(?:npr)\s*\(?\s*(\d+)\s*(?:,|\s)\s*(\d+)\s*\)?$/) || t.match(/^(\d+)\s*p\s*(\d+)$/);
+    if (m) return { kind: "variaciones", rep: false, n: +m[1], k: +m[2] };
+    return null;
+  }, run: (m, el) => {
+    const { n, k, rep, kind } = m, F = x => { let r = 1n; for (let i = 2n; i <= BigInt(x); i++) r *= i; return r; }, B = x => x.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    const line = (l, x, big) => `<div class="cl${big ? " cbig" : ""}"><span>${l}</span><b>${x}</b></div>`, fr = CAS.frac;
+    let H = "", res, why = "";
+    if (kind === "combinaciones" && !rep) { if (k > n) res = 0n; else res = F(n) / (F(k) * F(n - k)); H = line(`C<sub>${n},${k}</sub> = (${n} sobre ${k}) = ${fr(n + "!", k + "! · " + (n - k) + "!")} =`, B(res), true); why = "No importa el orden y no se repite: elegir un grupo."; }
+    else if (kind === "combinaciones") { res = F(n + k - 1) / (F(k) * F(n - 1)); H = line(`CR<sub>${n},${k}</sub> = (${n + k - 1} sobre ${k}) = ${fr((n + k - 1) + "!", k + "! · " + (n - 1) + "!")} =`, B(res), true); why = "No importa el orden y se puede repetir."; }
+    else if (kind === "variaciones" && !rep) { res = k > n ? 0n : F(n) / F(n - k); H = line(`V<sub>${n},${k}</sub> = ${fr(n + "!", (n - k) + "!")} = ${[...Array(Math.min(k, 8))].map((_, i) => n - i).join(" · ")}${k > 8 ? " · …" : ""} =`, B(res), true); why = "Importa el orden y no se repite."; }
+    else if (kind === "variaciones") { res = BigInt(n) ** BigInt(k); H = line(`VR<sub>${n},${k}</sub> = ${n}<sup>${k}</sup> =`, B(res), true); why = "Importa el orden y se puede repetir."; }
+    else { res = rep ? BigInt(n) ** BigInt(n) : F(n); H = line(`P<sub>${n}</sub> = ${n}! =`, B(res), true); why = "Se ordenan todos los elementos."; }
+    el.innerHTML = card("combinatoria · " + kind + (rep ? " con repetición" : ""), `<div class="cas">${H}</div><div class="sm" style="margin-top:6px">${why} ¿Importa el orden? Variaciones o permutaciones. ¿No importa? Combinaciones.</div>`);
+  } },
   { id: "money", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
     if (/^(calculadora de )?(inter[eé]s compuesto|compound interest( calculator)?)$/.test(t)) return { k: "ci" };
