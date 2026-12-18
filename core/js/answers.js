@@ -219,6 +219,18 @@ function plot(el, exprs) {
 }
 
 /* ---------- ecuaciones ---------- */
+// coeficientes racionales de un polinomio de grado ≤ 2 en x (o null)
+function quadCo(expr) {
+  let P; try { P = CAS.expand(CAS.simp(CAS.parse(expr)), true); } catch { return null; }
+  const co = { 0: [0, 1], 1: [0, 1], 2: [0, 1] };
+  for (const t of P.k === "+" ? P.a : [P]) {
+    const [c, rest] = CAS.split(t); let n;
+    if (rest.k === "n") n = 0; else if (rest.k === "x") n = 1; else if (rest.k === "^" && rest.b.k === "x" && rest.e.k === "n" && rest.e.r[1] === 1) n = rest.e.r[0]; else return null;
+    if (n < 0 || n > 2) return null; co[n] = CAS.rAdd(co[n], c);
+  }
+  return { a: co[2], b: co[1], c: co[0], P };
+}
+const qRoots = ({ a, b, c }) => { const A = CAS.rVal(a), B = CAS.rVal(b), C = CAS.rVal(c); if (!A) return B ? [-C / B] : []; const D = B * B - 4 * A * C; if (D < -1e-12) return []; const s = Math.sqrt(Math.max(0, D)); return s < 1e-12 ? [-B / (2 * A)] : [(-B - s) / (2 * A), (-B + s) / (2 * A)].sort((p, q) => p - q); };
 // Sistemas de dos ecuaciones con x e y: dos lineales (exacto) o una lineal y otra de segundo grado (por sustitución)
 function toRat(v) { if (!Number.isFinite(v)) return null; let h1 = 1, h0 = 0, k1 = 0, k0 = 1, x = v; for (let i = 0; i < 20; i++) { const a = Math.floor(x); [h1, h0] = [a * h1 + h0, h1]; [k1, k0] = [a * k1 + k0, k1]; if (k1 > 100000) return null; if (Math.abs(v - h1 / k1) < 1e-9) return CAS.R(h1, k1); x = 1 / (x - a); if (!Number.isFinite(x)) break; } return Math.abs(v - h1 / k1) < 1e-9 ? CAS.R(h1, k1) : null; }
 function solveSystem(e1, e2) {
@@ -1017,6 +1029,66 @@ const ANSWERS = [
     requestAnimationFrame(() => plot(el, m.ex));
   } },
 
+  { id: "quad", test: q => {
+    const t = q.trim().replace(/[¿?]/g, "").replace(/\s+/g, " ");
+    let m;
+    if ((m = t.match(/^(?:completar(?: el)? cuadrado|completa(?:r)? el cuadrado|complete the square|completing the square)\s*(?:de|of|en|for)?\s*(?:y\s*=\s*|f\(x\)\s*=\s*)?(.+)$/i))) return { op: "sq", e: m[1] };
+    if ((m = t.match(/^(?:factori[zs]ar?|factori[sz]e|factori[zs]aci[oó]n de|descomponer)\s*(?:de)?\s*(.+)$/i))) return { op: "fact", e: m[1] };
+    if ((m = t.match(/^(?:v[eé]rtice|vertex|m[ií]nimo|m[aá]ximo|turning point)\s*(?:de(?:\s+la\s+par[aá]bola)?|of)?\s*(?:y\s*=\s*|f\(x\)\s*=\s*)?(.+)$/i))) return { op: "vx", e: m[1] };
+    if ((m = t.replace(/^(resolver|resuelve|solve|inecuaci[oó]n)\s*:?\s*/i, "").match(/^([^<>≤≥=]+?)\s*(<=|>=|≤|≥|<|>)\s*([^<>≤≥=]+)$/)) && /x/i.test(t)) return { op: "ineq", l: m[1], s: m[2].replace("<=", "≤").replace(">=", "≥"), r: m[3] };
+    return null;
+  }, run: (m, el) => {
+    const rH = CAS.rH, F = CAS.frac, R = CAS.R, mul = CAS.rMul, add = CAS.rAdd, neg = CAS.rNeg, L = [], line = (l, x, big) => L.push(`<div class="cl${big ? " cbig" : ""}"><span>${l}</span><b>${x}</b></div>`);
+    const xf = v => v[0] === 0 ? "<i>x</i>" : `(<i>x</i> ${v[0] > 0 ? "+" : "−"} ${rH(v[0] > 0 ? v : neg(v))})`;
+    if (m.op === "ineq") {
+      const co = quadCo("(" + m.l + ")-(" + m.r + ")"); if (!co || (co.a[0] === 0 && co.b[0] === 0)) throw new Error("no");
+      let s = m.s; const A = CAS.rVal(co.a), B = CAS.rVal(co.b);
+      line("", CAS.H(co.P) + " " + s + " 0");
+      if (!A) {   // lineal: bx + c ⋚ 0
+        const x0 = mul(neg(co.c), R(co.b[1], co.b[0])); if (B < 0) s = { "<": ">", ">": "<", "≤": "≥", "≥": "≤" }[s];
+        line("", `${rH(co.b)}<i>x</i> ${m.s} ${rH(neg(co.c))}`); if (B < 0) line("", "al dividir entre un negativo, el signo se da la vuelta");
+        line("", `<i>x</i> ${s} ${rH(x0)}`, true);
+      } else {
+        const rs = qRoots(co), nice = v => { const r = toRat(v); return r ? rH(r) : CAS.numH(v); };
+        if (rs.length === 2) {
+          line("raíces de " + CAS.H(co.P) + " = 0:", `<i>x</i> = ${nice(rs[0])} y <i>x</i> = ${nice(rs[1])}`);
+          const up = A > 0, outside = (up && /[>≥]/.test(s)) || (!up && /[<≤]/.test(s)), eq = /[≤≥]/.test(s);
+          line("", `la parábola ${up ? "abre hacia arriba" : "abre hacia abajo"}: es ${/[>≥]/.test(s) ? "positiva" : "negativa"} ${outside ? "fuera de" : "entre"} las raíces`);
+          line("", outside ? `<i>x</i> ${eq ? "≤" : "<"} ${nice(rs[0])} &nbsp;o&nbsp; <i>x</i> ${eq ? "≥" : ">"} ${nice(rs[1])}` : `${nice(rs[0])} ${eq ? "≤" : "<"} <i>x</i> ${eq ? "≤" : "<"} ${nice(rs[1])}`, true);
+        } else {
+          const v = A > 0, pos = /[>≥]/.test(s), x0 = rs[0];
+          line("", rs.length ? `una sola raíz, <i>x</i> = ${nice(x0)}` : "no tiene raíces reales: la parábola no corta el eje");
+          const all = (v && pos) || (!v && !pos), strictOnRoot = rs.length && !/[≤≥]/.test(s);
+          line("", all ? (strictOnRoot ? `todo <i>x</i> salvo <i>x</i> = ${nice(x0)}` : "se cumple para todo <i>x</i>") : (rs.length && /[≤≥]/.test(s) ? `solo <i>x</i> = ${nice(x0)}` : "no tiene solución"), true);
+        }
+      }
+    } else {
+      const co = quadCo(m.e); if (!co || co.a[0] === 0) throw new Error("no es de segundo grado");
+      const { a, b, c } = co, h = mul(b, R(a[1], 2 * a[0])), k = add(c, neg(mul(a, mul(h, h))));   // a(x + h)² + k
+      line("<i>f</i>(<i>x</i>) =", CAS.H(co.P));
+      if (m.op === "sq" || m.op === "vx") {
+        const aH = a[0] === -a[1] ? "−" : rH(a);
+        if (!(a[0] === 1 && a[1] === 1)) line("sacando " + rH(a) + ":", `${aH}[<i>x</i><sup>2</sup> ${mul(b, R(a[1], a[0]))[0] < 0 ? "−" : "+"} ${rH(mul(b, R(a[1], a[0]))[0] < 0 ? neg(mul(b, R(a[1], a[0]))) : mul(b, R(a[1], a[0])))}<i>x</i>] ${c[0] < 0 ? "−" : "+"} ${rH(c[0] < 0 ? neg(c) : c)}`);
+        const hh = mul(h, h), cs = `${c[0] < 0 ? "−" : "+"} ${rH(c[0] < 0 ? neg(c) : c)}`;
+        if (hh[0]) line("", a[0] === a[1] ? `${xf(h)}<sup>2</sup> − ${rH(hh)} ${c[0] ? cs : ""}` : `${aH}[${xf(h)}<sup>2</sup> − ${rH(hh)}] ${c[0] ? cs : ""}`);
+        line("", `${a[0] === a[1] ? "" : aH}${xf(h)}<sup>2</sup> ${k[0] < 0 ? "−" : "+"} ${rH(k[0] < 0 ? neg(k) : k)}`, m.op === "sq");
+        line("vértice:", `(${rH(neg(h))}, ${rH(k)}) · ${a[0] > 0 ? "mínimo" : "máximo"}`, m.op === "vx");
+        line("eje de simetría:", `<i>x</i> = ${rH(neg(h))}`);
+      } else {
+        const rs = qRoots(co), rr = rs.map(toRat);
+        if (!rs.length) line("", "no se puede factorizar con números reales (Δ < 0)", true);
+        else if (rr.every(Boolean)) {
+          // a(x − r1)(x − r2), con enteros si se puede: (px − q)
+          const fac = r => { const den = r[1]; return den === 1 ? xf(neg(r)) : `(${den}<i>x</i> ${r[0] > 0 ? "−" : "+"} ${Math.abs(r[0])})`; };
+          let lead = a; rr.forEach(r => { lead = mul(lead, R(1, r[1])); });
+          const fs = rr.length === 2 && rr[0][0] === rr[1][0] && rr[0][1] === rr[1][1] ? fac(rr[0]) + "<sup>2</sup>" : rr.length === 1 ? fac(rr[0]) + "<sup>2</sup>" : rr.map(fac).join("");
+          line("raíces:", rr.map(r => "<i>x</i> = " + rH(r)).join(", &nbsp;"));
+          line("", (lead[0] === lead[1] ? "" : lead[0] === -lead[1] ? "−" : rH(lead)) + fs, true);
+        } else { line("raíces:", rs.map(v => "<i>x</i> ≈ " + CAS.numH(v)).join(", ")); line("", "no se factoriza con fracciones (las raíces no son racionales)", true); }
+      }
+    }
+    el.innerHTML = card({ sq: "álgebra · completar el cuadrado", fact: "álgebra · factorizar", vx: "álgebra · vértice", ineq: "álgebra · inecuación" }[m.op], `<div class="cas">${L.join("")}</div>`);
+  } },
   { id: "system", test: q => {
     let t = q.trim().replace(/^(resolver|resuelve|solve|sistema(\s+de\s+ecuaciones)?|simultaneous(\s+equations)?)\s*:?\s*/i, "");
     const cj = t.match(/^(.*?=.*?)\s+(?:y|and|e)\s+(.*=.*)$/i); if (cj && !/[,;]/.test(t)) t = cj[1] + ", " + cj[2];
