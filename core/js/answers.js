@@ -2130,6 +2130,29 @@ const ANSWERS = [
     H += hd("resultado") + line("", `${vR} ± ${fmt(u1)}  (${sig(r.u / Math.abs(r.v) * 100, 2)} %)`, true);
     el.innerHTML = card("física · incertidumbres (cómo se propagan)", `<div class="cas">${H}</div><div class="sm" style="margin-top:6px">Reglas de A-level: en sumas y restas se suman las incertidumbres absolutas; en productos y cocientes, las de porcentaje; en una potencia, el porcentaje se multiplica por el exponente. El resultado se da con la incertidumbre a 1 cifra significativa (2 si empieza por 1).</div>`);
   } },
+  { id: "sigfig", test: q => {
+    const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
+    let m = t.match(/^(?:redondea(?:r)?|round)\s+(-?[\d.,]+(?:e-?\d+)?)\s+(?:a|to)\s+(\d+)\s+(?:cifras? significativas?|c\.?s\.?|significant figures?|sig ?figs?|s\.?f\.?)$/);
+    if (m) return { mode: "round", s: m[1], n: +m[2] };
+    m = t.match(/^(?:cu[aá]ntas\s+)?cifras significativas(?:\s+(?:tiene|de|hay en))?\s+(-?[\d.,]+)$/) || t.match(/^(?:how many\s+)?significant figures(?:\s+(?:in|of))?\s+(-?[\d.,]+)$/);
+    if (m) return { mode: "count", s: m[1] };
+    m = t.match(/^(-?[\d.,]+(?:e-?\d+)?)\s+(?:en|a|in|to)\s+(?:notaci[oó]n cient[ií]fica|scientific notation|standard form)$/) || t.match(/^(?:notaci[oó]n cient[ií]fica|scientific notation|standard form)(?: de| of)?\s+(-?[\d.,]+(?:e-?\d+)?)$/);
+    if (m) return { mode: "sci", s: m[1] };
+    return null;
+  }, run: (m, el) => {
+    const raw = m.s.replace(/\.(?=\d{3}(\D|$))/g, m.s.includes(",") ? "" : ".").replace(",", "."), v = +raw, line = (l, x, big) => `<div class="cl${big ? " cbig" : ""}"><span>${l}</span><b>${x}</b></div>`;
+    const sci = (x, n) => { if (x === 0) return "0"; const e = Math.floor(Math.log10(Math.abs(x))), a = x / 10 ** e, s = n ? a.toFixed(n - 1) : String(Number(a.toPrecision(12))); return `${s.replace(".", ",").replace("-", "−")} × 10<sup>${String(e).replace("-", "−")}</sup>`; };
+    let H = "";
+    if (m.mode === "count") {
+      const s = raw.replace(/^-/, ""), digits = s.replace(".", ""), lead = digits.match(/^0*/)[0].length, sig = s.includes(".") ? digits.length - lead : digits.replace(/0+$/, "").length - lead;
+      H = line("", `${esc(m.s)} tiene <b>${sig}</b> cifra${sig === 1 ? "" : "s"} significativa${sig === 1 ? "" : "s"}`, true) + `<div class="sm">Los ceros del principio no cuentan; los de en medio sí; los del final cuentan si hay coma decimal${!s.includes(".") && /0$/.test(s) ? " (aquí no la hay, así que es ambiguo: en notación científica se ve claro)" : ""}.</div>`;
+    } else if (m.mode === "round") {
+      if (!isFinite(v) || m.n < 1 || m.n > 15) throw 0;
+      const r = Number(v.toPrecision(m.n)), e = Math.floor(Math.log10(Math.abs(r || 1))), dec = Math.max(0, m.n - 1 - e);
+      H = line("", `${esc(m.s)} → ${r.toFixed(Math.min(dec, 15)).replace(".", ",")}`, true) + line("en notación científica:", sci(r, m.n));
+    } else { if (!isFinite(v)) throw 0; H = line("", `${esc(m.s)} = ${sci(v)}`, true); }
+    el.innerHTML = card("números · " + (m.mode === "sci" ? "notación científica" : "cifras significativas"), `<div class="cas">${H}</div>`);
+  } },
   { id: "money", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
     if (/^(calculadora de )?(inter[eé]s compuesto|compound interest( calculator)?)$/.test(t)) return { k: "ci" };
