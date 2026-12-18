@@ -1429,6 +1429,26 @@ const ANSWERS = [
     const plotF = { sen: "sin", cos: "cos", tan: "tan" }[F] + "(" + (k === 1 ? "" : k) + "x)";
     el.innerHTML = card("trigonometría · ecuación " + `${fn} ${k === 1 ? "x" : k + "x"} = ${raw ? esc(m.rhs) : f(v)}`, `<div class="cas">${H}</div><div class="row"><a class="copy" data-q="gráfica de y = ${plotF}; y = ${String(Math.round(v * 1e6) / 1e6)}">ver en una gráfica (en radianes)</a></div>`);
   } },
+  { id: "track", test: q => {
+    const t = q.trim(), kw = /^(?:seguimiento|seguir|rastrear|localizar|tracking|track|d[oó]nde est[aá] (?:mi )?(?:paquete|env[ií]o|pedido))(?: (?:del?|de mi|el|mi))?(?: (?:paquete|env[ií]o|pedido))?\s*:?\s*/i;
+    const has = kw.test(t), code = t.replace(kw, "").replace(/\s+/g, "").toUpperCase();
+    if (!/^[A-Z0-9]{8,30}$/.test(code) || !/\d{6}/.test(code)) return null;
+    let c = null;
+    if (/^1Z[0-9A-Z]{16}$/.test(code)) c = { n: "UPS", u: "https://www.ups.com/track?loc=es_ES&tracknum=" + code };
+    else if (/^TBA\d{12}$/.test(code)) c = { n: "Amazon", u: "https://track.amazon.es/tracking/" + code };
+    else if (/^JJD\d{18}$|^JVGL\d{16,}$/.test(code)) c = { n: "DHL", u: "https://www.dhl.com/es-es/home/seguimiento.html?tracking-id=" + code };
+    else if (/^[A-Z]{2}\d{9}[A-Z]{2}$/.test(code)) { const cc = code.slice(-2); c = cc === "ES" ? { n: "Correos", u: "https://www.correos.es/es/es/herramientas/localizador/envios/detalle?tracking-number=" + code } : { n: "correo postal internacional (origen: " + cc + ")", u: null, intl: cc }; }
+    else if (/^P[A-Z0-9]{22}$/.test(code)) c = { n: "Correos", u: "https://www.correos.es/es/es/herramientas/localizador/envios/detalle?tracking-number=" + code };
+    else if (/^\d{24}$/.test(code)) c = { n: "InPost", u: null };
+    if (!c && !has) return null;
+    return { code, c };
+  }, run: (m, el) => {
+    const u17 = "https://t.17track.net/es#nums=" + encodeURIComponent(m.code);
+    el.innerHTML = card("seguimiento de envío", `<div style="font:500 22px var(--mono);letter-spacing:.04em;word-break:break-all">${esc(m.code)}</div>
+      <div class="sm" style="margin:6px 0 0">${m.c ? "Parece un envío de <b>" + esc(m.c.n) + "</b>." : "No reconozco la empresa por el formato del código."} ${m.c && m.c.intl ? "Cuando entra en España lo suele repartir Correos." : ""}</div>
+      <div class="row">${m.c && m.c.u ? `<a class="btn" href="${esc(m.c.u)}">Ver en ${esc(m.c.n)}</a>` : ""}${m.c && m.c.intl ? `<a class="btn" href="https://www.correos.es/es/es/herramientas/localizador/envios/detalle?tracking-number=${esc(m.code)}">Ver en Correos</a>` : ""}<a class="${m.c && (m.c.u || m.c.intl) ? "copy" : "btn"}" href="${esc(u17)}">Buscar en 17TRACK (todas las empresas)</a><button class="copy" id="tkc">copiar código</button></div>`);
+    $("#tkc", el).onclick = () => copyText(m.code);
+  } },
   { id: "money", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
     if (/^(calculadora de )?(inter[eé]s compuesto|compound interest( calculator)?)$/.test(t)) return { k: "ci" };
