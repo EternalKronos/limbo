@@ -261,7 +261,7 @@ async function featured(q, list, ms = 5500) {
 function featuredHTML(f) {
   const frag = f.text.split(/\s+/).slice(0, 7).join(" ").replace(/[.,;:…]+$/, "");
   return `<div class="feat"><div class="ftx${f.lead ? " lead" : ""}">${f.lead ? esc(f.text) : markTerms(f.text, f.ts)}</div>${f.items.length ? `<${f.ordered ? "ol" : "ul"}>${f.items.map(x => `<li>${f.lead ? esc(x.replace(/^(\d+[.)]|paso\s*\d+[.:)]?)\s*/i, "")) : markTerms(x, f.ts)}</li>`).join("")}</${f.ordered ? "ol" : "ul"}>${f.more ? `<div class="fmore">y más pasos en la página</div>` : ""}` : ""}
-    <a class="fsrc" href="${esc(f.url + "#:~:text=" + encodeURIComponent(frag))}">${favIMG(f.url)}<div style="min-width:0"><b>${esc(f.title)}</b><span>${esc(crumbs(f.url))}</span></div></a>
+    <a class="fsrc" href="${esc(f.url + "#:~:text=" + encodeURIComponent(frag).replace(/-/g, "%2D").replace(/,/g, "%2C"))}">${favIMG(f.url)}<div style="min-width:0"><b>${esc(f.title)}</b><span>${esc(crumbs(f.url))}</span></div></a>
     <div class="fnote">fragmento destacado · sacado de la página por Limbo</div></div>`;
 }
 
@@ -1201,6 +1201,7 @@ const NEWS = [
     ["Velocidad de los vídeos", "En cualquier web con vídeo (YouTube, clases grabadas, Moodle…), Ctrl Mayús . lo acelera y Ctrl Mayús , lo frena, de 0,25× a 4×. La pestaña recuerda la velocidad para los siguientes vídeos. También desde el botón de lo que suena."],
     ["Diccionario de inglés", "En webs en inglés, doble clic en una palabra → «Definir»: significado, pronunciación con audio, ejemplos y traducción."],
     ["Calculadora SUVAT", "Busca «suvat» o «ecuaciones de cinemática»: rellenas tres de s, u, v, a y t y te calcula las otras dos con las ecuaciones SUVAT, paso a paso y con la sustitución de cada una. El botón «a = −9,81» sirve para caídas y lanzamientos."],
+    ["Enlace a un texto concreto", "Selecciona una frase en cualquier web, clic derecho → «Copiar enlace a este texto». Quien lo abra irá directo a esa frase, marcada."],
     ["Seguir leyendo", "Limbo recuerda por dónde ibas en los artículos largos y te ofrece volver a ese punto. Lo que dejaste a medias aparece en la página de inicio."],
     ["Leer sin conexión", "«Leer más tarde» guarda una copia limpia del artículo para leerlo aunque no haya internet."],
     ["Buscar en todas las pestañas", "Ctrl K y escribe una frase: te dice en qué pestaña abierta aparece y te lleva a ella."],

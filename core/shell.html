@@ -1201,6 +1201,7 @@ async function runCmd(c, arg) {
 function tabMenuAction(t, a) { if (a === "pin") { t.pinned = !t.pinned; t.el.classList.toggle("pin", t.pinned); tabs.splice(tabs.indexOf(t), 1); tabs.splice(tabs.filter(x => x.pinned).length, 0, t); tabs.forEach(x => $("#tabs").appendChild(x.el)); saveSession(); } }
 
 L.on("cmd", run);
+L.on("toast", msg => toast(msg));
 L.on("perm-ask", p => {
   const t = tabs.find(x => x.wcid === p.wcid);
   const el = document.createElement("div"); el.className = "pq"; el.dataset.id = p.id;

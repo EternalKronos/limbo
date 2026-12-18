@@ -255,6 +255,15 @@ const pwProbe = new Map();
 ipcMain.on("limbo:pw-probe-answer", (e, has) => { const r = pwProbe.get(e.sender.id); if (r) { pwProbe.delete(e.sender.id); r(has); } });
 ipcMain.handle("limbo:pw-probe", guard((_e, wcid) => new Promise(ok => { const wc = require("electron").webContents.fromId(wcid); if (!wc) return ok(false); pwProbe.set(wcid, ok); wc.send("limbo:pw-probe"); setTimeout(() => { if (pwProbe.get(wcid) === ok) { pwProbe.delete(wcid); ok(false); } }, 1500); })));
 
+// Enlace que lleva a un texto concreto de la página (fragmento de texto «#:~:text=», como el «Copiar enlace a lo destacado» de Chrome)
+function textLink(url, sel) {
+  const enc = s => encodeURIComponent(s).replace(/-/g, "%2D").replace(/,/g, "%2C");
+  const words = String(sel || "").replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
+  if (!words.length) return url;
+  const frag = words.join(" ").length <= 80 ? enc(words.join(" ")) : enc(words.slice(0, 5).join(" ")) + "," + enc(words.slice(-5).join(" "));
+  const base = url.replace(/:~:.*$/, "").replace(/#$/, "");
+  return base + (base.includes("#") ? ":~:text=" : "#:~:text=") + frag;
+}
 // Reconocimiento de texto (OCR): sus archivos (≈9 MB) se bajan del repositorio de Limbo la primera vez que se usan
 const OCR_DIR = path.join(app.getPath("userData"), "ocr");
 const OCR_FILES = {
@@ -546,7 +555,8 @@ app.on("web-contents-created", (_e, contents) => {
         { label: `Buscar «${s.slice(0, 28)}${s.length > 28 ? "…" : ""}»`, click: () => send("search-tab", s) },
         { label: "Traducir al español", click: () => send("search-tab", "traducir " + s.slice(0, 450) + " al español") });
       if (/^[\p{L}-]{2,30}$/u.test(s)) t.push({ label: `Definir «${s}»`, click: () => send("search-tab", "definir " + s) });
-      if (/^https?:/.test(contents.getURL())) t.push({ label: "Subrayar", click: () => send("cmd", "mark", p.selectionText) });
+      if (/^https?:/.test(contents.getURL())) t.push({ label: "Subrayar", click: () => send("cmd", "mark", p.selectionText) },
+        { label: "Copiar enlace a este texto", click: () => { clipboard.writeText(textLink(contents.getURL(), p.selectionText)); send("toast", "Enlace copiado: al abrirlo, la página irá directa a ese texto"); } });
     }
     if (!p.isEditable) {
       if (t.length && t[t.length - 1].type !== "separator") t.push({ type: "separator" });
