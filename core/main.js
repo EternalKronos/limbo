@@ -44,6 +44,7 @@ const DEFAULTS = {
     askDownload: false,       // preguntar dónde guardar cada descarga
     ytAds: true,              // saltar los anuncios de YouTube
     usage: true,              // contar el tiempo que pasas en cada web (solo en este ordenador)
+    vtabs: false,             // pestañas en una columna a la izquierda
     sponsorBlock: true,       // saltar patrocinios dentro de los vídeos (SponsorBlock)
     darkSites: [],            // webs que el usuario ha pedido oscurecer
     customBangs: "",          // atajos propios: una línea por atajo, «!clave dirección-con-%s»
@@ -462,7 +463,7 @@ app.on("web-contents-created", (_e, contents) => {
 
   // Enlaces a aplicaciones (correo, teléfono, Spotify, Zoom, Teams…): se pregunta antes de abrir el programa
   const external = (e, url) => {
-    if (!/^[a-z][\w+.-]*:/i.test(url) || /^(https?|file|about|data|blob|javascript|chrome|devtools|view-source):/i.test(url)) return;
+    if (!/^[a-z][\w+.-]*:/i.test(url) || /^(https?|file|about|data|blob|javascript|chrome|chrome-extension|chrome-untrusted|devtools|view-source|filesystem|wss?):/i.test(url)) return;
     e.preventDefault();
     const scheme = url.split(":")[0].toLowerCase();
     if (/^(ms-msdt|search-ms|ms-officecmd|ms-word|ms-excel|ms-powerpoint|ms-cxh|ms-settings)$/.test(scheme)) return;   // protocolos de Windows peligrosos

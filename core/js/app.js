@@ -963,6 +963,7 @@ async function pageSettings() {
       <div class="opt"><div class="l"><b>Ciudad para el tiempo</b><span>Se usa cuando buscas «tiempo» sin decir dónde.</span></div><input type="text" data-k="city" value="${esc(s.city)}"></div>
     </div>
     <div class="sec"><h2>Navegación</h2>
+      ${sw("vtabs", "Pestañas en vertical", "Las pestañas pasan a una columna a la izquierda, más cómodo cuando tienes muchas abiertas.")}
       ${sw("restore", "Reabrir las pestañas al arrancar", "Limbo vuelve a abrir lo que tenías abierto.")}
       ${sw("history", "Guardar historial", "Webs visitadas y búsquedas, solo en este ordenador. Las pestañas de incógnito nunca guardan nada.")}
       ${sw("spell", "Corrector ortográfico", "Subraya las faltas al escribir (español e inglés); clic derecho para ver sugerencias.")}
@@ -1207,7 +1208,7 @@ const NEWS = [
     ["YouTube sin interrupciones", "Los anuncios de los vídeos se saltan solos y, con SponsorBlock, también los trozos de patrocinio y autopromoción. Se puede desactivar en Ajustes."],
     ["Tiempo en cada web", "Ctrl K → «Tiempo en cada web» te enseña cuánto rato pasas en cada sitio hoy y esta semana, y qué parte se va en webs que distraen."],
     ["Vigilar páginas", "Clic derecho → «Avisarme si cambia esta página» (por ejemplo, la de notas). Limbo la revisa en segundo plano y te avisa con lo que ha cambiado."],
-    ["Pestañas", "Guarda todas las pestañas como una colección y reábrelas cuando quieras, cierra duplicadas, y al pasar el ratón por una pestaña ves una miniatura. El vídeo puede seguir en una ventanita al cambiar de pestaña (Ajustes)."],
+    ["Pestañas", "Pueden ir en vertical, en una columna a la izquierda (Ajustes o Ctrl K). Guarda todas las pestañas como una colección y reábrelas cuando quieras, cierra duplicadas, y al pasar el ratón por una pestaña ves una miniatura. El vídeo puede seguir en una ventanita al cambiar de pestaña (Ajustes)."],
     ["Capturas", "Ctrl Mayús S para recortar una zona y copiarla o guardarla; también captura de la página entera."],
     ["Detalles de navegador", "Abrir la página en el móvil con un código QR (clic derecho), elegir la voz de «Escuchar» en el modo lectura, zoom recordado por web, visor de JSON, descargas directas a tu carpeta, los inicios de sesión con Google y similares funcionan en su ventanita, y los enlaces de correo, Spotify o Zoom piden confirmación antes de abrir el programa."],
   ]],

@@ -41,6 +41,17 @@ body.mac #tabsbar{padding-left:84px;padding-right:10px}
 #newtab{-webkit-app-region:no-drag;width:30px;height:30px;margin:0 0 1px 4px;border:0;background:none;border-radius:8px;color:var(--mut);cursor:pointer;display:grid;place-items:center;flex:none}
 #newtab:hover{background:var(--surface);color:var(--txt)}
 
+/* pestañas en vertical (columna a la izquierda) */
+body.vtabs #tabsbar{position:fixed;left:0;top:0;bottom:0;width:232px;height:auto;flex-direction:column;align-items:stretch;padding:12px 8px 10px;gap:6px;border-right:1px solid var(--line);background:var(--bg);z-index:6}
+body.vtabs #tabs{flex-direction:column;align-items:stretch;overflow-y:auto;overflow-x:hidden;flex:1 1 auto;gap:2px;scrollbar-width:thin}
+body.vtabs .tab{width:auto;flex:none;height:34px;border-radius:8px}
+body.vtabs .tab.on{background:var(--raise)}body.vtabs .tab.on:before,body.vtabs .tab.on:after{display:none}
+body.vtabs .tab.pin{width:auto;flex:none;justify-content:flex-start;padding:0 7px 0 11px}body.vtabs .tab.pin .tt{display:block}
+body.vtabs #newtab{order:-1;width:100%;height:32px;margin:0 0 6px;justify-content:flex-start;padding:0 12px;gap:9px;display:flex;align-items:center;font-size:12.5px;border:1px solid var(--line)}body.vtabs #newtab:after{content:"Nueva pestaña"}
+body.vtabs #nav{margin-left:232px;padding-right:150px;-webkit-app-region:drag}body.vtabs #nav>*{-webkit-app-region:no-drag}
+body.vtabs #views{top:46px;left:232px}body.vtabs #perm{top:52px}body.vtabs #find{top:56px}body.vtabs #crop .ch{top:56px}
+body.vtabs.fs #views{left:0;top:0}
+
 /* barra de navegación */
 #nav{height:46px;display:flex;align-items:center;gap:3px;padding:0 8px;background:var(--surface);border-bottom:1px solid var(--line);position:relative}
 body.incog #nav{background:#16141b}
@@ -519,7 +530,9 @@ function showHover(t) {
     const c = $("#hovercard"), r = t.el.getBoundingClientRect();
     const state = [t.audible ? "suena" : "", t.muted ? "silenciada" : "", t.wv ? "" : "dormida", t.incog ? "incógnito" : "", t.pinned ? "fijada" : ""].filter(Boolean).join(" · ");
     c.innerHTML = `<div class="ht">${esc(t.title || "Nueva pestaña")}</div><div class="hu">${esc(isHome(t.url) && !shown(t) ? "limbo" : hostOf(t.failed || t.url) || shown(t))}${state ? " · " + state : ""}</div>${t.thumb && t !== active ? `<img src="${t.thumb}">` : ""}`;
-    c.style.left = Math.min(r.left, innerWidth - 300) + "px"; c.classList.add("on");
+    if (document.body.classList.contains("vtabs")) { c.style.left = (r.right + 8) + "px"; c.style.top = Math.min(r.top, innerHeight - 260) + "px"; }
+    else { c.style.left = Math.min(r.left, innerWidth - 300) + "px"; c.style.top = ""; }
+    c.classList.add("on");
   }, hoverT && $("#hovercard").classList.contains("on") ? 60 : 450);
 }
 // miniatura de la pestaña visible (al terminar de cargar y cada 20 s), para la tarjeta
@@ -772,7 +785,7 @@ $("#fClose").onclick = closeFind;
 /* ---------- paleta de comandos (Ctrl K) ---------- */
 const CMDS = [
   ["Nueva pestaña", "new-tab", "Ctrl T"], ["Nueva pestaña de incógnito", "incognito", "Ctrl Mayús N"], ["Reabrir pestaña cerrada", "reopen", "Ctrl Mayús T"], ["Cerrar pestaña", "close-tab", "Ctrl W"],
-  ["Historial", "history", "Ctrl H"], ["Marcadores", "bookmarks", ""], ["Subrayados", "marks", ""], ["Oscurecer / aclarar esta web", "dark-site", ""], ["Resumir esta página", "summary", ""], ["Leer más tarde (guardar sin conexión)", "later", ""], ["Guardar pestañas como colección", "save-collection", ""], ["Cerrar pestañas duplicadas", "close-dupes", ""], ["Avisarme si cambia esta página", "watch", ""], ["Páginas vigiladas", "watches", ""], ["Tiempo en cada web", "usage", ""], ["Abrir esta página en el móvil (código QR)", "qr", ""], ["Oscurecer todas las webs claras (activar/desactivar)", "auto-dark", ""], ["Recortar una captura", "capture-area", "Ctrl Mayús S"], ["Captura de la página entera", "capture-full", ""], ["Quitar subrayados de esta página", "unmark-page", ""], ["Siguiente coincidencia de mi búsqueda", "hl-next", ""], ["Guardar en marcadores", "bookmark", "Ctrl D"], ["Descargas", "downloads", "Ctrl J"], ["Ajustes", "settings", "Ctrl ,"],
+  ["Historial", "history", "Ctrl H"], ["Marcadores", "bookmarks", ""], ["Subrayados", "marks", ""], ["Oscurecer / aclarar esta web", "dark-site", ""], ["Resumir esta página", "summary", ""], ["Leer más tarde (guardar sin conexión)", "later", ""], ["Guardar pestañas como colección", "save-collection", ""], ["Cerrar pestañas duplicadas", "close-dupes", ""], ["Pestañas en vertical / arriba", "vtabs", ""], ["Avisarme si cambia esta página", "watch", ""], ["Páginas vigiladas", "watches", ""], ["Tiempo en cada web", "usage", ""], ["Abrir esta página en el móvil (código QR)", "qr", ""], ["Oscurecer todas las webs claras (activar/desactivar)", "auto-dark", ""], ["Recortar una captura", "capture-area", "Ctrl Mayús S"], ["Captura de la página entera", "capture-full", ""], ["Quitar subrayados de esta página", "unmark-page", ""], ["Siguiente coincidencia de mi búsqueda", "hl-next", ""], ["Guardar en marcadores", "bookmark", "Ctrl D"], ["Descargas", "downloads", "Ctrl J"], ["Ajustes", "settings", "Ctrl ,"],
   ["Modo lectura", "reader", "F9"], ["Leer la página en voz alta", "read-aloud", ""], ["Traducir página al español", "translate", ""], ["Captura de pantalla", "capture", "Ctrl Mayús S"], ["Imprimir", "print", "Ctrl P"], ["Guardar página como PDF", "pdf", ""], ["Vista dividida", "split", ""], ["Pantalla completa", "fullscreen", "F11"],
   ["Buscar en la página", "find", "Ctrl F"], ["Silenciar / activar sonido de la pestaña", "mute", ""], ["Fijar / desfijar pestaña", "pin", ""], ["Duplicar pestaña", "duplicate", ""],
   ["Ver copia archivada (archive.org)", "archive", ""], ["Copiar cita de la página (APA)", "cite", ""], ["Modo foco: 25 minutos", "focus-25", ""], ["Modo foco: 50 minutos", "focus-50", ""], ["Terminar el modo foco", "focus-stop", ""], ["Copiar dirección de la página", "copy-url", ""], ["Ver código fuente", "source", ""], ["Herramientas de desarrollo", "devtools", "F12"],
@@ -1019,6 +1032,7 @@ async function runCmd(c, arg) {
       await L.set("settings", { darkSites: [...list] }); S = await L.get("settings");
       applyDark(t, true); toast(on ? "Web sin oscurecer" : "Web oscurecida · Limbo lo recordará"); break;
     }
+    case "vtabs": await L.set("settings", { vtabs: !S.vtabs }); S = await L.get("settings"); document.body.classList.toggle("vtabs", !!S.vtabs); active && active.el.scrollIntoView({ block: "nearest" }); break;
     case "auto-dark": await L.set("settings", { autoDark: !S.autoDark }); S = await L.get("settings"); tabs.forEach(x => applyDark(x, true)); toast("Oscurecer todas las webs claras: " + (S.autoDark ? "activado" : "desactivado")); break;
     case "split": {
       if (split) { split = null; layout(); break; }
@@ -1073,7 +1087,7 @@ L.on("search-tab", q => newTab(HOME + "#" + new URLSearchParams({ q }).toString(
 L.on("win-fullscreen", on => { if (!on) document.body.classList.remove("fs"); });
 L.on("data-cleared", () => toast("Datos borrados. Se han cerrado todas las sesiones."));
 L.on("blocked", (wcid, n) => { const t = tabs.find(x => x.wcid === wcid); if (!t) return; t.blocked = n; if (t === active) syncNav(); });
-L.on("limbo:changed", async k => { if (k === "settings") S = await L.get("settings"); if (k === "bookmarks") BM = await L.get("bookmarks"); if (k === "marks") { MARKS = (await L.get("marks")) || []; tabs.forEach(x => x.wv && paintMarks(x)); } if (k === "focus") paintFocus(); syncNav(); });
+L.on("limbo:changed", async k => { if (k === "settings") { S = await L.get("settings"); document.body.classList.toggle("vtabs", !!S.vtabs); } if (k === "bookmarks") BM = await L.get("bookmarks"); if (k === "marks") { MARKS = (await L.get("marks")) || []; tabs.forEach(x => x.wv && paintMarks(x)); } if (k === "focus") paintFocus(); syncNav(); });
 let dls = {};
 L.on("download", d => {
   if (d.state === "start") { toast("Descargando " + d.name + "…"); $("#dlb").classList.add("on"); }
@@ -1114,6 +1128,7 @@ L.info().then(paintUpdate).catch(() => {});
 /* ---------- arranque: reabrir la sesión anterior ---------- */
 (async () => {
   try { S = await L.get("settings"); BM = await L.get("bookmarks"); MARKS = (await L.get("marks")) || []; READ = (await L.get("reading")) || {}; } catch {}
+  document.body.classList.toggle("vtabs", !!S.vtabs);
   paintFocus();
   let sess = [];
   try { if (S.restore !== false) sess = (await L.get("session")) || []; } catch {}
