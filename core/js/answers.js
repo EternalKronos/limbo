@@ -2324,12 +2324,12 @@ const ANSWERS = [
   } },
   { id: "holidays", test: q => {
     const t = norm(q.trim().replace(/[¿?]/g, ""));
-    const m = t.match(/^(?:(?:los|las)\s+)?(?:(cuando es el |cual es el )?(proximo|siguiente) (festivo|puente)|(?:dias )?festivos|calendario laboral|puentes|public holidays|bank holidays)(?:\s+(?:de|en|del|in|of|para))?(?:\s+(?:la|el|the))?\s*(.*)$/);
+    const m = t.match(/^(?:(?:los|las)\s+)?(?:(cuando es el |cual es el |cuando son los |cuales son los )?(proximos?|siguientes?) (festivos?|puentes?)|(?:dias )?festivos?|calendario laboral|puentes|public holidays|bank holidays)(?:\s+(?:de|en|del|in|of|para))?(?:\s+(?:la|el|the))?\s*(.*)$/);
     if (!m) return null;
     let rest = m[4] || ""; const y = (rest.match(/\b(20\d\d)\b/) || [])[1]; rest = rest.replace(/\b20\d\d\b/, "").replace(/\b(de|en|del|la|el|comunidad|region|provincia|ano|año|este|in|the)\b/g, " ").replace(/\s+/g, " ").trim();
     const CO = { francia: "FR", france: "FR", portugal: "PT", alemania: "DE", germany: "DE", italia: "IT", italy: "IT", "reino unido": "GB", inglaterra: "GB", uk: "GB", "estados unidos": "US", eeuu: "US", usa: "US", irlanda: "IE", ireland: "IE", mexico: "MX", argentina: "AR", "paises bajos": "NL", holanda: "NL", belgica: "BE", suiza: "CH", austria: "AT", espana: "ES", spain: "ES" };
     if (rest && !CO[rest] && !holReg(rest)) return null;
-    return { next: !!m[2], kind: m[3] || "festivo", y: y ? +y : null, cc: CO[rest] || "ES", reg: CO[rest] ? null : rest };
+    return { next: !!m[2], kind: (m[3] || "festivo").replace(/s$/, ""), y: y ? +y : null, cc: CO[rest] || "ES", reg: CO[rest] ? null : rest };
   }, run: async (m, el) => {
     const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     let reg = m.cc === "ES" ? holReg(m.reg || "") || holReg(SET.city || "") : null;
@@ -2348,7 +2348,7 @@ const ANSWERS = [
     const CN = { FR: "Francia", PT: "Portugal", DE: "Alemania", IT: "Italia", GB: "Reino Unido", US: "Estados Unidos", IE: "Irlanda", MX: "México", AR: "Argentina", NL: "Países Bajos", BE: "Bélgica", CH: "Suiza", AT: "Austria" };
     const where = m.cc === "ES" ? (reg ? reg[1] : "España (solo nacionales)") : CN[m.cc] || m.cc;
     const top = nx ? `<div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><span style="font:600 30px var(--serif)">${esc(nx.n)}</span><span class="sm" style="margin:0">${DW[nx.d.getDay()]} ${nx.d.getDate()} de ${nx.d.toLocaleDateString("es-ES", { month: "long" })}${nx.d.getFullYear() !== now.getFullYear() ? " de " + nx.d.getFullYear() : ""} · ${days === 0 ? "es hoy" : days === 1 ? "mañana" : "faltan " + days + " días"}</span></div>${m.kind === "puente" && nxb && nxb !== nx ? `<div class="sm">Próximo puente o fin de semana largo: <b>${esc(nxb.n)}</b>, ${fd(nxb.d)} (${bridge(nxb.d)}).</div>` : nx && bridge(nx.d) && [1, 2, 4, 5].includes(nx.d.getDay()) ? `<div class="sm">${bridge(nx.d)[0].toUpperCase() + bridge(nx.d).slice(1)}.</div>` : ""}` : `<div class="sm">Ya han pasado todos los festivos de ${y}.</div>`;
-    const rows = H.filter(h => h.d.getFullYear() === y || h.d >= today).map(h => `<div class="hol${h.d < today ? " past" : ""}${h === nx ? " nx" : ""}"><span class="hd">${esc(fd(h.d))}</span><span class="hn">${esc(h.n)}</span><span class="hs">${[h.g ? (m.cc === "ES" ? "nacional" : "") : "regional", h.d >= today || [0, 6].includes(h.d.getDay()) ? bridge(h.d) : ""].filter(Boolean).join(" · ")}</span></div>`).join("");
+    const rows = H.filter(h => h.d.getFullYear() === y || h.d >= today).map(h => `<div class="hlr${h.d < today ? " past" : ""}${h === nx ? " nx" : ""}"><span class="hd">${esc(fd(h.d))}</span><span class="hn">${esc(h.n)}</span><span class="hs">${[h.g ? (m.cc === "ES" ? "nacional" : "") : "regional", h.d >= today || [0, 6].includes(h.d.getDay()) ? bridge(h.d) : ""].filter(Boolean).join(" · ")}</span></div>`).join("");
     const nN = H.filter(h => h.g && h.d.getFullYear() === y).length, nR = H.filter(h => !h.g && h.d.getFullYear() === y).length;
     const qq = s => "#q=" + encodeURIComponent(s);
     const base = "festivos " + (m.cc === "ES" ? (reg ? reg[2] : "") : (CN[m.cc] || "").toLowerCase());
@@ -3286,28 +3286,6 @@ const ANSWERS = [
       <div><div class="sm" style="margin:0 0 4px">atardecer</div><div class="big">${hm(d.sunset[i])}</div></div>
       <div><div class="sm" style="margin:0 0 4px">horas de luz</div><div class="big" style="font-size:26px">${dur(d.daylight_duration[i])}</div></div></div>
       <div class="sm" style="margin-top:12px">Hora dorada desde las ${gh} · ${diff === 0 ? "mañana la misma luz" : `mañana ${diff > 0 ? "+" + diff : "−" + Math.abs(diff)} min de luz`} · horas locales</div>`);
-  } },
-  { id: "holidays", test: q => {
-    const s = q.trim().replace(/[¿?]/g, "").toLowerCase();
-    const m = s.match(/^(?:(pr[oó]ximos?|siguientes?)\s+)?(?:d[ií]as?\s+)?(festivos?|calendario laboral|puentes?|d[ií]as festivos)(?:\s+(?:de|del|en)?\s*(\d{4}))?(?:\s+(?:en|de)\s+([a-záéíóúñ .-]+?))?(?:\s+(\d{4}))?$/i);
-    if (!m) return null;
-    return { next: !!m[1], year: +(m[3] || m[5]) || new Date().getFullYear(), place: (m[4] || "").trim() };
-  }, run: async (m, el) => {
-    const REG = { "ES-AN": "andaluc|sevilla|m[aá]laga|granada|c[oó]rdoba|c[aá]diz|almer[ií]a|huelva|ja[eé]n|jerez|marbella", "ES-AR": "arag[oó]n|zaragoza|huesca|teruel", "ES-AS": "asturias|oviedo|gij[oó]n|avil[eé]s", "ES-IB": "balear|mallorca|palma|ibiza|menorca", "ES-CN": "canarias|las palmas|tenerife|santa cruz|lanzarote|fuerteventura", "ES-CB": "cantabria|santander", "ES-CL": "castilla y le[oó]n|valladolid|burgos|le[oó]n|salamanca|segovia|[aá]vila|soria|zamora|palencia", "ES-CM": "castilla.la mancha|toledo|albacete|ciudad real|cuenca|guadalajara|talavera", "ES-CT": "catalu|barcelona|girona|gerona|lleida|l[eé]rida|tarragona|badalona|sabadell|terrassa", "ES-EX": "extremadura|badajoz|c[aá]ceres|m[eé]rida", "ES-GA": "galicia|coru[nñ]a|vigo|santiago|lugo|ourense|orense|pontevedra|ferrol", "ES-MD": "madrid|alcal[aá]|m[oó]stoles|getafe|legan[eé]s|fuenlabrada", "ES-MC": "murcia|cartagena|lorca|molina de segura|alcantarilla|cieza|yecla|[aá]guilas|mazarr[oó]n", "ES-NC": "navarra|pamplona|tudela", "ES-PV": "pa[ií]s vasco|euskadi|bilbao|vitoria|san sebasti[aá]n|donostia|barakaldo", "ES-RI": "rioja|logro[nñ]o", "ES-VC": "valencia|alicante|castell[oó]n|elche|torrevieja|benidorm|gand[ií]a|orihuela", "ES-CE": "ceuta", "ES-ML": "melilla" };
-    const NAME = { "ES-AN": "Andalucía", "ES-AR": "Aragón", "ES-AS": "Asturias", "ES-IB": "Baleares", "ES-CN": "Canarias", "ES-CB": "Cantabria", "ES-CL": "Castilla y León", "ES-CM": "Castilla-La Mancha", "ES-CT": "Cataluña", "ES-EX": "Extremadura", "ES-GA": "Galicia", "ES-MD": "Madrid", "ES-MC": "Región de Murcia", "ES-NC": "Navarra", "ES-PV": "País Vasco", "ES-RI": "La Rioja", "ES-VC": "Comunidad Valenciana", "ES-CE": "Ceuta", "ES-ML": "Melilla" };
-    const where = norm(m.place || SET.city || "");
-    const code = Object.keys(REG).find(k => new RegExp("(^|\\s)(" + REG[k] + ")", "i").test(where)) || null;
-    const years = m.next ? [m.year, m.year + 1] : [m.year];
-    const all = (await Promise.all(years.map(y => net(`https://date.nager.at/api/v3/PublicHolidays/${y}/ES`, { json: true })))).flat();
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    let list = all.filter(h => h.global || (code && (h.counties || []).includes(code)))
-      .map(h => ({ ...h, d: new Date(h.date + "T12:00:00") }))
-      .filter((h, i, l) => l.findIndex(x => x.date === h.date) === i);
-    if (m.next) list = list.filter(h => h.d >= today).slice(0, 6);
-    const nextI = list.findIndex(h => h.d >= today);
-    const tag = h => { const w = h.d.getDay(); return w === 2 || w === 4 ? `<span class="hb">puente</span>` : w === 1 || w === 5 ? `<span class="hb soft">finde largo</span>` : w === 0 || w === 6 ? `<span class="hb off">en fin de semana</span>` : ""; };
-    el.innerHTML = card(`festivos ${m.next ? "próximos" : m.year} · España${code ? " + " + NAME[code] : ""}`, `<div class="hol">${list.map((h, i) => `<div class="hr${i === nextI ? " nx" : ""}${h.d < today ? " past" : ""}"><span class="hd">${h.d.toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" })}</span><span class="hn">${esc(h.localName)}${h.global ? "" : ` <em>${esc(NAME[code] || "")}</em>`}</span>${tag(h)}</div>`).join("")}</div>
-      <div class="sm" style="margin-top:10px">${code ? "" : "Solo nacionales: añade tu comunidad o ciudad (p. ej. «festivos " + m.year + " en Murcia») para ver los autonómicos. "}Los festivos locales de cada municipio no están incluidos · date.nager.at</div>`);
   } },
   // Algunas sorpresas (en la línea de los guiños clásicos de los buscadores)
   { id: "fun", test: q => {
