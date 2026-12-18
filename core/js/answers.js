@@ -219,6 +219,53 @@ function plot(el, exprs) {
 }
 
 /* ---------- ecuaciones ---------- */
+// Sistemas de dos ecuaciones con x e y: dos lineales (exacto) o una lineal y otra de segundo grado (por sustitución)
+function toRat(v) { if (!Number.isFinite(v)) return null; let h1 = 1, h0 = 0, k1 = 0, k0 = 1, x = v; for (let i = 0; i < 20; i++) { const a = Math.floor(x); [h1, h0] = [a * h1 + h0, h1]; [k1, k0] = [a * k1 + k0, k1]; if (k1 > 100000) return null; if (Math.abs(v - h1 / k1) < 1e-9) return CAS.R(h1, k1); x = 1 / (x - a); if (!Number.isFinite(x)) break; } return Math.abs(v - h1 / k1) < 1e-9 ? CAS.R(h1, k1) : null; }
+function solveSystem(e1, e2) {
+  const mk = e => { const [l, r] = e.split("="); const f = compile("(" + l + ")-(" + r + ")"); return (x, y) => f({ x, y }); };
+  const f1 = mk(e1), f2 = mk(e2), pts = [[0, 0], [1, 0], [0, 1], [2, 3], [-1.5, 2.5], [3, -2]];
+  const lin = f => { const c = f(0, 0), a = f(1, 0) - c, b = f(0, 1) - c; return pts.every(([x, y]) => Math.abs(f(x, y) - (a * x + b * y + c)) < 1e-7 * Math.max(1, Math.abs(f(x, y)))) ? { a, b, c } : null; };
+  let L1 = lin(f1), L2 = lin(f2), Q = null;
+  const rH = CAS.rH, F = CAS.frac, lines = [], line = (l, x) => lines.push(`<div class="cl"><span>${l}</span><b>${x}</b></div>`);
+  const rat = v => toRat(v), num = v => { const r = rat(v); return r ? rH(r) : CAS.numH(v); };
+  const term = (k, v, first) => { if (Math.abs(k) < 1e-12) return ""; const r = rat(Math.abs(k)), co = r && r[0] === r[1] ? "" : (r ? rH(r) : CAS.numH(Math.abs(k))); return (k < 0 ? (first ? "−" : " − ") : first ? "" : " + ") + co + "<i>" + v + "</i>"; };
+  const linH = (a, b, c) => { const t1 = term(a, "x", true), t2 = term(b, "y", !t1); return (t1 + t2 || "0") + " = " + num(-c); };
+  if (L1 && L2) {
+    const D = L1.a * L2.b - L2.a * L1.b;
+    line("(1)", linH(L1.a, L1.b, L1.c)); line("(2)", linH(L2.a, L2.b, L2.c));
+    if (Math.abs(D) < 1e-12) return { lines, kind: "sistema lineal", sols: [], text: "No tiene solución única (las rectas son paralelas o la misma)" };
+    const x = (-L1.c * L2.b + L2.c * L1.b) / D, yy = (L1.a * -L2.c - L2.a * -L1.c) / D;
+    line("Δ = <i>a</i>₁<i>b</i>₂ − <i>a</i>₂<i>b</i>₁ =", num(D));
+    const xn = -L1.c * L2.b + L2.c * L1.b, yn = L1.a * -L2.c - L2.a * -L1.c, Dd = D;
+    line("<i>x</i> = " + F("<i>c</i>₁<i>b</i>₂ − <i>c</i>₂<i>b</i>₁", "Δ") + " =", Dd === 1 ? num(xn) : F(num(xn), num(Dd)) + " = " + num(x));
+    line("<i>y</i> = " + F("<i>a</i>₁<i>c</i>₂ − <i>a</i>₂<i>c</i>₁", "Δ") + " =", Dd === 1 ? num(yn) : F(num(yn), num(Dd)) + " = " + num(yy));
+    return { lines, kind: "sistema lineal", sols: [[num(x), num(yy)]] };
+  }
+  // una lineal y otra no: despejar en la lineal y sustituir
+  if (!L1 && !L2) return null;
+  const L = L1 || L2, G = L1 ? f2 : f1;
+  line("lineal:", linH(L.a, L.b, L.c));
+  let solveFor = Math.abs(L.b) > 1e-12 ? "y" : "x";
+  const yOf = x => -(L.a * x + L.c) / L.b, xOf = y => -(L.b * y + L.c) / L.a;
+  const g = solveFor === "y" ? (t => G(t, yOf(t))) : (t => G(xOf(t), t));
+  const c = g(0), A = (g(1) + g(-1)) / 2 - c, B = (g(1) - g(-1)) / 2;
+  if (![2, -3, 0.5, 4].every(t => Math.abs(g(t) - (A * t * t + B * t + c)) < 1e-7 * Math.max(1, Math.abs(g(t))))) return null;
+  const v = solveFor === "y" ? "x" : "y", other = solveFor;
+  if (solveFor === "y") line("despejando:", `<i>y</i> = ${CAS.H(CAS.simp(CAS.add(CAS.mul(CAS.N(rat(-L.a / L.b) || [0, 1]), CAS.X), CAS.N(rat(-L.c / L.b) || [0, 1]))))}`);
+  else line("despejando:", `<i>x</i> = ${num(-L.c / L.a)}`);
+  const ra = rat(A), rb = rat(B), rc = rat(c); if (!ra || !rb || !rc) return null;
+  const quad = CAS.simp(CAS.add(CAS.mul(CAS.N(ra), CAS.pw(CAS.X, CAS.N(2))), CAS.mul(CAS.N(rb), CAS.X), CAS.N(rc)));
+  line("sustituyendo:", CAS.H(quad).replace(/<i>x<\/i>/g, "<i>" + v + "</i>") + " = 0");
+  let dA = A, dB = B, dC = c;
+  if ([ra, rb, rc].every(r => r[1] === 1)) { let g = CAS.gcd(CAS.gcd(ra[0], rb[0]), rc[0]); if (ra[0] < 0) g = -g; if (g !== 1) { dA = A / g; dB = B / g; dC = c / g; const q2 = CAS.simp(CAS.add(CAS.mul(CAS.N([ra[0] / g, 1]), CAS.pw(CAS.X, CAS.N(2))), CAS.mul(CAS.N([rb[0] / g, 1]), CAS.X), CAS.N([rc[0] / g, 1]))); line("dividiendo entre " + String(g).replace("-", "−") + ":", CAS.H(q2).replace(/<i>x<\/i>/g, "<i>" + v + "</i>") + " = 0"); } }
+  const roots = [];
+  if (Math.abs(A) < 1e-12) { if (Math.abs(B) > 1e-12) roots.push(-c / B); }
+  else { const Dq = B * B - 4 * A * c; if (Dq >= -1e-12) { const s = Math.sqrt(Math.max(Dq, 0)); roots.push((-B - s) / (2 * A)); if (s > 1e-12) roots.push((-B + s) / (2 * A)); } line("Δ = <i>b</i><sup>2</sup> − 4<i>ac</i> =", num(dB * dB - 4 * dA * dC)); }
+  roots.sort((p, q) => p - q);
+  if (!roots.length) return { lines, kind: "sistema", sols: [], text: "No hay puntos de corte reales" };
+  const sols = roots.map(t => { const o = solveFor === "y" ? yOf(t) : xOf(t); return v === "x" ? [num(t), num(o)] : [num(o), num(t)]; });
+  return { lines, kind: "sistema (sustitución)", sols };
+}
 // Ecuaciones de grado 1 y 2 con coeficientes racionales: pasos exactos, con fracciones y raíces simplificadas
 function exactSolve(eq) {
   const [l, r] = eq.split("="); if (r === undefined) return null;
@@ -970,6 +1017,15 @@ const ANSWERS = [
     requestAnimationFrame(() => plot(el, m.ex));
   } },
 
+  { id: "system", test: q => {
+    let t = q.trim().replace(/^(resolver|resuelve|solve|sistema(\s+de\s+ecuaciones)?|simultaneous(\s+equations)?)\s*:?\s*/i, "");
+    const cj = t.match(/^(.*?=.*?)\s+(?:y|and|e)\s+(.*=.*)$/i); if (cj && !/[,;]/.test(t)) t = cj[1] + ", " + cj[2];
+    const ps = t.split(/\s*[,;]\s*(?=[^,;]*=)/); if (ps.length !== 2 || !ps.every(p => (p.match(/=/g) || []).length === 1) || !/y/i.test(t) || !/x/i.test(t)) return null;
+    try { const r = solveSystem(ps[0].toLowerCase(), ps[1].toLowerCase()); return r ? { r, ps } : null; } catch { return null; }
+  }, run: (m, el) => {
+    const r = m.r;
+    el.innerHTML = card("ecuaciones · " + r.kind, `<div class="cas">${r.lines.join("")}${r.sols.length ? r.sols.map((s, i) => `<div class="cl cbig"><span>${r.sols.length > 1 ? "solución " + (i + 1) : "solución"}</span><b><i>x</i> = ${s[0]}, &nbsp;<i>y</i> = ${s[1]}</b></div>`).join("") : `<div class="cl cbig"><b>${r.text}</b></div>`}</div>`);
+  } },
   { id: "solve", test: q => {
     const s = q.trim().replace(/^(resolver|resuelve|solve|despejar\s+x(\s+en)?|ecuaci[oó]n)\s*:?\s*/i, "");
     if (!/=/.test(s) || !/x/i.test(s) || (s.match(/=/g) || []).length !== 1 || /^(y|f\(x\))\s*=/i.test(s)) return null;
