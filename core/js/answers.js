@@ -2563,6 +2563,48 @@ const ANSWERS = [
     }
     el.innerHTML = card({ sq: "álgebra · completar el cuadrado", fact: "álgebra · factorizar", vx: "álgebra · vértice", ineq: "álgebra · inecuación" }[m.op], `<div class="cas">${L.join("")}</div>`);
   } },
+  { id: "sys3", test: q => {
+    let t = q.trim().replace(/^(resolver|resuelve|solve|sistema(\s+de\s+ecuaciones)?|simultaneous(\s+equations)?|gauss|m[eé]todo de gauss)\s*:?\s*/i, "").replace(/−/g, "-");
+    const ps = t.split(/\s*[,;]\s*(?=[^,;]*=)|\s+(?:y|and)\s+(?=[^=]*=)/); if (ps.length !== 3 || !ps.every(p => (p.match(/=/g) || []).length === 1) || !/z/i.test(t)) return null;
+    // a·x + b·y + c·z = d con racionales
+    const lin = s => { const [L, Rr] = s.toLowerCase().replace(/\s+/g, "").split("="), co = { x: [0, 1], y: [0, 1], z: [0, 1], k: [0, 1] };
+      for (const [side, sg] of [[L, 1], [Rr, -1]]) { if (!side) return null; const terms = side.replace(/-/g, "+-").split("+").filter(Boolean);
+        for (const tm of terms) { const mm = tm.match(/^(-?)([\d./]*)\*?([xyz])?$/); if (!mm || (!mm[2] && !mm[3])) return null; let k = mm[2] ? CAS.fromDec(mm[2]) : [1, 1]; if (mm[1]) k = [-k[0], k[1]]; if (sg < 0) k = [-k[0], k[1]]; const v = mm[3] || "k"; co[v] = CAS.rAdd(co[v], k); } }
+      return [co.x, co.y, co.z, [-co.k[0], co.k[1]]]; };
+    try { const M = ps.map(lin); return M.every(Boolean) ? { M } : null; } catch { return null; }
+  }, run: (m, el) => {
+    const { rAdd, rMul, rH, R } = CAS, neg = r => [-r[0], r[1]], div = (a, b) => R(a[0] * b[1], a[1] * b[0]), z = r => r[0] === 0;
+    const line = (l, x, big) => `<div class="cl${big ? " cbig" : ""}"><span>${l}</span><b>${x}</b></div>`, hd = t => `<div class="cl" style="margin-top:12px"><span style="font:11.5px var(--mono);color:var(--dim)">${t}</span></div>`;
+    const mat = A => `<table class="gm">${A.map(r => `<tr>${r.map((c, j) => `<td${j === 3 ? ' class="gb"' : ""}>${rH(c)}</td>`).join("")}</tr>`).join("")}</table>`;
+    let A = m.M.map(r => r.slice()), H = hd("matriz ampliada") + mat(A);
+    const ops = [];
+    for (let col = 0, row = 0; col < 3 && row < 3; col++) {
+      let piv = -1; for (let i = row; i < 3; i++) if (!z(A[i][col])) { piv = i; break; } if (piv < 0) continue;
+      if (piv !== row) { [A[piv], A[row]] = [A[row], A[piv]]; ops.push(`F${row + 1} ↔ F${piv + 1}`); H += line("", `se cambian F${row + 1} y F${piv + 1}`) + mat(A); }
+      const step = [];
+      const isInt = r => r.every(v => v[1] === 1);
+      for (let i = row + 1; i < 3; i++) { if (z(A[i][col])) continue;
+        if (isInt(A[i]) && isInt(A[row])) { // con enteros, como en clase: F3 → 3F3 + F2
+          const p = A[row][col][0], q = A[i][col][0], g0 = CAS.gcd(p, q), a1 = p / g0, b1 = q / g0, s1 = a1 < 0 ? -1 : 1, A1 = a1 * s1, B1 = b1 * s1;
+          let nr = A[i].map((v, j) => R(A1 * v[0] - B1 * A[row][j][0], 1)); const g = nr.reduce((gg, v) => CAS.gcd(gg, v[0]), 0) || 1; if (g > 1) nr = nr.map(v => R(v[0] / g, 1)); A[i] = nr;
+          step.push(`F${i + 1} → ${A1 === 1 ? "" : A1}F${i + 1} ${B1 < 0 ? "+" : "−"} ${Math.abs(B1) === 1 ? "" : Math.abs(B1)}F${row + 1}${g > 1 ? ` (y se divide entre ${g})` : ""}`);
+        } else { const f = div(A[i][col], A[row][col]); A[i] = A[i].map((v, j) => rAdd(v, neg(rMul(f, A[row][j])))); step.push(`F${i + 1} → F${i + 1} ${f[0] < 0 ? "+" : "−"} ${rH([Math.abs(f[0]), f[1]]) === "1" ? "" : rH([Math.abs(f[0]), f[1]])}F${row + 1}`); } }
+      if (step.length) H += hd(step.join(" &nbsp;·&nbsp; ")) + mat(A);
+      row++;
+    }
+    // clasificación
+    const zeroRow = r => r.slice(0, 3).every(z), rankA = A.filter(r => !zeroRow(r)).length, rankAb = A.filter(r => !zeroRow(r) || !z(r[3])).length;
+    let res;
+    if (rankA < rankAb) res = line("", "sale una fila 0 = algo distinto de 0: <b>sistema incompatible</b> (no tiene solución)", true);
+    else if (rankA < 3) res = line("", `rango ${rankA} &lt; 3 incógnitas: <b>sistema compatible indeterminado</b> (infinitas soluciones)`, true);
+    else {
+      const X = [null, null, null], nm = ["<i>x</i>", "<i>y</i>", "<i>z</i>"]; H += hd("sustitución hacia atrás (de abajo arriba)");
+      for (let i = 2; i >= 0; i--) { let rhs = A[i][3]; const known = []; for (let j = i + 1; j < 3; j++) { rhs = rAdd(rhs, neg(rMul(A[i][j], X[j]))); if (!z(A[i][j])) { const c = A[i][j], ac = [Math.abs(c[0]), c[1]], vv = X[j][0] < 0 ? "(" + rH(X[j]) + ")" : rH(X[j]); known.push(`${c[0] < 0 ? " − " : " + "}${rH(ac) === "1" ? "" : rH(ac) + " · "}${vv}`); } } X[i] = div(rhs, A[i][i]);
+        H += line("", `${rH(A[i][i]) === "1" ? "" : rH(A[i][i]) === "−1" ? "−" : rH(A[i][i])}${nm[i]}${known.join("")} = ${rH(A[i][3])} → ${nm[i]} = ${rH(X[i])}`); }
+      res = line("solución:", `<i>x</i> = ${rH(X[0])}, &nbsp;<i>y</i> = ${rH(X[1])}, &nbsp;<i>z</i> = ${rH(X[2])}`, true) + `<div class="sm">Sistema compatible determinado (una única solución).</div>`;
+    }
+    el.innerHTML = card("ecuaciones · sistema 3×3 por Gauss", `<div class="cas">${H}${hd("resultado")}${res}</div>`);
+  } },
   { id: "system", test: q => {
     let t = q.trim().replace(/^(resolver|resuelve|solve|sistema(\s+de\s+ecuaciones)?|simultaneous(\s+equations)?)\s*:?\s*/i, "");
     const cj = t.match(/^(.*?=.*?)\s+(?:y|and|e)\s+(.*=.*)$/i); if (cj && !/[,;]/.test(t)) t = cj[1] + ", " + cj[2];
