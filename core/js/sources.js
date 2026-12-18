@@ -271,7 +271,10 @@ async function wikidataFacts(id) {
   const e = j.entities?.[id]; if (!e) return [];
   const facts = [], need = new Set();
   for (const [pid, label] of Object.entries(WD_PROPS)) {
-    const c = (e.claims?.[pid] || []).filter(x => x.rank !== "deprecated").slice(0, pid === "P106" ? 2 : 1);
+    const all = (e.claims?.[pid] || []).filter(x => x.rank !== "deprecated");
+    const pref = all.filter(x => x.rank === "preferred");
+    // nacionalidades: la más reciente suele ser la que interesa; si hay preferente, esa
+    const c = (pref.length ? pref : pid === "P27" ? all.slice(-2) : all).slice(0, pid === "P106" || pid === "P27" ? 2 : 1);
     const vals = c.map(x => x.mainsnak?.datavalue).filter(Boolean);
     if (!vals.length) continue;
     facts.push({ pid, label, vals });
