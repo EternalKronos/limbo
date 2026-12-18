@@ -452,3 +452,8 @@ mark.sum-hl{background:rgba(226,196,92,.16);color:inherit;border-bottom:1px soli
 .ut{font:500 26px var(--mono);color:var(--txt);margin:2px 0 10px}.ut span{font:12.5px var(--sans);color:var(--dim)}
 .ur{display:grid;grid-template-columns:20px 200px 1fr 90px;gap:10px;align-items:center;padding:5px 0;font-size:13.5px}.un{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--txt)}.un em{font:normal 11px var(--mono);color:var(--bad);margin-left:4px}
 .ub{height:6px;background:var(--surface);border-radius:3px;overflow:hidden}.ub i{display:block;height:100%;background:var(--dim);border-radius:3px}.uv{font:12px var(--mono);color:var(--mut);text-align:right}
+
+/* ventanas estrechas */
+.side:empty{display:none}
+@media (max-width:1050px){.tabs{gap:16px}.tabs .tab svg{display:none}}
+@media (max-width:760px){.tabs{gap:12px}.tabs .tab{font-size:13.5px}}

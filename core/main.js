@@ -182,7 +182,9 @@ ipcMain.handle("limbo:recall", guard((_e, q) => {
     const n = memNorm(k.text);
     if (terms.every(w => n.includes(w))) out.push({ url: k.url, title: k.title, t: k.ts, score: 50 + terms.length, snip: k.text.slice(0, 260) + (k.text.length > 260 ? "…" : ""), mark: true });
   }
-  return out.sort((a, b) => b.score - a.score).slice(0, 5);
+  // la misma página guardada con direcciones distintas (http/https, parámetros…) solo una vez
+  const seenMem = new Set();
+  return out.sort((a, b) => b.score - a.score).filter(x => { const k = (x.title || "") + "|" + String(x.snip || "").slice(0, 120); if (seenMem.has(k)) return false; seenMem.add(k); return true; }).slice(0, 5);
 }));
 ipcMain.handle("limbo:forget-memory", guard(() => { MEM = []; try { fs.unlinkSync(MEM_FILE); } catch {} return true; }));
 
