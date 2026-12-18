@@ -666,6 +666,45 @@ const ANSWERS = [
     if (m.k === "age") { const n = new Date(); let y = n.getFullYear() - m.d.getFullYear(); if (n < new Date(n.getFullYear(), m.d.getMonth(), m.d.getDate())) y--; const nb = nextDate(m.d.getMonth() + 1, m.d.getDate()); el.innerHTML = card("edad", `<div class="big">${y} <small>años</small></div><div class="sm">nacimiento: ${esc(longDate(m.d))} · próximo cumpleaños en ${Math.ceil((nb - n) / 864e5)} días (${esc(DIAS_L[nb.getDay()])})</div>`); }
   } },
 
+
+  { id: "focus", test: q => { const m = norm(q).match(/^(?:modo\s+)?(?:foco|concentracion|pomodoro|focus)(?:\s+(\d+))?(?:\s*(?:min|minutos))?$/); return m ? { min: +m[1] || 0 } : null; }, run: async (m, el) => {
+    if (!API) throw new Error("solo en Limbo");
+    const draw = async () => {
+      const f = await API.get("focus"), left = f.until - Date.now(), s = await API.get("settings");
+      if (left > 0) {
+        el.innerHTML = card("modo foco · activo", `<div class="clockface" id="fl">${Math.floor(left / 60e3)}:${String(Math.floor(left % 60e3 / 1e3)).padStart(2, "0")}</div><div class="sm">Bloqueadas: ${esc((s.focusSites || []).join(", "))}</div><div class="row"><button class="btn" id="f10">+10 min</button><button class="btn ghost" id="fst">Terminar</button></div>`);
+        $("#f10", el).onclick = async () => { await API.set("focus", { until: f.until + 10 * 60e3 }); draw(); };
+        $("#fst", el).onclick = async () => { await API.set("focus", { until: 0 }); draw(); };
+        const iv = setInterval(() => { const l = f.until - Date.now(); const x = $("#fl", el); if (!x || l <= 0) { clearInterval(iv); if (x) draw(); return; } x.textContent = Math.floor(l / 60e3) + ":" + String(Math.floor(l % 60e3 / 1e3)).padStart(2, "0"); }, 1000);
+      } else {
+        el.innerHTML = card("modo foco", `<div class="sm" style="margin:0 0 4px">Bloquea las webs que distraen durante un rato para estudiar o trabajar. Se puede cambiar la lista en Ajustes.</div><div class="sm" style="margin:0">${esc((s.focusSites || []).join(" · "))}</div><div class="row">${[25, 50, 90].map(n => `<button class="btn ${n === (m.min || 25) ? "" : "ghost"}" data-m="${n}">${n} min</button>`).join("")}${m.min && ![25, 50, 90].includes(m.min) ? `<button class="btn" data-m="${m.min}">${m.min} min</button>` : ""}</div>`);
+        $$("[data-m]", el).forEach(b => b.onclick = async () => { await API.set("focus", { until: Date.now() + b.dataset.m * 60e3 }); toast("Modo foco: " + b.dataset.m + " minutos"); draw(); });
+      }
+    };
+    await draw();
+  } },
+
+  { id: "down", test: q => { const s = q.trim().replace(/[¿?]/g, ""); const m = s.match(/^(?:est[aá]\s+ca[ií]d[oa]|se\s+ha\s+ca[ií]do|funciona)\s+(.+)$/i) || s.match(/^(.+?)\s+(?:est[aá]\s+)?ca[ií]d[oa](?:\s+hoy)?$/i) || s.match(/^is\s+(.+?)\s+down$/i) || s.match(/^(?:no\s+(?:me\s+)?funciona|falla)\s+(.+)$/i); if (!m) return null; let d = m[1].trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, ""); if (!/^[\w.-]+$/.test(d)) return null; if (!d.includes(".")) d += ".com"; return { d }; }, run: async (m, el) => {
+    const url = "https://" + m.d + "/";
+    el.innerHTML = card("¿está caído? · " + esc(m.d), `<div class="sm" id="dn1">Probando desde tu conexión…</div><div class="sm" id="dn2">Probando desde la nube…</div>`);
+    const probe = async cloud => { const t0 = performance.now(); try { await net(url, { any: true, cloud, noCloud: !cloud }); return { ok: true, ms: performance.now() - t0 }; } catch (e) { return { ok: false, err: e.message }; } };
+    const [a, b] = await Promise.all([probe(false), probe(true)]);
+    const line = (r, w) => r.ok ? `<span style="color:var(--ok)">●</span> Responde ${w} · ${(r.ms / 1000).toFixed(2).replace(".", ",")} s` : `<span style="color:var(--bad)">●</span> No responde ${w} (${esc(r.err)})`;
+    const verdict = a.ok && b.ok ? "Funciona para todos." : !a.ok && b.ok ? "Funciona en general: el problema parece estar en tu conexión o tu red." : a.ok && !b.ok ? "Te responde a ti; puede que falle en otras zonas." : "Parece caído para todos ahora mismo.";
+    el.innerHTML = card("¿está caído? · " + esc(m.d), `<div class="big" style="font:600 24px var(--serif)">${verdict}</div><div class="sm" style="line-height:1.9">${line(a, "desde tu conexión")}<br>${line(b, "desde la nube")}</div><div class="row"><a class="btn ghost" href="${esc(url)}">Abrir ${esc(m.d)}</a><a class="btn ghost" href="https://downdetector.es/buscar/?q=${encodeURIComponent(m.d.split(".")[0])}">Downdetector ↗</a></div>`);
+  } },
+
+  { id: "tzconv", test: q => { const m = q.trim().replace(/[¿?]/g, "").match(/^(?:qu[eé] hora (?:es|ser[aá]) (?:en\s+)?(.+?)\s+(?:si en|cuando en)\s+(.+?)\s+son las\s+(\d{1,2})(?:[:.](\d{2}))?)$|^(\d{1,2})(?:[:.](\d{2}))?\s*(?:h|horas?)?\s*(?:de|en)\s+(.+?)\s+(?:a|en)\s+(?:hora\s+de\s+)?(.+)$/i); if (!m) return null; return m[1] ? { h: +m[3], mi: +(m[4] || 0), from: m[2], to: m[1] } : { h: +m[5], mi: +(m[6] || 0), from: m[7], to: m[8] }; }, run: async (m, el) => {
+    if (m.h > 23 || m.mi > 59) throw new Error("hora no válida");
+    const fix = s => s.replace(/^hora\s+(espa[nñ]ola|de espa[nñ]a)$/i, "Madrid").replace(/^(espa[nñ]ola?|espa[nñ]a)$/i, "Madrid");
+    const [A, B] = await Promise.all([geocode(fix(m.from)), geocode(fix(m.to))]);
+    const now = new Date(), off = (tz, d) => new Date(d.toLocaleString("en-US", { timeZone: tz })) - new Date(d.toLocaleString("en-US", { timeZone: "UTC" }));
+    const ymd = now.toLocaleDateString("en-CA", { timeZone: A.tz }).split("-").map(Number);
+    let utc = Date.UTC(ymd[0], ymd[1] - 1, ymd[2], m.h, m.mi); utc -= off(A.tz, new Date(utc));
+    const d = new Date(utc), t = d.toLocaleTimeString("es-ES", { timeZone: B.tz, hour: "2-digit", minute: "2-digit" }), day = d.toLocaleDateString("es-ES", { timeZone: B.tz, weekday: "long" }), dayA = d.toLocaleDateString("es-ES", { timeZone: A.tz, weekday: "long" });
+    el.innerHTML = card("conversor de horas", `<div class="big">${t} <small>en ${esc(B.name)}</small></div><div class="sm">cuando son las ${String(m.h).padStart(2, "0")}:${String(m.mi).padStart(2, "0")} del ${esc(dayA)} en ${esc(A.name)}${day !== dayA ? ` · allí ya es ${esc(day)}` : ""}</div>`);
+  } },
+
   // Algunas sorpresas (en la línea de los guiños clásicos de los buscadores)
   { id: "fun", test: q => {
     const s = norm(q);

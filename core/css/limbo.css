@@ -309,3 +309,10 @@ kbd{font:11px var(--mono);color:var(--dim);border:1px solid var(--line2);border-
 #keys h3{margin:0 0 14px;font:500 15px var(--mono)}
 #keys .kv{grid-template-columns:auto 1fr;gap:9px 22px;font-size:12.5px}
 #keys .kv span:nth-child(odd){color:var(--txt)}#keys .kv span:nth-child(even){color:var(--mut);font-family:var(--sans)}
+
+.mem{border:1px solid var(--line);border-radius:12px;padding:14px 16px 6px;background:#0f0f12;margin:0 0 18px}
+.memi{display:flex;gap:12px;padding:8px 0 10px;border-top:1px solid var(--line)}.memi:first-of-type{border-top:0}
+.memi .mt{font-size:15px;color:#ebe9e4;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.memi:hover .mt{text-decoration:underline;text-decoration-color:var(--faint);text-underline-offset:3px}
+.memi .ms{font-size:13px;color:var(--mut);line-height:1.5;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.memi .mu{font:11px var(--mono);color:var(--dim);margin-top:3px}

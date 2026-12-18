@@ -52,6 +52,7 @@ function route() {
   const page = [...p.keys()][0] || "";
   if (["ajustes", "historial", "marcadores", "descargas"].includes(page)) return renderPage(page);
   if (p.get("lector") || p.get("id")) return renderReader(p.get("id"), p.get("u"));
+  if (p.has("foco")) return renderFocus(p.get("foco"));
   const q = p.get("q");
   if (!q) return renderStart();
   const bw = q.trim().split(/\s+/), bang = bw.find(w => EXT[w.toLowerCase()]);
@@ -207,6 +208,12 @@ async function renderWeb(my) {
   const res = $("#res");
   res.innerHTML = `<div class="meta"><span>${secs} s</span><span>fuente: ${esc(r.via)}</span>${cur.f.lens ? `<span>lente: ${esc(LENSES[cur.f.lens].name)}</span>` : ""}<span id="hidn"></span></div>` + (r.fix ? `<div class="fix">Mostrando resultados de <a data-q="${esc(r.fix)}">${esc(r.fix)}</a></div>` : "") + `<div id="list"></div><div id="more" class="loadmore"></div>`;
   addResults(r.list, st);
+  // páginas que ya visitaste y que hablan de esto (búsqueda local en tu memoria)
+  if (API && SET.memory !== false) API.recall(cur.q).then(mem => {
+    if (stale(my) || !mem.length) return;
+    const fresh = mem.filter(x => !st.seen.has(x.url)).slice(0, 3); if (!fresh.length) return;
+    $("#list").insertAdjacentHTML("afterbegin", `<div class="blk mem"><div class="bh"><h4>${ICON.clock}De tu memoria</h4><a href="#historial">historial →</a></div>${fresh.map(x => `<a class="memi" href="${esc(x.url)}">${favIMG(x.url)}<div style="min-width:0"><div class="mt">${esc(x.title || x.url)}</div><div class="ms">${esc(x.snip)}</div><div class="mu">${esc(crumbs(x.url))} · visitada ${esc(fmtDate(new Date(x.t)))}</div></div></a>`).join("")}</div>`);
+  }).catch(() => {});
   // bloques de imágenes, vídeos y noticias intercalados, como en Google
   if (extras) {
     extras.images.then(imgs => { if (stale(my) || imgs.length < 4) return; const at = $$("#list .r")[1]; if (!at) return; IMGS = imgs; at.insertAdjacentHTML("afterend", imageStrip(imgs)); bindStrip(); });
@@ -280,6 +287,7 @@ function resultMenu(url, anchor) {
   const items = [
     [ICON.ext, "Abrir en pestaña nueva", () => API ? API.openTab(url) : window.open(url)],
     [ICON.eye, "Vista previa", () => preview(url)],
+    [ICON.web, "Abrir en vista dividida", () => API ? API.shell("split-open", url) : window.open(url)],
     [ICON.archive, "Ver copia archivada", () => location.href = "https://web.archive.org/web/2/" + url],
     [ICON.link, "Copiar enlace", () => copyText(url)],
     [ICON.book, "Leer más tarde", async () => { if (!API) return; const bm = await API.get("bookmarks"); if (!bm.some(b => b.url === url)) { const r = $$(".r").find(x => x.dataset.url === url); bm.unshift({ url, title: r ? $("h3", r).textContent : url, t: Date.now(), later: true }); await API.set("bookmarks", bm); } toast("Guardado en «Para leer»", "Ver", () => API.shell("bookmarks")); }],
@@ -481,6 +489,27 @@ async function renderReader(id, url) {
 }
 
 /* =========================================================
+   Modo foco: página que aparece al intentar abrir una web que distrae
+   ========================================================= */
+async function renderFocus(url) {
+  document.title = "Modo foco";
+  const f = API ? await API.get("focus") : { until: 0 };
+  const draw = () => {
+    const left = (f.until || 0) - Date.now();
+    if (left <= 0) { document.body.innerHTML = `<div id="start"><div class="logo" style="font-size:40px">foco<i>_</i></div><p class="dim" style="margin:0 0 22px">El modo foco ha terminado.</p><a class="btn" href="${esc(url)}">Ir a ${esc(host(url))}</a></div>`; return false; }
+    const m = Math.floor(left / 60e3), s = Math.floor(left % 60e3 / 1e3);
+    const fx = $("#fx"); if (fx) { fx.textContent = `${m}:${String(s).padStart(2, "0")}`; return true; }
+    document.body.innerHTML = `<div id="start"><div class="logo" style="font-size:40px">foco<i>_</i></div>
+      <div class="clockface" id="fx" style="font-size:64px;margin:6px 0 10px">${m}:${String(s).padStart(2, "0")}</div>
+      <p class="dim" style="margin:0 0 6px;text-align:center;max-width:440px;line-height:1.6">${esc(host(url))} está en pausa mientras dure el modo foco.<br>Lo que tengas que hacer ahora puede más que esto.</p>
+      <div class="row" style="display:flex;gap:10px;margin-top:22px"><button class="btn ghost" onclick="history.length>1?history.back():location.hash=''">Volver</button><button class="btn ghost" id="fend">Terminar el modo foco</button></div></div>`;
+    $("#fend").onclick = async () => { if (!confirm("¿Seguro que quieres terminar el modo foco?")) return; await API.set("focus", { until: 0 }); location.href = url; };
+    return true;
+  };
+  if (draw()) { const iv = setInterval(() => { if (!location.hash.includes("foco") || !draw()) clearInterval(iv); }, 1000); }
+}
+
+/* =========================================================
    Páginas internas: ajustes, historial, marcadores, descargas
    ========================================================= */
 async function renderPage(page) {
@@ -508,6 +537,7 @@ async function pageSettings() {
       ${sw("adblock", "Bloquear anuncios y rastreadores", "Usa una lista pública de más de 3.000 dominios de publicidad y rastreo.")}
       ${sw("darkWeb", "Webs en modo oscuro", "Pide a las webs que tengan modo oscuro que lo usen (YouTube, GitHub, Wikipedia…).")}
       ${sw("history", "Guardar historial", "Webs visitadas y búsquedas, solo en este ordenador. Las pestañas de incógnito nunca guardan nada.")}
+      ${sw("memory", "Memoria de páginas", "Guarda el texto de las webs que visitas (solo en este ordenador) para encontrarlas después buscando lo que decían.")}
       ${sw("restore", "Reabrir las pestañas al arrancar", "Limbo vuelve a abrir lo que tenías abierto.")}
       ${sw("spell", "Corrector ortográfico", "Subraya las faltas al escribir (español e inglés); clic derecho para ver sugerencias.")}
     </div>
@@ -516,10 +546,14 @@ async function pageSettings() {
       ${sw("cookieReject", "Rechazar avisos de cookies", "Cuando una web pregunta por cookies, Limbo pulsa «Rechazar» por ti si puede.")}
       ${sw("gpc", "Pedir que no vendan tus datos", "Envía la señal Global Privacy Control a todas las webs.")}
     </div>
+    <div class="sec"><h2>Modo foco</h2>
+      <div class="opt"><div class="l"><b>Webs que se bloquean</b><span>Separadas por comas. Empieza el modo foco buscando «foco 25» o desde la paleta (Ctrl K).</span></div></div>
+      <textarea id="fsites" rows="2" style="width:100%;border-radius:10px;border:1px solid var(--line2);background:var(--surface);padding:10px 12px;outline:0;font:13px var(--mono);resize:vertical">${esc((s.focusSites || []).join(", "))}</textarea>
+    </div>
     <div class="sec"><h2>Sitios priorizados</h2>${lst(raised, "raised", "Ninguno. Usa el menú ⋯ de un resultado para priorizar un sitio.")}</div>
     <div class="sec"><h2>Sitios bloqueados</h2>${lst(blocked, "blocked", "Ninguno. Usa el menú ⋯ de un resultado para que un sitio no vuelva a salir.")}</div>
     <div class="sec"><h2>Borrar datos</h2>
-      <div class="opt"><div class="l"><b>Historial</b><span>Borra las webs visitadas y las búsquedas guardadas.</span></div><button class="btn" id="clh">Borrar historial</button></div>
+      <div class="opt"><div class="l"><b>Historial</b><span>Borra las webs visitadas, las búsquedas guardadas y la memoria de páginas.</span></div><button class="btn" id="clh">Borrar historial</button></div>
       <div class="opt"><div class="l"><b>Cookies e inicios de sesión</b><span>Cierra todas las sesiones y borra los datos de las webs.</span></div><button class="btn" id="clc">Borrar datos de webs</button></div>
     </div>
     <div class="sec"><h2>Limbo</h2><div class="opt"><div class="l"><b>Versión ${esc(info.core || "—")} · motor ${esc(info.engine || "—")}</b><span>Se actualiza solo desde github.com/${esc(info.repo || "EternalKronos/limbo")}</span></div><button class="btn" id="upd">Buscar actualizaciones</button></div></div>
@@ -529,7 +563,8 @@ async function pageSettings() {
   $$(".sw").forEach(b => b.onclick = async () => { b.classList.toggle("on"); await API.set("settings", { [b.dataset.k]: b.classList.contains("on") }); toast("Guardado"); });
   $$("select[data-k], input[data-k]").forEach(x => x.onchange = async () => { await API.set("settings", { [x.dataset.k]: x.value }); toast("Guardado"); });
   $$("[data-rm]").forEach(b => b.onclick = async () => { const k = b.dataset.rm; await API.set(k, (await API.get(k)).filter(h => h !== b.dataset.h)); await loadSettings(); pageSettings(); });
-  $("#clh").onclick = async () => { if (!confirm("¿Borrar todo el historial y las búsquedas guardadas?")) return; await API.set("history", []); await API.set("searches", []); toast("Historial borrado"); };
+  $("#clh").onclick = async () => { if (!confirm("¿Borrar todo el historial, las búsquedas guardadas y la memoria de páginas?")) return; await API.set("history", []); await API.set("searches", []); await API.forgetMemory(); toast("Historial borrado"); };
+  $("#fsites").onchange = async e => { await API.set("settings", { focusSites: e.target.value.split(/[\s,]+/).map(x => x.trim().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "")).filter(Boolean) }); toast("Guardado"); };
   $("#clc").onclick = () => { if (confirm("¿Borrar cookies, datos de webs e inicios de sesión?")) API.shell("clear-data"); };
   $("#upd").onclick = () => API.shell("updates");
 }

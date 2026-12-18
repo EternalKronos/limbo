@@ -106,6 +106,8 @@ body.split #splitline{display:block}
 #toast button{border:0;background:var(--hover);color:var(--txt);border-radius:6px;padding:4px 10px;font:12px var(--sans);cursor:pointer;flex:none}
 
 /* actualizaciones */
+#focus{display:none;align-items:center;gap:7px;height:28px;padding:0 11px;margin:0 2px;border-radius:8px;border:1px solid #3b3830;background:none;color:var(--acc);font:12px var(--mono);cursor:pointer;flex:none}
+#focus.on{display:flex}#focus i{width:6px;height:6px;border-radius:50%;background:var(--acc);animation:pulse 2.4s infinite}
 #upd{display:none;align-items:center;gap:7px;height:28px;padding:0 11px;margin:0 2px;border-radius:8px;border:1px solid var(--line2);background:var(--raise);color:var(--txt);font:12px var(--mono);cursor:pointer;flex:none;white-space:nowrap}
 #upd.on{display:flex}#upd:hover{border-color:var(--acc)}
 #upd i{width:6px;height:6px;border-radius:50%;background:var(--acc);font-style:normal}
@@ -155,6 +157,7 @@ body.split #splitline{display:block}
       <button type="button" class="ai" id="bStar" title="Guardar en marcadores (Ctrl+D)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg></button>
       <div id="sugg"></div>
     </form>
+    <button id="focus" title="Modo foco activo: las webs que distraen están bloqueadas"><i></i><span>foco</span></button>
     <button id="upd"><i></i><span>Reiniciar para actualizar</span></button>
     <button class="ib" id="dlb" title="Descargas (Ctrl+J)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><i><b></b></i></button>
     <button class="ib" id="bMenu" title="Menú"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg></button>
@@ -252,7 +255,13 @@ function mount(t) {
   wv.setAttribute("src", t.url);
   wv.addEventListener("dom-ready", () => { if (!t.ready) { t.ready = true; t.wcid = wv.getWebContentsId(); if (t.zoom) wv.setZoomLevel(t.zoom); if (t.muted) wv.setAudioMuted(true); } if (t === active) syncNav(); });
   wv.addEventListener("did-start-loading", () => { t.loading = true; t.failed = ""; paintTab(t); if (t === active) { syncNav(); bar(25); } });
-  wv.addEventListener("did-stop-loading", () => { t.loading = false; paintTab(t); if (t === active) { syncNav(); bar(100); } });
+  wv.addEventListener("did-stop-loading", () => {
+    t.loading = false; paintTab(t); if (t === active) { syncNav(); bar(100); }
+    if (!t.incog && S.memory !== false && /^https?:/.test(t.url) && !/(^|\.)(google|bing|yahoo|duckduckgo)\.[a-z.]+\/(search|html|\?)/.test(t.url.replace(/^https?:\/\//, ""))) {
+      const u = t.url; clearTimeout(t.memT);
+      t.memT = setTimeout(() => { if (!t.wv || t.url !== u) return; t.wv.executeJavaScript(`(document.body&&document.body.innerText||"").slice(0,20000)`).then(txt => L.remember(u, t.title, txt)).catch(() => {}); }, 2500);
+    }
+  });
   wv.addEventListener("did-navigate", e => { t.url = e.url; t.fav = ""; t.blocked = 0; if (t === active) syncNav(); paintTab(t); record(t); saveSession(); });
   wv.addEventListener("did-navigate-in-page", e => { if (e.isMainFrame) { t.url = e.url; if (t === active) syncNav(); saveSession(); } });
   wv.addEventListener("page-title-updated", e => { t.title = e.title; paintTab(t); if (t === active) L.title(t.title); record(t); });
@@ -471,6 +480,7 @@ $("#bStar").onclick = () => run("bookmark");
 $("#shield").onclick = e => { const r = e.currentTarget.getBoundingClientRect(); popMenu([[`${active.blocked || 0} anuncios y rastreadores bloqueados aquí`, "", () => {}], null, ["Desactivar el bloqueador", "", async () => { await L.set("settings", { adblock: false }); toast("Bloqueador desactivado. Recarga la página para verla entera.", "Recargar", () => active.wv.reload()); }]], r.left - 120, r.bottom + 6); };
 $("#bMenu").onclick = e => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); mainMenu(r.right - 250, r.bottom + 4); };
 $("#dlb").onclick = () => run("downloads");
+$("#focus").onclick = e => { const r = e.currentTarget.getBoundingClientRect(); popMenu([["Añadir 10 minutos", "", async () => { await L.set("focus", { until: Math.max(FOCUS.until, Date.now()) + 10 * 60e3 }); }], ["Terminar el modo foco", "", async () => { await L.set("focus", { until: 0 }); toast("Modo foco terminado"); }]], r.left, r.bottom + 6); };
 $("#tabsbar").addEventListener("dblclick", e => { if (e.target.id === "tabs" || e.target.id === "tabsbar") newTab(); });
 $("#tabs").addEventListener("wheel", e => { $("#tabs").scrollLeft += e.deltaY; });
 
@@ -502,7 +512,7 @@ const CMDS = [
   ["Historial", "history", "Ctrl H"], ["Marcadores", "bookmarks", ""], ["Guardar en marcadores", "bookmark", "Ctrl D"], ["Descargas", "downloads", "Ctrl J"], ["Ajustes", "settings", "Ctrl ,"],
   ["Modo lectura", "reader", "F9"], ["Traducir página al español", "translate", ""], ["Captura de pantalla", "capture", "Ctrl Mayús S"], ["Imprimir", "print", "Ctrl P"], ["Guardar página como PDF", "pdf", ""], ["Vista dividida", "split", ""], ["Pantalla completa", "fullscreen", "F11"],
   ["Buscar en la página", "find", "Ctrl F"], ["Silenciar / activar sonido de la pestaña", "mute", ""], ["Fijar / desfijar pestaña", "pin", ""], ["Duplicar pestaña", "duplicate", ""],
-  ["Ver copia archivada (archive.org)", "archive", ""], ["Copiar dirección de la página", "copy-url", ""], ["Ver código fuente", "source", ""], ["Herramientas de desarrollo", "devtools", "F12"],
+  ["Ver copia archivada (archive.org)", "archive", ""], ["Copiar cita de la página (APA)", "cite", ""], ["Modo foco: 25 minutos", "focus-25", ""], ["Modo foco: 50 minutos", "focus-50", ""], ["Terminar el modo foco", "focus-stop", ""], ["Copiar dirección de la página", "copy-url", ""], ["Ver código fuente", "source", ""], ["Herramientas de desarrollo", "devtools", "F12"],
   ["Acercar", "zoom-in", "Ctrl +"], ["Alejar", "zoom-out", "Ctrl −"], ["Restablecer zoom", "zoom-reset", "Ctrl 0"],
   ["Bloqueador de anuncios: activar / desactivar", "toggle-adblock", ""], ["Webs en modo oscuro: activar / desactivar", "toggle-dark", ""],
   ["Borrar historial", "clear-history", ""], ["Borrar cookies e inicios de sesión", "clear", ""], ["Buscar actualizaciones de Limbo", "updates", ""], ["Acerca de Limbo", "about", ""],
@@ -568,7 +578,7 @@ async function runCmd(c, arg) {
     case "mute": mute(t); break;
     case "pin": tabMenuAction(t, "pin"); break;
     case "duplicate": newTab(t.url, true, { after: t, incog: t.incog }); break;
-    case "copy-url": navigator.clipboard.writeText(t.url).then(() => toast("Dirección copiada")); break;
+    case "copy-url": L.copy(t.url); toast("Dirección copiada"); break;
     case "archive": if (web) go("https://web.archive.org/web/2/" + t.url); break;
     case "source": if (web) newTab("view-source:" + t.url); break;
     case "devtools": wv && wv.openDevTools(); break;
@@ -584,6 +594,17 @@ async function runCmd(c, arg) {
       const html = await wv.executeJavaScript("document.documentElement.outerHTML");
       const id = await L.handoff(html);
       go(HOME + "#" + new URLSearchParams({ lector: "1", id, u: t.url }).toString()); break;
+    }
+    case "focus-25": case "focus-50": await L.set("focus", { until: Date.now() + (+c.slice(6)) * 60e3 }); toast("Modo foco: " + c.slice(6) + " minutos. Las webs que distraen quedan bloqueadas."); break;
+    case "focus-stop": await L.set("focus", { until: 0 }); toast("Modo foco terminado"); break;
+    case "split-open": { const nt = newTab(arg, false, { after: t }); split = { a: t, b: nt }; layout(); break; }
+    case "cite": {
+      if (!web || !wv) { toast("Solo se pueden citar páginas web"); break; }
+      const m = await wv.executeJavaScript(`(()=>{const g=n=>{const e=document.querySelector('meta[property="'+n+'"],meta[name="'+n+'"]');return e?e.content:""};return {a:g("author")||g("article:author")||g("parsely-author"),d:g("article:published_time")||g("date")||g("DC.date")||g("citation_publication_date")||(document.querySelector("time[datetime]")||{}).dateTime||"",s:g("og:site_name")||"",t:g("og:title")||document.title}})()`);
+      const d = m.d ? new Date(m.d) : null, today = new Date().toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" });
+      const site = m.s || hostOf(t.url), date = d && !isNaN(d) ? `(${d.getFullYear()}, ${d.getDate()} de ${d.toLocaleDateString("es-ES", { month: "long" })})` : "(s. f.)";
+      const cite = `${m.a ? m.a + ". " : ""}${m.a ? date + ". " : ""}${m.t}${m.a ? "" : ". " + date}. ${site}. Recuperado el ${today}, de ${t.url}`;
+      L.copy(cite.replace(/\.\./g, ".")); toast("Cita en formato APA copiada"); break;
     }
     case "print": wv && wv.print({ silent: false, printBackground: true }); break;
     case "pdf": { if (!web) { toast("Solo se pueden guardar páginas web"); break; } const f = await L.pdf(t.wcid, t.title); toast("PDF guardado en Descargas", "Ver", () => run("downloads")); break; }
@@ -608,12 +629,16 @@ async function runCmd(c, arg) {
 function tabMenuAction(t, a) { if (a === "pin") { t.pinned = !t.pinned; t.el.classList.toggle("pin", t.pinned); tabs.splice(tabs.indexOf(t), 1); tabs.splice(tabs.filter(x => x.pinned).length, 0, t); tabs.forEach(x => $("#tabs").appendChild(x.el)); saveSession(); } }
 
 L.on("cmd", run);
+L.on("focus-block", (wcid, url) => { const t = tabs.find(x => x.wcid === wcid) || active; go(HOME + "#" + new URLSearchParams({ foco: url }).toString(), t); });
+let FOCUS = { until: 0 };
+async function paintFocus() { try { FOCUS = await L.get("focus"); } catch {} const left = FOCUS.until - Date.now(), el = $("#focus"); if (left > 0) { el.classList.add("on"); el.querySelector("span").textContent = "foco " + Math.floor(left / 60e3) + ":" + String(Math.floor(left % 60e3 / 1e3)).padStart(2, "0"); } else el.classList.remove("on"); }
+setInterval(() => { if (FOCUS.until > Date.now() || $("#focus").classList.contains("on")) { const left = FOCUS.until - Date.now(); if (left <= 0) { $("#focus").classList.remove("on"); if (FOCUS.until) toast("Fin del modo foco. ¡Buen trabajo!"); FOCUS.until = 0; } else $("#focus span").textContent = "foco " + Math.floor(left / 60e3) + ":" + String(Math.floor(left % 60e3 / 1e3)).padStart(2, "0"); } }, 1000);
 L.on("open-tab", (url, focus) => newTab(url, focus, { incog: active && active.incog && false }));
 L.on("search-tab", q => newTab(HOME + "#" + new URLSearchParams({ q }).toString(), true));
 L.on("win-fullscreen", on => { if (!on) document.body.classList.remove("fs"); });
 L.on("data-cleared", () => toast("Datos borrados. Se han cerrado todas las sesiones."));
 L.on("blocked", (wcid, n) => { const t = tabs.find(x => x.wcid === wcid); if (!t) return; t.blocked = n; if (t === active) syncNav(); });
-L.on("limbo:changed", async k => { if (k === "settings") S = await L.get("settings"); if (k === "bookmarks") BM = await L.get("bookmarks"); syncNav(); });
+L.on("limbo:changed", async k => { if (k === "settings") S = await L.get("settings"); if (k === "bookmarks") BM = await L.get("bookmarks"); if (k === "focus") paintFocus(); syncNav(); });
 let dls = {};
 L.on("download", d => {
   if (d.state === "start") { toast("Descargando " + d.name + "…"); $("#dlb").classList.add("on"); }
@@ -654,6 +679,7 @@ L.info().then(paintUpdate).catch(() => {});
 /* ---------- arranque: reabrir la sesión anterior ---------- */
 (async () => {
   try { S = await L.get("settings"); BM = await L.get("bookmarks"); } catch {}
+  paintFocus();
   let sess = [];
   try { if (S.restore !== false) sess = (await L.get("session")) || []; } catch {}
   sess = sess.filter(s => s && s.url && !/^(view-source|data):/.test(s.url));

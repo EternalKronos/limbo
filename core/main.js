@@ -34,8 +34,10 @@ const DEFAULTS = {
     gpc: true,                // pedir a las webs que no vendan tus datos (GPC)
     cookieReject: true,       // rechazar solo los avisos de cookies
     spell: true,              // corrector ortográfico
+    memory: true,             // recordar el texto de las páginas visitadas (solo en este ordenador)
+    focusSites: ["youtube.com", "tiktok.com", "instagram.com", "x.com", "twitter.com", "reddit.com", "twitch.tv", "netflix.com", "facebook.com", "9gag.com"],
   },
-  history: [], bookmarks: [], blocked: [], raised: [], session: [], searches: [],
+  history: [], bookmarks: [], blocked: [], raised: [], session: [], searches: [], focus: { until: 0 },
 };
 let DB;
 try { DB = JSON.parse(fs.readFileSync(DATA_FILE, "utf8")); } catch { DB = {}; }
@@ -130,10 +132,44 @@ ipcMain.on("limbo:search-log", (e, q) => {
   DB.searches = [q, ...DB.searches.filter(x => x !== q)].slice(0, 200); save();
 });
 
+/* Memoria: texto de las páginas visitadas, guardado solo en este ordenador para poder buscarlo después */
+const MEM_FILE = path.join(app.getPath("userData"), "limbo-memory.json");
+let MEM = null, memT;
+const memNorm = s => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+function memLoad() { if (MEM) return MEM; try { MEM = JSON.parse(fs.readFileSync(MEM_FILE, "utf8")); } catch { MEM = []; } MEM.forEach(x => x.n = memNorm(x.title + " " + x.text)); return MEM; }
+function memSave() { clearTimeout(memT); memT = setTimeout(() => { try { fs.writeFileSync(MEM_FILE, JSON.stringify(MEM.map(({ n, ...x }) => x))); } catch {} }, 2000); }
+ipcMain.on("limbo:remember", (e, url, title, text) => {
+  if (!isInternal(e) || !DB.settings.memory || !/^https?:/.test(url) || !text || text.length < 200) return;
+  memLoad();
+  const i = MEM.findIndex(x => x.url === url); if (i >= 0) MEM.splice(i, 1);
+  const t = String(text).replace(/\s+/g, " ").slice(0, 8000);
+  MEM.unshift({ url, title: String(title || "").slice(0, 300), t: Date.now(), text: t, n: memNorm(title + " " + t) });
+  if (MEM.length > 1500) MEM.length = 1500;
+  memSave();
+});
+ipcMain.handle("limbo:recall", guard((_e, q) => {
+  if (!DB.settings.memory) return [];
+  memLoad();
+  const terms = memNorm(q).split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 2);
+  if (!terms.length) return [];
+  const out = [];
+  for (const x of MEM) {
+    let score = 0, ok = true;
+    for (const w of terms) { const c = x.n.split(w).length - 1; if (!c) { ok = false; break; } score += Math.min(c, 6); }
+    if (!ok) continue;
+    score += Math.max(0, 6 - (Date.now() - x.t) / (7 * 864e5));
+    const at = x.n.indexOf(terms[0], memNorm(x.title).length), from = Math.max(0, at - 90);
+    out.push({ url: x.url, title: x.title, t: x.t, score, snip: at >= 0 ? (from ? "…" : "") + x.text.slice(from, from + 240) + "…" : x.text.slice(0, 200) + "…" });
+  }
+  return out.sort((a, b) => b.score - a.score).slice(0, 4);
+}));
+ipcMain.handle("limbo:forget-memory", guard(() => { MEM = []; try { fs.unlinkSync(MEM_FILE); } catch {} return true; }));
+
 // Contenido de una página para el modo lectura (lo pasa la barra a la página de lectura)
 const handoff = new Map();
 ipcMain.handle("limbo:handoff-put", guard((_e, data) => { const id = Math.random().toString(36).slice(2); handoff.set(id, data); setTimeout(() => handoff.delete(id), 10 * 60e3); return id; }));
 ipcMain.handle("limbo:handoff-take", guard((_e, id) => handoff.get(id) || null));
+ipcMain.on("limbo:copy", (e, text) => { if (isInternal(e)) clipboard.writeText(String(text || "")); });
 ipcMain.on("limbo:open-tab", (e, url, focus = true) => { if (isInternal(e)) send("open-tab", url, focus); });
 ipcMain.on("limbo:navigate-shell", (e, cmd, arg) => { if (isInternal(e)) send("cmd", cmd, arg); });
 ipcMain.handle("limbo:open-external-folder", guard(() => shell.openPath(app.getPath("downloads"))));
@@ -181,6 +217,10 @@ function cleanURL(u) {
 function attachAdblock(ses) {
   ses.webRequest.onBeforeRequest({ urls: ["http://*/*", "https://*/*"] }, (d, cb) => {
     if (d.resourceType === "mainFrame") {
+      if (DB.focus && DB.focus.until > Date.now()) {
+        let h = ""; try { h = new URL(d.url).hostname; } catch {}
+        if ((DB.settings.focusSites || []).some(s => h === s || h.endsWith("." + s))) { send("focus-block", d.webContentsId, d.url); return cb({ cancel: true }); }
+      }
       const c = DB.settings.cleanLinks && d.method === "GET" ? cleanURL(d.url) : null;
       return cb(c ? { redirectURL: c } : {});
     }

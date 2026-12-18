@@ -15,6 +15,8 @@ if (location.protocol === "file:") {
     showFile: p => ipcRenderer.send("limbo:show-file", p),
     openFile: p => ipcRenderer.send("limbo:open-file", p),
     info: () => ipcRenderer.invoke("limbo-info"),
+    recall: q => ipcRenderer.invoke("limbo:recall", q),
+    forgetMemory: () => ipcRenderer.invoke("limbo:forget-memory"),
     onChanged: fn => ipcRenderer.on("limbo:changed", (_e, key) => fn(key)),
   });
 }
