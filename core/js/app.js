@@ -1285,7 +1285,7 @@ const NEWS = [
   ["Navegar", [
     ["Todo oscuro", "Clic derecho → «Oscurecer / aclarar esta web» invierte las webs blancas (las fotos se quedan igual), y en Ajustes puedes hacerlo con todas. Con un PDF abierto, Ctrl K → «Oscurecer / aclarar esta web» pone las páginas en negro para leer de noche."],
     ["Fuera lo que molesta", "Clic derecho → «Ocultar este elemento» quita banners y avisos fijos, y Limbo lo recuerda en esa web."],
-    ["Contraseñas", "Al iniciar sesión, Limbo ofrece guardar la contraseña cifrada en este ordenador. Para rellenarla, pulsa la llave que aparece en la barra. En Ajustes, «Revisar» avisa si alguna aparece en filtraciones conocidas, si repites la misma en varias webs o si es demasiado fácil (sin enviar nunca la contraseña)."],
+    ["Contraseñas", "Al iniciar sesión, Limbo ofrece guardar la contraseña cifrada en este ordenador. Para rellenarla, pulsa la llave que aparece en la barra. En Ajustes, «Revisar» avisa si alguna aparece en filtraciones conocidas, si repites la misma en varias webs o si es demasiado fácil (sin enviar nunca la contraseña). Y al crear una cuenta, Limbo te propone una contraseña fuerte."],
     ["Permisos y candado", "Las webs ya no usan la cámara, el micrófono ni la ubicación sin preguntarte. Pulsando el candado ves rastreadores bloqueados, cookies y permisos, y puedes borrar los datos de esa web."],
     ["YouTube sin interrupciones", "Los anuncios de los vídeos se saltan solos y, con SponsorBlock, también los trozos de patrocinio y autopromoción. Se puede desactivar en Ajustes."],
     ["Miniaturas de YouTube", "En un vídeo de YouTube, clic derecho → «Guardar la miniatura del vídeo»: la baja a la máxima resolución, con el título del vídeo como nombre."],

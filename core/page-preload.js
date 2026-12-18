@@ -70,6 +70,28 @@ if (/^https?:$/.test(location.protocol) && window === window.top) {
     ipcRenderer.send("limbo:pw-capture", { user: u ? u.value.slice(0, 200) : "", pass: p.value.slice(0, 500) });
   };
   addEventListener("submit", e => grab(e.target), true);
+  // al crear una cuenta: Limbo propone una contraseña fuerte (y la recuerda cuando envíes el formulario)
+  let sug = null;
+  const strong = () => { const A = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789", S = "!#$%&*+-=?@_"; const r = new Uint32Array(18); crypto.getRandomValues(r); let s = [...r].map((x, i) => i % 6 === 5 ? S[x % S.length] : A[x % A.length]).join(""); return s; };
+  const closeSug = () => { if (sug) { sug.remove(); sug = null; } };
+  addEventListener("focusin", e => {
+    const i = e.target; if (!(i instanceof HTMLInputElement) || i.type !== "password" || i.value) return closeSug();
+    const isNew = /new-password/i.test(i.autocomplete || "") || [...document.querySelectorAll("input[type=password]")].filter(x => x.offsetParent !== null).length >= 2 || /registr|sign ?up|crear (una )?cuenta|create (an )?account|regist/i.test((i.form || document.body).innerText.slice(0, 3000));
+    if (!isNew) return closeSug();
+    closeSug(); sug = document.createElement("limbo-pwsug"); const root = sug.attachShadow({ mode: "closed" }), r = i.getBoundingClientRect();
+    root.innerHTML = `<style>.b{position:fixed;z-index:2147483647;left:${Math.round(r.left)}px;top:${Math.round(r.bottom + 6)}px;background:#121215;color:#e6e4df;border:1px solid #2e2e35;border-radius:10px;padding:8px 12px;font:13px "Segoe UI",system-ui,sans-serif;cursor:pointer;box-shadow:0 10px 30px #0008}.b:hover{border-color:#c9bfa6}.s{display:block;font:11px Consolas,monospace;color:#8a8a92;margin-top:2px}</style><div class="b">Usar una contraseña segura<span class="s">la genera Limbo y te ofrece guardarla</span></div>`;
+    root.querySelector(".b").addEventListener("mousedown", ev => {
+      ev.preventDefault(); const pw = strong();
+      const set = el => { const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value"); d.set.call(el, pw); el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); };
+      [...(i.form || document).querySelectorAll("input[type=password]")].filter(x => !x.value || x === i).forEach(set);
+      closeSug();
+      // se ofrece guardarla ya (así no se pierde aunque la web no use un formulario normal)
+      const inputs = [...document.querySelectorAll("input")], u = inputs.slice(0, inputs.indexOf(i)).reverse().find(x => /^(text|email|tel|)$/i.test(x.getAttribute("type") || "") && x.value && x.offsetParent !== null);
+      ipcRenderer.send("limbo:pw-capture", { user: u ? u.value.slice(0, 200) : "", pass: pw });
+    });
+    document.documentElement.appendChild(sug);
+  }, true);
+  addEventListener("focusout", () => setTimeout(closeSug, 150), true);
   addEventListener("click", e => {
     const b = e.target.closest && e.target.closest("button,input[type=submit],[role=button]"); if (!b) return;
     const f = b.closest("form"), label = (b.textContent || b.value || b.getAttribute("aria-label") || "").trim();
