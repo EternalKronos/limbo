@@ -57,7 +57,7 @@ function route() {
   ctl++;   // cualquier cambio de página deja sin efecto lo que siguiera cargando de la anterior
   const p = params(); closeOverlays();
   const page = [...p.keys()][0] || "";
-  if (["ajustes", "historial", "marcadores", "descargas", "subrayados", "vigiladas", "novedades", "tiempo"].includes(page.split("/")[0])) return renderPage(page.split("/")[0]);
+  if (["ajustes", "historial", "marcadores", "descargas", "subrayados", "vigiladas", "novedades", "tiempo", "siguiendo"].includes(page.split("/")[0])) return renderPage(page.split("/")[0]);
   if (p.get("lector") || p.get("id")) return renderReader(p.get("id"), p.get("u"));
   if (p.has("foco")) return renderFocus(p.get("foco"));
   const q = p.get("q");
@@ -141,6 +141,7 @@ async function renderStart() {
   const mk = (await API.get("marks")) || [], pend = mk.filter(m => m.box && m.due && m.due <= Date.now()).length;
   if (pend) $("#start").insertAdjacentHTML("beforeend", `<a class="revlink" href="#subrayados/repasar">${pend} ${pend === 1 ? "subrayado" : "subrayados"} para repasar hoy →</a>`);
   if (rd.length) $("#start").insertAdjacentHTML("beforeend", `<div class="resume"><div class="rh">seguir leyendo</div>${rd.map(([u, r]) => `<a class="ri" href="${esc(u)}">${favIMG(u)}<div><b>${esc(r.title || u)}</b><span>${esc(host(u))} · ${esc(fmtDate(new Date(r.t)))}</span></div><i style="--p:${Math.min(95, Math.round(100 * r.y / r.h))}%"></i></a>`).join("")}</div>`);
+  startFeeds((await API.get("feeds")) || []).catch(() => {});
 }
 
 let WX_CACHE = null;
@@ -944,7 +945,7 @@ async function renderFocus(url) {
 async function renderPage(page) {
   cur = null;
   if (!API) { document.body.innerHTML = `<div class="page"><h1>${page}</h1><p class="lead">Solo disponible dentro de Limbo.</p></div>`; return; }
-  ({ ajustes: pageSettings, historial: pageHistory, marcadores: pageBookmarks, descargas: pageDownloads, subrayados: pageMarks, vigiladas: pageWatches, novedades: pageNews, tiempo: pageUsage })[page]();
+  ({ ajustes: pageSettings, historial: pageHistory, marcadores: pageBookmarks, descargas: pageDownloads, subrayados: pageMarks, vigiladas: pageWatches, novedades: pageNews, tiempo: pageUsage, siguiendo: pageFollow })[page]();
 }
 async function pageSettings() {
   document.title = "Ajustes";
@@ -1204,6 +1205,7 @@ const NEWS = [
     ["Velocidad de los vídeos", "En cualquier web con vídeo (YouTube, clases grabadas, Moodle…), Ctrl Mayús . lo acelera y Ctrl Mayús , lo frena, de 0,25× a 4×. La pestaña recuerda la velocidad para los siguientes vídeos. También desde el botón de lo que suena."],
     ["Diccionario de inglés", "En webs en inglés, doble clic en una palabra → «Definir»: significado, pronunciación con audio, ejemplos y traducción."],
     ["Calculadora SUVAT", "Busca «suvat» o «ecuaciones de cinemática»: rellenas tres de s, u, v, a y t y te calcula las otras dos con las ecuaciones SUVAT, paso a paso y con la sustitución de cada una. El botón «a = −9,81» sirve para caídas y lanzamientos."],
+    ["Seguir webs y canales", "Clic derecho en una web → «Seguir esta web»: periódicos, blogs y también canales de YouTube (sin cuenta). Lo nuevo aparece en la página de inicio, y todo junto en «Webs que sigo» (Ctrl K)."],
     ["Panel lateral con notas", "Ctrl Mayús E (o el botón del panel, junto al menú) abre un panel a la derecha con tus notas, que se guardan solas. Selecciona texto en una web → clic derecho → «Añadir a mis notas» y se copia con la web de la que viene. Las notas se pueden copiar o guardar como .txt."],
     ["Webs fijas en el panel", "Con el «+» del panel fijas la web que estás viendo (WhatsApp Web, Claude, Spotify, Classroom, un PDF…) y la tienes siempre al lado mientras navegas. El borde del panel se arrastra para hacerlo más ancho."],
     ["Enlace a un texto concreto", "Selecciona una frase en cualquier web, clic derecho → «Copiar enlace a este texto». Quien lo abra irá directo a esa frase, marcada."],
@@ -1246,6 +1248,58 @@ async function pageUsage() {
     ${block("hoy", sum([today]))}${block("últimos 7 días", sum(last7))}
     <div class="row" style="margin-top:18px;display:flex;gap:8px"><button class="btn ghost" onclick="API.shell('focus-25')">Empezar 25 min de foco</button><button class="btn ghost" id="uclr">Borrar estos datos</button></div></div>`;
   $("#uclr").onclick = async () => { await API.set("usage", {}); pageUsage(); };
+}
+/* ---------- webs que sigues (RSS/Atom, también canales de YouTube): lo nuevo en la página de inicio ---------- */
+function parseFeed(xml, feedUrl) {
+  const d = new DOMParser().parseFromString(xml, "text/xml"); if (d.querySelector("parsererror")) return null;
+  const txt = n => (n && n.textContent || "").trim();
+  return [...d.querySelectorAll("item, entry")].slice(0, 40).map(it => {
+    let link = "";
+    for (const l of it.querySelectorAll("link")) { const h = l.getAttribute("href"); if (h && (!l.getAttribute("rel") || l.getAttribute("rel") === "alternate")) { link = h; break; } if (!h && txt(l)) { link = txt(l); break; } }
+    if (!link) { const g = it.querySelector("guid"); if (g && /^https?:/.test(txt(g))) link = txt(g); }
+    const ds = txt(it.querySelector("pubDate, published, updated") || it.getElementsByTagNameNS("*", "date")[0]);
+    const date = ds ? new Date(ds) : null, th = it.getElementsByTagNameNS("*", "thumbnail")[0];
+    let url = ""; try { url = new URL(link, feedUrl).href; } catch {}
+    return { title: txt(it.querySelector("title")).replace(/\s+/g, " "), url, date: date && !isNaN(date) ? +date : 0, thumb: th ? th.getAttribute("url") || "" : "" };
+  }).filter(x => x.title && /^https?:/.test(x.url));
+}
+const FEED_CACHE = new Map();
+async function feedItems(feeds, maxAge = 20 * 60e3) {
+  const all = await Promise.all(feeds.map(async f => {
+    const c = FEED_CACHE.get(f.feed); if (c && Date.now() - c.t < maxAge) return c.items;
+    try { const r = await API.fetch(f.feed, { any: true }); const items = (parseFeed(r.text, f.feed) || []).map(x => ({ ...x, src: f.title, site: f.site, feed: f.feed })); FEED_CACHE.set(f.feed, { t: Date.now(), items }); return items; } catch { return c ? c.items : []; }
+  }));
+  return all.flat().sort((a, b) => b.date - a.date);
+}
+const ago = t => { const m = Math.round((Date.now() - t) / 60e3); return m < 60 ? `hace ${Math.max(1, m)} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : m < 2880 ? "ayer" : fmtDate(new Date(t)); };
+const feedRow = x => `<a class="fi" href="${esc(x.url)}">${x.thumb ? `<img class="ft" src="${esc(x.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="ft">${favIMG(x.url)}</span>`}<div><b>${esc(x.title)}</b><span>${esc(x.src)}${x.date ? " · " + esc(ago(x.date)) : ""}</span></div></a>`;
+async function startFeeds(feeds) {
+  if (!feeds.length) return;
+  const box = document.createElement("div"); box.className = "resume feeds"; box.innerHTML = `<div class="rh">lo nuevo de lo que sigues <a href="#siguiendo">ver todo</a></div><div class="fl"><div class="sk" style="height:46px;border-radius:10px"></div></div>`;
+  $("#start").appendChild(box);
+  const per = new Map(), items = (await feedItems(feeds)).filter(x => Date.now() - x.date < 14 * 864e5).filter(x => { const n = per.get(x.feed) || 0; per.set(x.feed, n + 1); return n < (feeds.length > 2 ? 2 : 4); }).slice(0, 6);   // que una web muy activa no tape a las demás
+  if (!document.body.contains(box)) return;
+  if (!items.length) { box.remove(); return; }
+  $(".fl", box).innerHTML = items.map(feedRow).join("");
+}
+async function pageFollow() {
+  document.title = "Webs que sigues";
+  const draw = async () => {
+    const feeds = (await API.get("feeds")) || [];
+    document.body.innerHTML = `<div class="page"><h1>siguiendo</h1><p class="lead">Las webs y canales que sigues. Lo más reciente aparece en la página de inicio. Para seguir una web: clic derecho en ella → «Seguir esta web» (funciona también con canales de YouTube, blogs y periódicos).</p>
+      ${feeds.length ? `<div class="fsrcs">${feeds.map((f, i) => `<span class="fsc">${favIMG(f.site)}<a href="${esc(f.site)}" data-fo="${esc(f.feed)}" title="Ver solo esta">${esc(f.title)}</a><button class="ib" data-un="${i}" title="Dejar de seguir">${ICON.x}</button></span>`).join("")}</div><div id="fall"><div class="sk" style="height:60px;border-radius:10px"></div></div>` : `<div class="empty">Todavía no sigues ninguna web.</div>`}</div>`;
+    $$("[data-un]").forEach(b => b.onclick = async () => { const fs = (await API.get("feeds")) || []; fs.splice(+b.dataset.un, 1); await API.set("feeds", fs); draw(); });
+    if (!feeds.length) return;
+    const items = await feedItems(feeds, 5 * 60e3);
+    const day = t => { const d = new Date(t), n = new Date(); const diff = Math.round((new Date(n.toDateString()) - new Date(d.toDateString())) / 864e5); return diff === 0 ? "hoy" : diff === 1 ? "ayer" : d.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }); };
+    let only = "";
+    const paint = () => { const gs = new Map(); for (const x of items.filter(x => !only || x.feed === only).slice(0, 150)) { const k = x.date ? new Date(x.date).toDateString() : "sin fecha"; if (!gs.has(k)) gs.set(k, []); gs.get(k).push(x); }
+      $("#fall").innerHTML = gs.size ? [...gs.entries()].map(([k, xs]) => `<div class="fday">${esc(k === "sin fecha" ? k : day(xs[0].date))}</div><div class="fl">${xs.map(feedRow).join("")}</div>`).join("") : `<div class="empty">No se han podido leer las novedades ahora mismo.</div>`;
+      $$("[data-fo]").forEach(b => b.classList.toggle("on", b.dataset.fo === only)); };
+    $$("[data-fo]").forEach(b => b.onclick = e => { e.preventDefault(); only = only === b.dataset.fo ? "" : b.dataset.fo; paint(); });
+    paint();
+  };
+  draw();
 }
 async function pageWatches() {
   document.title = "Páginas vigiladas";

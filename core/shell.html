@@ -1006,7 +1006,7 @@ const CMDS = [
   ["Modo lectura", "reader", "F9"], ["Leer la página en voz alta", "read-aloud", ""], ["Traducir página al español", "translate", ""], ["Captura de lo visible", "capture", ""], ["Imprimir", "print", "Ctrl P"], ["Guardar página como PDF", "pdf", ""], ["Vista dividida", "split", ""], ["Pantalla completa", "fullscreen", "F11"],
   ["Buscar en la página", "find", "Ctrl F"], ["Silenciar / activar sonido de la pestaña", "mute", ""], ["Fijar / desfijar pestaña", "pin", ""], ["Duplicar pestaña", "duplicate", ""],
   ["Ver copia archivada (archive.org)", "archive", ""], ["Copiar cita de la página (APA)", "cite", ""], ["Modo foco: 25 minutos", "focus-25", ""], ["Modo foco: 50 minutos", "focus-50", ""], ["Terminar el modo foco", "focus-stop", ""], ["Copiar dirección de la página", "copy-url", ""], ["Ver código fuente", "source", ""], ["Herramientas de desarrollo", "devtools", "F12"],
-  ["Panel lateral: mostrar / ocultar", "panel", "Ctrl Mayús E"], ["Notas", "notes", ""], ["Fijar esta web en el panel lateral", "panel-add", ""], ["Vídeo más rápido", "rate-up", "Ctrl Mayús ."], ["Vídeo más lento", "rate-down", "Ctrl Mayús ,"], ["Vídeo a velocidad normal", "rate-reset", ""],
+  ["Seguir esta web (sus novedades en el inicio)", "follow", ""], ["Webs que sigo", "following", ""], ["Panel lateral: mostrar / ocultar", "panel", "Ctrl Mayús E"], ["Notas", "notes", ""], ["Fijar esta web en el panel lateral", "panel-add", ""], ["Vídeo más rápido", "rate-up", "Ctrl Mayús ."], ["Vídeo más lento", "rate-down", "Ctrl Mayús ,"], ["Vídeo a velocidad normal", "rate-reset", ""],
   ["Acercar", "zoom-in", "Ctrl +"], ["Alejar", "zoom-out", "Ctrl −"], ["Restablecer zoom", "zoom-reset", "Ctrl 0"],
   ["Bloqueador de anuncios: activar / desactivar", "toggle-adblock", ""], ["Webs en modo oscuro: activar / desactivar", "toggle-dark", ""],
   ["Borrar historial", "clear-history", ""], ["Borrar cookies e inicios de sesión", "clear", ""], ["Buscar actualizaciones de Limbo", "updates", ""], ["Acerca de Limbo", "about", ""],
@@ -1242,6 +1242,7 @@ async function runCmd(c, arg) {
       break;
     }
     case "capture-text": run("capture-area", "text"); break;
+    case "following": go("limbo://siguiendo"); break;
     case "panel": P.on = !P.on; paintPanel(); pSave(); if (P.on && P.cur === "notas") setTimeout(() => $("#notes").focus(), 50); break;
     case "notes": P.on = true; P.cur = "notas"; paintPanel(); pSave(); setTimeout(() => $("#notes").focus(), 50); break;
     case "panel-add": {
@@ -1250,6 +1251,29 @@ async function runCmd(c, arg) {
       if (!P.sites.some(x => hostOf(x.url) === hostOf(u))) { if (P.sites.length >= 10) { toast("El panel admite 10 webs: quita alguna antes"); break; } P.sites.push({ url: u, title: t.title || hostOf(u) }); }
       P.cur = (P.sites.find(x => hostOf(x.url) === hostOf(u)) || {}).url; P.on = true; paintPanel(); pSave();
       toast("«" + (t.title || hostOf(u)).slice(0, 40) + "» queda fijada en el panel (Ctrl Mayús E)"); break;
+    }
+    case "follow": {
+      if (!web || t.incog) { toast(t.incog ? "En incógnito no se siguen webs" : "Abre primero la web que quieras seguir"); break; }
+      const found = await wv.executeJavaScript(`(() => {
+        const out = [...document.querySelectorAll('link[rel~="alternate"]')].filter(l => /(rss|atom|feed\\+json)/i.test(l.type || "") && l.href).map(l => ({ href: l.href, title: l.title || "" }));
+        if (/(^|\\.)youtube\\.com$/.test(location.hostname)) {
+          const c = (document.querySelector('meta[itemprop="channelId"]') || {}).content || ((document.querySelector('link[rel="canonical"]') || {}).href || "").match(/channel\\/(UC[\\w-]{22})/)?.[1] || (location.pathname.match(/channel\\/(UC[\\w-]{22})/) || [])[1];
+          if (c) out.unshift({ href: "https://www.youtube.com/feeds/videos.xml?channel_id=" + c, title: "" });
+        }
+        return out;
+      })()`).catch(() => []);
+      const origin = new URL(t.url).origin, guesses = found.length ? found.map(x => x.href) : ["/feed", "/rss", "/feed.xml", "/rss.xml", "/atom.xml", "/index.xml", "/feed/"].map(p => origin + p);
+      let ok = null;
+      for (const u of guesses.slice(0, 7)) {
+        try { const r = await L.fetch(u, { any: true }); if (r && r.status < 400 && /<(rss|feed|rdf:RDF)[\s>]/i.test(r.text.slice(0, 3000))) { const tt = (r.text.match(/<title[^>]*>(?:<!\[CDATA\[)?([^<\]]{1,120})/i) || [])[1]; ok = { feed: u, title: (tt || t.title || hostOf(t.url)).trim() }; break; } } catch {}
+      }
+      if (!ok) { toast("Esta web no publica novedades que se puedan seguir"); break; }
+      const feeds = (await L.get("feeds")) || [];
+      if (feeds.some(f => f.feed === ok.feed)) { toast("Ya sigues «" + ok.title + "»", "Ver", () => go("limbo://siguiendo")); break; }
+      feeds.push({ feed: ok.feed, site: t.url, title: ok.title.replace(/&amp;/g, "&"), added: Date.now() });
+      await L.set("feeds", feeds);
+      toast("Siguiendo «" + ok.title.replace(/&amp;/g, "&").slice(0, 40) + "»: lo nuevo saldrá en la página de inicio", "Ver", () => go("limbo://siguiendo"));
+      break;
     }
     case "note-add": {
       if (!arg || !arg.text) break;

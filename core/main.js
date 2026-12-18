@@ -54,7 +54,7 @@ const DEFAULTS = {
     focusSites: ["youtube.com", "tiktok.com", "instagram.com", "x.com", "twitter.com", "reddit.com", "twitch.tv", "netflix.com", "facebook.com", "9gag.com"],
   },
   history: [], bookmarks: [], blocked: [], raised: [], session: [], searches: [], focus: { until: 0 }, marks: [], reading: {}, searchLog: [], collections: [], watches: [], usage: {},
-  panel: { on: false, w: 380, cur: "notas", sites: [] }, notes: "",
+  panel: { on: false, w: 380, cur: "notas", sites: [] }, notes: "", feeds: [],
 };
 let DB;
 try { DB = JSON.parse(fs.readFileSync(DATA_FILE, "utf8")); } catch { DB = {}; }
@@ -574,6 +574,7 @@ app.on("web-contents-created", (_e, contents) => {
       if (PANEL.has(contents.id)) t.push({ type: "separator" }, { label: "Abrir esta página en una pestaña", click: () => send("open-tab", contents.getURL(), true) });
       else if (!internal) t.push({ type: "separator" },
         { label: "Modo lectura", click: () => send("cmd", "reader") },
+        { label: "Seguir esta web (novedades en el inicio)", click: () => send("cmd", "follow") },
         { label: "Resumir esta página", click: () => send("cmd", "summary") },
         { label: "Leer más tarde (sin conexión)", click: () => send("cmd", "later") },
         { label: "Avisarme si cambia esta página", click: () => send("cmd", "watch") },
