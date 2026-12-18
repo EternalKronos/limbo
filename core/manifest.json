@@ -1,5 +1,5 @@
 {
-  "version": "1.79.0",
+  "version": "1.80.0",
   "minEngine": "1.0.0",
   "engine": {
     "version": "1.0.0",
@@ -19,8 +19,8 @@
     "fonts.css": "fbc432c5e9589bb049f8e671d75e4793cea7c2c1e83141bc45aa905e6cd97fab",
     "home.html": "507be0376b9bac9b48ae510a0b6d07edb4e22f1db694bda9444c3646d93e9532",
     "icon.png": "0962d9e002291f2ffd36d3e7a3d57e1e8b32123987c021d1af7ab107630f7a89",
-    "js/answers.js": "a4eac11ec2d71f62869b00a457d778aa7a43d4b592a0a94cadd0547607579649",
-    "js/app.js": "d329f8548cd383dd1c930af2d1b363a80909d05d4f606051323ac7a1f48ce700",
+    "js/answers.js": "0ec1da2b0b6abfa6dc041fd54e406c79de5da5336b1940a08034d0a8fe79527c",
+    "js/app.js": "d52c192da51e88cd2713134b375b3f8625a0cb5e338f2c6666cb37465964e9db",
     "js/cas.js": "bb9755cac4cf377177e237dfc2eefc8550f7b4febb8fe6583210550e9b9a4f6e",
     "js/formulas.js": "3f61bb7ed4cfe98b1bc8be7b7c9e897959aa1bd257b7c853f30d6dc09d829aab",
     "js/metrica.js": "5465629055e8eaf4bc84e6718379e55de5ae8756955bf513790c3dbeff07c296",

@@ -1229,6 +1229,92 @@ const ANSWERS = [
     }
     el.innerHTML = card(`geometría · recta que pasa por (${rH(x1)}, ${rH(y1)}) y (${rH(x2)}, ${rH(y2)})`, `<div class="cas">${H}</div>${plot.length ? `<div class="row"><a class="copy" data-q="gráfica de ${esc(plot.map(p => "y = " + p.replace(/^1\*x/, "x").replace(/^-1\*x/, "-x")).join("; "))}">ver en una gráfica</a></div>` : ""}`);
   } },
+  { id: "tri", test: q => {
+    const t = q.trim();
+    if (!/^(resolver (un |el )?tri[aá]ngulo|resoluci[oó]n de tri[aá]ngulos|tri[aá]ngulo|teorema del (seno|coseno)|ley de (los )?(senos|cosenos)|sine rule|cosine rule|solve (a |the )?triangle|triangle solver|triangle|calculadora de tri[aá]ngulos)\b/i.test(t)) return null;
+    const v = {}; for (const x of t.matchAll(/\b([abcABC])\s*=\s*(-?[\d]+(?:[.,]\d+)?)\s*°?/g)) v[x[1]] = +x[2].replace(",", ".");
+    if (/^tri[aá]ngulo$|^triangle$/i.test(t) && !Object.keys(v).length) return null;
+    if (/^tri[aá]ngulo|^triangle/i.test(t) && !Object.keys(v).length && !/resolver|solver|calculadora/i.test(t)) return null;
+    return { v };
+  }, run: (m, el) => {
+    const K = ["a", "b", "c", "A", "B", "C"], D = Math.PI / 180;
+    el.innerHTML = card("trigonometría · resolver un triángulo", `<canvas style="width:100%;height:220px;display:block;margin-bottom:10px"></canvas><div class="sv" style="grid-template-columns:repeat(6,1fr)">${K.map(k => `<label><b>${k}</b><span>${k === k.toLowerCase() ? "lado" : "ángulo"}</span><input data-k="${k}" inputmode="decimal" value="${m.v[k] != null ? String(m.v[k]).replace(".", ",") : ""}" placeholder="?" spellcheck="false"><i>${k === k.toLowerCase() ? "" : "°"}</i></label>`).join("")}</div>
+      <div class="cas tro" style="margin-top:12px"></div><div class="sm" style="margin-top:6px">Cada lado en minúscula está enfrente del ángulo con la misma letra en mayúscula (<i>a</i> enfrente de <i>A</i>). Pon tres datos, al menos uno de ellos un lado.</div>`);
+    const cv = $("canvas", el), o = $(".tro", el);
+    const f = x => fmt(Math.round(x * 1000) / 1000), line = (l, r, big) => `<div class="cl${big ? " cbig" : ""}"><span>${l}</span><b>${r}</b></div>`, hd = t => `<div class="cl" style="margin-top:12px"><span style="font:11.5px var(--mono);color:var(--dim)">${t}</span></div>`;
+    const it = k => `<i>${k}</i>`, sen = x => "sen&#8196;" + x, fr = CAS.frac;
+    const opp = k => k.toUpperCase() === k ? k.toLowerCase() : k.toUpperCase();
+    const others = k => ["a", "b", "c"].filter(x => x !== k.toLowerCase());
+    function solve(v) {
+      const s = { ...v }, steps = [];
+      const sides = ["a", "b", "c"].filter(k => s[k] != null), angs = ["A", "B", "C"].filter(k => s[k] != null);
+      if (sides.length + angs.length < 3) return { err: "Faltan datos: hacen falta tres (por ejemplo dos lados y un ángulo)." };
+      if (!sides.length) return { err: "Con solo ángulos hay infinitos triángulos (semejantes): pon al menos un lado." };
+      if (sides.some(k => s[k] <= 0) || angs.some(k => s[k] <= 0 || s[k] >= 180)) return { err: "Los lados tienen que ser positivos y los ángulos estar entre 0° y 180°." };
+      if (angs.length === 3 && Math.abs(s.A + s.B + s.C - 180) > 1e-6) return { err: "Los tres ángulos tienen que sumar 180°." };
+      const third = () => { const miss = ["A", "B", "C"].find(k => s[k] == null), [p, q] = ["A", "B", "C"].filter(k => k !== miss); s[miss] = 180 - s[p] - s[q]; if (s[miss] <= 0) return false; steps.push(hd("los ángulos suman 180°") + line("", `${it(miss)} = 180° − ${f(s[p])}° − ${f(s[q])}° = ${f(s[miss])}°`, true)); return true; };
+      const sineSide = (k, ref) => { // lado k a partir del par conocido ref (lado+ángulo)
+        const K2 = k.toUpperCase(), R2 = ref.toUpperCase(); s[k] = s[ref] * Math.sin(s[K2] * D) / Math.sin(s[R2] * D);
+        steps.push(hd("teorema del seno") + line("", `${fr(it(k), sen(it(K2)))} = ${fr(it(ref), sen(it(R2)))} → ${it(k)} = ${fr(it(ref) + " " + sen(it(K2)), sen(it(R2)))} = ${fr(f(s[ref]) + " · " + sen(f(s[K2]) + "°"), sen(f(s[R2]) + "°"))} = ${f(s[k])}`, true)); };
+      const cosAngle = K2 => { const k = K2.toLowerCase(), [p, q] = others(k), cA = (s[p] ** 2 + s[q] ** 2 - s[k] ** 2) / (2 * s[p] * s[q]); s[K2] = Math.acos(Math.max(-1, Math.min(1, cA))) / D;
+        steps.push(hd("teorema del coseno (para el ángulo " + K2 + ")") + line("", `cos&#8196;${it(K2)} = ${fr(it(p) + "<sup>2</sup> + " + it(q) + "<sup>2</sup> − " + it(k) + "<sup>2</sup>", "2" + it(p) + it(q))} = ${fr(f(s[p]) + "<sup>2</sup> + " + f(s[q]) + "<sup>2</sup> − " + f(s[k]) + "<sup>2</sup>", "2 · " + f(s[p]) + " · " + f(s[q]))} = ${f(cA)}`) + line("", `${it(K2)} = arccos ${f(cA)} = ${f(s[K2])}°`, true)); };
+      let alt = null;
+      if (angs.length >= 2) {
+        if (angs.length === 2 && !third()) return { err: "Esos dos ángulos ya suman 180° o más: no hay triángulo." };
+        const ref = sides[0]; for (const k of ["a", "b", "c"]) if (s[k] == null) sineSide(k, ref);
+      } else if (sides.length === 3) {
+        const [x, y, z] = [s.a, s.b, s.c].sort((p, q) => p - q); if (x + y <= z) return { err: "Con esos lados no se cierra el triángulo: los dos más cortos tienen que sumar más que el largo." };
+        cosAngle("A"); cosAngle("B"); third();
+      } else if (sides.length === 2 && angs.length === 1) {
+        const Kn = angs[0], kn = Kn.toLowerCase();
+        if (s[kn] == null) { // SAS: el ángulo está entre los dos lados
+          const [p, q] = others(kn); s[kn] = Math.sqrt(s[p] ** 2 + s[q] ** 2 - 2 * s[p] * s[q] * Math.cos(s[Kn] * D));
+          steps.push(hd("teorema del coseno (el ángulo está entre los dos lados)") + line("", `${it(kn)}<sup>2</sup> = ${it(p)}<sup>2</sup> + ${it(q)}<sup>2</sup> − 2${it(p)}${it(q)} cos&#8196;${it(Kn)}`) + line("", `${it(kn)}<sup>2</sup> = ${f(s[p])}<sup>2</sup> + ${f(s[q])}<sup>2</sup> − 2 · ${f(s[p])} · ${f(s[q])} · cos ${f(s[Kn])}° = ${f(s[kn] ** 2)}`) + line("", `${it(kn)} = √${f(s[kn] ** 2)} = ${f(s[kn])}`, true));
+          const [P1] = others(kn).sort((x2, y2) => s[x2] - s[y2]); cosAngle(P1.toUpperCase()); third();
+        } else { // SSA: caso ambiguo
+          const k2 = sides.find(x => x !== kn), K2 = k2.toUpperCase(), sn = s[k2] * Math.sin(s[Kn] * D) / s[kn];
+          steps.push(hd("teorema del seno (para el ángulo " + K2 + ")") + line("", `${fr(sen(it(K2)), it(k2))} = ${fr(sen(it(Kn)), it(kn))} → ${sen(it(K2))} = ${fr(it(k2) + " " + sen(it(Kn)), it(kn))} = ${fr(f(s[k2]) + " · " + sen(f(s[Kn]) + "°"), f(s[kn]))} = ${f(sn)}`));
+          if (sn > 1 + 1e-12) return { err: null, steps, none: `sen ${K2} saldría ${f(sn)}, mayor que 1: con esos datos no existe ningún triángulo.` };
+          const b1 = Math.asin(Math.min(1, sn)) / D, b2 = 180 - b1;
+          s[K2] = b1; steps.push(line("", `${it(K2)} = arcsen ${f(sn)} = ${f(b1)}°`, true));
+          if (b2 + s[Kn] < 180 - 1e-9 && Math.abs(b2 - b1) > 1e-9) { const s2 = { ...v, [K2]: b2 }; alt = solve(s2); alt.ambig = true; steps.push(line("", `ojo: también vale ${it(K2)} = 180° − ${f(b1)}° = ${f(b2)}°, porque ${f(b2)}° + ${f(s[Kn])}° < 180°. <b>Hay dos triángulos posibles</b> (caso ambiguo).`)); }
+          third(); const ref = kn; for (const k of ["a", "b", "c"]) if (s[k] == null) sineSide(k, ref);
+        }
+      } else return { err: "Con esos datos no sé resolverlo: pon tres datos con al menos un lado." };
+      const area = 0.5 * s.a * s.b * Math.sin(s.C * D);
+      steps.push(hd("área y perímetro") + line("área = ½" + it("ab") + " sen&#8196;" + it("C") + " =", `½ · ${f(s.a)} · ${f(s.b)} · sen ${f(s.C)}° = ${f(area)}`) + line("perímetro =", `${f(s.a)} + ${f(s.b)} + ${f(s.c)} = ${f(s.a + s.b + s.c)}`));
+      return { s, steps, alt, area };
+    }
+    const draw = (sols) => {
+      const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext("2d"); g.scale(dpr, dpr);
+      g.font = "12px IBM Plex Mono, Consolas, monospace";
+      const tris = sols.map(s => { const Ax = 0, Ay = 0, Bx = s.c, By = 0, Cx = s.b * Math.cos(s.A * D), Cy = s.b * Math.sin(s.A * D); return [[Ax, Ay], [Bx, By], [Cx, Cy], s]; });
+      if (!tris.length) { const p = [[W * 0.3, H - 30], [W * 0.75, H - 30], [W * 0.55, 30]]; g.strokeStyle = "#3a3a42"; g.setLineDash([5, 5]); g.beginPath(); p.forEach((q, i) => i ? g.lineTo(...q) : g.moveTo(...q)); g.closePath(); g.stroke(); g.setLineDash([]); g.fillStyle = "#8a8a92"; ["A", "B", "C"].forEach((n, i) => g.fillText(n, p[i][0] + (i === 0 ? -14 : i === 1 ? 6 : -4), p[i][1] + (i === 2 ? -8 : 14))); [["c", 0, 1], ["a", 1, 2], ["b", 0, 2]].forEach(([n, i, j]) => g.fillText(n, (p[i][0] + p[j][0]) / 2 + (n === "c" ? 0 : n === "a" ? 8 : -16), (p[i][1] + p[j][1]) / 2 + (n === "c" ? 16 : 0))); return; }
+      const xs = tris.flatMap(t => t.slice(0, 3).map(p => p[0])), ys = tris.flatMap(t => t.slice(0, 3).map(p => p[1]));
+      const x0 = Math.min(...xs), x1 = Math.max(...xs), y1 = Math.max(...ys), sc = Math.min((W - 120) / (x1 - x0 || 1), (H - 50) / (y1 || 1)), ox = (W - (x1 - x0) * sc) / 2 - x0 * sc, oy = H - 25;
+      const P = p => [ox + p[0] * sc, oy - p[1] * sc];
+      tris.forEach((t, ti) => {
+        const pts = t.slice(0, 3).map(P), s = t[3];
+        g.strokeStyle = ti ? "#62626a" : "#c9bfa6"; g.lineWidth = 1.6; g.setLineDash(ti ? [6, 5] : []); g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.closePath(); g.stroke(); g.setLineDash([]);
+        if (ti) { g.fillStyle = "#8a8a92"; g.fillText("B' (solución 2)", pts[1][0] - 20, pts[1][1] + 16); return; }
+        g.fillStyle = "#e6e4df"; g.fillText("A " + f(s.A) + "°", pts[0][0] - 20, pts[0][1] + 16); g.fillText("B " + f(s.B) + "°", pts[1][0] - 20, pts[1][1] + 16); g.fillText("C " + f(s.C) + "°", pts[2][0] - 20, pts[2][1] - 8);
+        g.fillStyle = "#8a8a92"; const mid = (i, j) => [(pts[i][0] + pts[j][0]) / 2, (pts[i][1] + pts[j][1]) / 2];
+        let q = mid(1, 2); g.fillText("a = " + f(s.a), q[0] + 8, q[1]); q = mid(0, 2); g.fillText("b = " + f(s.b), q[0] - 8 - g.measureText("b = " + f(s.b)).width, q[1]); q = mid(0, 1); g.fillText("c = " + f(s.c), q[0] - 20, q[1] - 6 < pts[0][1] - 4 ? q[1] - 6 : q[1] + 14);
+      });
+    };
+    const calc = () => {
+      const v = {}; $$("input[data-k]", el).forEach(i => { const s = i.value.trim().replace(",", "."); i.classList.remove("calc"); if (s !== "" && isFinite(+s)) v[i.dataset.k] = +s; });
+      const r = solve(v);
+      $$("input[data-k]", el).forEach(i => i.placeholder = "?");
+      if (r.err) { o.innerHTML = `<div class="sm">${r.err}</div>`; draw([]); return; }
+      if (r.none) { o.innerHTML = r.steps.join("") + line("", r.none, true); draw([]); return; }
+      let H = (r.alt ? hd("solución 1") : "") + r.steps.join("");
+      if (r.alt && !r.alt.err) H += `<div style="border-top:1px solid var(--line);margin-top:14px;padding-top:4px"></div>` + hd("solución 2 (el otro ángulo posible)") + r.alt.steps.join("");
+      o.innerHTML = H; K.forEach(k => { const i = $(`input[data-k=${k}]`, el); if (v[k] == null) { i.classList.add("calc"); i.placeholder = f(r.s[k]) + (r.alt && !r.alt.err && Math.abs(r.alt.s[k] - r.s[k]) > 1e-9 ? " / " + f(r.alt.s[k]) : ""); } });
+      draw([r.s, ...(r.alt && !r.alt.err ? [r.alt.s] : [])]);
+    };
+    el.oninput = calc; requestAnimationFrame(calc);
+  } },
   { id: "money", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
     if (/^(calculadora de )?(inter[eé]s compuesto|compound interest( calculator)?)$/.test(t)) return { k: "ci" };
