@@ -1188,35 +1188,39 @@ const NEWS = [
     ["Mapas", "Pestaña nueva con lugares de OpenStreetMap sobre un mapa oscuro: abierto o cerrado ahora, teléfono, web y cómo llegar. Busca «farmacias en Murcia» o «farmacias cerca de mí»."],
     ["Académico y Libros", "Artículos científicos con número de citas, PDF gratis cuando existe y botón para copiar la cita en APA. Y libros de Open Library, con préstamo digital o lectura gratis."],
     ["Noticias agrupadas", "La misma noticia contada por varios medios aparece junta en «Cobertura completa»."],
-    ["Verbos irregulares en inglés", "«pasado de buy», «past of go» o «verbos irregulares en inglés»: la tabla de los 155 más usados, con pronunciación y un modo «Ponme a prueba» para practicarlos. Funciona sin internet."],
-    ["Media ponderada y qué nota necesito", "«media ponderada 8 30% 6 50%» o «qué nota necesito para aprobar»: escribes cada nota con lo que vale y Limbo calcula la media y lo que te hace falta sacar en lo que queda para llegar a la nota que quieras."],
-    ["Conjugación de verbos", "Busca «conjugar tener» o «conjugación de ir»: todos los tiempos en indicativo, subjuntivo e imperativo, con las letras irregulares en color."],
     ["Más respuestas al momento", "Bolsa («acciones santander», «ibex 35»), amanecer y atardecer, festivos con los de tu comunidad y los puentes, IVA, letra del DNI, porcentajes («qué porcentaje es 30 de 120»), media y mediana de tus notas, mcd y mcm, factores primos, regla de tres, números romanos y binario."],
     ["Buscar dentro de una web desde la barra", "Escribe «youtube», «wiki», «rae», «amazon», «github»… y pulsa Tab: la barra pasa a buscar directamente en esa web. También vale con los atajos que crees en Ajustes. Retroceso o Esc para salir."],
     ["@pestañas, @historial, @marcadores, @subrayados, @notas", "Empieza la barra con @ para buscar solo en una de esas cosas, por ejemplo «@historial física», «@pestañas correo» o «@notas examen»."],
     ["Calculadora mientras escribes", "Escribe una operación en la barra o en la caja y el resultado sale ya en las sugerencias."],
     ["Tus propios atajos", "En Ajustes puedes crear atajos como «!pc https://www.pccomponentes.com/buscar/?query=%s» y luego buscar «!pc teclado»."],
   ]],
+  ["Mates, física, idiomas y economía", [
+    ["Derivadas, tangentes e integrales", "«derivada de 3x^2 + 2x − 5», «tangente a y = x^2 − 3x en x = 1», «normal a y = x^3 en x = 2», «integral de 0 a 2 de x^2»: resultado exacto, con fracciones y exponentes bien escritos, y cada paso en su línea (término a término, pendiente, punto, ecuación de la recta, regla de Barrow)."],
+    ["Ecuaciones paso a paso", "Las de primer y segundo grado se resuelven de forma exacta: a, b y c, el discriminante, la fórmula con los números puestos y las soluciones como fracciones o raíces simplificadas (por ejemplo (3 ± √5)/2), además del valor aproximado."],
+    ["Sistemas de ecuaciones", "«x + y = 5, x − y = 1» o una lineal con otra de segundo grado («y = x + 1, x^2 + y^2 = 25»): despeja, sustituye, simplifica y da todos los puntos de corte."],
+    ["Completar el cuadrado, factorizar, vértice e inecuaciones", "«completar el cuadrado x^2 + 6x + 5», «factorizar 6x^2 + x − 2», «vértice de y = −x^2 + 4x + 1», «x^2 − 5x + 6 > 0», «−3x + 1 ≥ 10»: cada paso en su línea, con fracciones exactas."],
+    ["Gráficas con puntos clave", "«graficar x^2 − 3x» (o varias separadas por comas) marca los cortes con los ejes, los máximos y mínimos y los cortes entre curvas; pasa el ratón por encima para ver sus coordenadas."],
+    ["Calculadora SUVAT", "Busca «suvat» o «ecuaciones de cinemática»: rellenas tres de s, u, v, a y t y te calcula las otras dos con las ecuaciones SUVAT, paso a paso y con la sustitución de cada una. El botón «a = −9,81» sirve para caídas y lanzamientos."],
+    ["Media ponderada y qué nota necesito", "«media ponderada 8 30% 6 50%» o «qué nota necesito para aprobar»: escribes cada nota con lo que vale y Limbo calcula la media y lo que te hace falta sacar en lo que queda para llegar a la nota que quieras."],
+    ["Elasticidades (Economics)", "Busca «elasticidad», «PED», «YED», «XED» o «PES»: pones los valores de antes y después y te da los porcentajes, la elasticidad paso a paso y qué significa (con los términos en inglés del examen)."],
+    ["Verbos irregulares en inglés", "«pasado de buy», «past of go» o «verbos irregulares en inglés»: la tabla de los 155 más usados, con pronunciación y un modo «Ponme a prueba» para practicarlos. Funciona sin internet."],
+    ["Conjugación de verbos", "Busca «conjugar tener» o «conjugación de ir»: todos los tiempos en indicativo, subjuntivo e imperativo, con las letras irregulares en color."],
+  ]],
   ["Leer y estudiar", [
     ["Tus palabras, resaltadas", "Al abrir un resultado, lo que buscaste queda marcado en la página. El lápiz de la barra salta de una coincidencia a otra."],
     ["Subrayar y repasar", "Selecciona texto en cualquier web, clic derecho → «Subrayar». Se queda marcado al volver, sale al buscar y en Subrayados puedes repasarlos como tarjetas: Limbo oculta una palabra clave y te los vuelve a preguntar más espaciados cuanto mejor te los sabes."],
     ["Resumir y Ponme a prueba", "En el modo lectura (F9), «Resumir» marca las frases más importantes y «Ponme a prueba» te hace preguntas con huecos sobre ellas, con el texto difuminado."],
     ["Copiar texto de imágenes", "Ctrl Mayús X y arrastra sobre cualquier cosa: una foto, un PDF escaneado, una diapositiva, un vídeo pausado. Limbo lee el texto y lo copia, y desde ahí puedes buscarlo o traducirlo. También con clic derecho en una imagen → «Copiar el texto de la imagen». Funciona en español e inglés y, tras la primera vez (descarga 9 MB), sin internet."],
-    ["Velocidad de los vídeos", "En cualquier web con vídeo (YouTube, clases grabadas, Moodle…), Ctrl Mayús . lo acelera y Ctrl Mayús , lo frena, de 0,25× a 4×. La pestaña recuerda la velocidad para los siguientes vídeos. También desde el botón de lo que suena."],
     ["Diccionario de inglés", "En webs en inglés, doble clic en una palabra → «Definir»: significado, pronunciación con audio, ejemplos y traducción."],
-    ["Derivadas, tangentes e integrales", "«derivada de 3x^2 + 2x − 5», «tangente a y = x^2 − 3x en x = 1», «normal a y = x^3 en x = 2», «integral de 0 a 2 de x^2»: resultado exacto, con fracciones y exponentes bien escritos, y cada paso en su línea (término a término, pendiente, punto, ecuación de la recta, regla de Barrow)."],
-    ["Ecuaciones paso a paso", "Las de primer y segundo grado se resuelven de forma exacta: a, b y c, el discriminante, la fórmula con los números puestos y las soluciones como fracciones o raíces simplificadas (por ejemplo (3 ± √5)/2), además del valor aproximado."],
-    ["Completar el cuadrado, factorizar, vértice e inecuaciones", "«completar el cuadrado x^2 + 6x + 5», «factorizar 6x^2 + x − 2», «vértice de y = −x^2 + 4x + 1», «x^2 − 5x + 6 > 0», «−3x + 1 ≥ 10»: cada paso en su línea, con fracciones exactas."],
-    ["Gráficas con puntos clave", "«graficar x^2 − 3x» (o varias separadas por comas) marca los cortes con los ejes, los máximos y mínimos y los cortes entre curvas; pasa el ratón por encima para ver sus coordenadas."],
-    ["Sistemas de ecuaciones", "«x + y = 5, x − y = 1» o una lineal con otra de segundo grado («y = x + 1, x^2 + y^2 = 25»): despeja, sustituye, simplifica y da todos los puntos de corte."],
-    ["Elasticidades (Economics)", "Busca «elasticidad», «PED», «YED», «XED» o «PES»: pones los valores de antes y después y te da los porcentajes, la elasticidad paso a paso y qué significa (con los términos en inglés del examen)."],
-    ["Calculadora SUVAT", "Busca «suvat» o «ecuaciones de cinemática»: rellenas tres de s, u, v, a y t y te calcula las otras dos con las ecuaciones SUVAT, paso a paso y con la sustitución de cada una. El botón «a = −9,81» sirve para caídas y lanzamientos."],
-    ["Seguir webs y canales", "Clic derecho en una web → «Seguir esta web»: periódicos, blogs y también canales de YouTube (sin cuenta). Lo nuevo aparece en la página de inicio, y todo junto en «Webs que sigo» (Ctrl K)."],
-    ["Panel lateral con notas", "Ctrl Mayús E (o el botón del panel, junto al menú) abre un panel a la derecha con tus notas, que se guardan solas. Selecciona texto en una web → clic derecho → «Añadir a mis notas» y se copia con la web de la que viene. Las notas se pueden copiar o guardar como .txt."],
-    ["Webs fijas en el panel", "Con el «+» del panel fijas la web que estás viendo (WhatsApp Web, Claude, Spotify, Classroom, un PDF…) y la tienes siempre al lado mientras navegas. El borde del panel se arrastra para hacerlo más ancho."],
-    ["Enlace a un texto concreto", "Selecciona una frase en cualquier web, clic derecho → «Copiar enlace a este texto». Quien lo abra irá directo a esa frase, marcada."],
+    ["Velocidad de los vídeos", "En cualquier web con vídeo (YouTube, clases grabadas, Moodle…), Ctrl Mayús . lo acelera y Ctrl Mayús , lo frena, de 0,25× a 4×. La pestaña recuerda la velocidad para los siguientes vídeos. También desde el botón de lo que suena."],
     ["Seguir leyendo", "Limbo recuerda por dónde ibas en los artículos largos y te ofrece volver a ese punto. Lo que dejaste a medias aparece en la página de inicio."],
     ["Leer sin conexión", "«Leer más tarde» guarda una copia limpia del artículo para leerlo aunque no haya internet."],
+    ["Enlace a un texto concreto", "Selecciona una frase en cualquier web, clic derecho → «Copiar enlace a este texto». Quien lo abra irá directo a esa frase, marcada."],
+  ]],
+  ["Organizarte", [
+    ["Panel lateral con notas", "Ctrl Mayús E (o el botón del panel, junto al menú) abre un panel a la derecha con tus notas, que se guardan solas. Selecciona texto en una web → clic derecho → «Añadir a mis notas» y se copia con la web de la que viene. Las notas se pueden copiar o guardar como .txt."],
+    ["Webs fijas en el panel", "Con el «+» del panel fijas la web que estás viendo (WhatsApp Web, Claude, Spotify, Classroom, un PDF…) y la tienes siempre al lado mientras navegas. El borde del panel se arrastra para hacerlo más ancho."],
+    ["Seguir webs y canales", "Clic derecho en una web → «Seguir esta web»: periódicos, blogs y también canales de YouTube (sin cuenta). Lo nuevo aparece en la página de inicio, y todo junto en «Webs que sigo» (Ctrl K)."],
     ["Buscar en todas las pestañas", "Ctrl K y escribe una frase: te dice en qué pestaña abierta aparece y te lleva a ella."],
     ["Historial por investigaciones", "El historial agrupa cada búsqueda con las páginas que abriste desde ella."],
   ]],
@@ -1235,7 +1239,8 @@ const NEWS = [
 ];
 async function pageNews() {
   document.title = "Novedades";
-  document.body.innerHTML = `<div class="page"><h1>novedades</h1><p class="lead">Lo que ha aprendido Limbo. Todo funciona solo, sin configurar nada; aquí tienes cómo sacarle partido.</p>${NEWS.map(([sec, items]) => `<div class="sec"><h2>${esc(sec)}</h2>${items.map(([t, d]) => `<div class="nw"><b>${esc(t)}</b><p>${esc(d)}</p></div>`).join("")}</div>`).join("")}</div>`;
+  document.body.innerHTML = `<div class="page"><h1>novedades</h1><p class="lead">Lo que ha aprendido Limbo. Todo funciona solo, sin configurar nada; aquí tienes cómo sacarle partido.</p><div class="nwidx">${NEWS.map(([sec], i) => `<a data-sec="${i}">${esc(sec)}</a>`).join("")}</div>${NEWS.map(([sec, items], i) => `<div class="sec" id="nws${i}"><h2>${esc(sec)}</h2>${items.map(([t, d]) => `<div class="nw"><b>${esc(t)}</b><p>${esc(d)}</p></div>`).join("")}</div>`).join("")}</div>`;
+  $$(".nwidx a").forEach(x => x.onclick = () => $("#nws" + x.dataset.sec).scrollIntoView({ behavior: "smooth", block: "start" }));
   if (API) API.set("settings", { newsSeen: NEWS_VER }).catch(() => {});
 }
 async function pageUsage() {
