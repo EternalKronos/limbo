@@ -65,6 +65,11 @@ const FN = { sqrt: Math.sqrt, sin: Math.sin, cos: Math.cos, tan: Math.tan, sen: 
 const CONST = { pi: Math.PI, e: Math.E, phi: (1 + Math.sqrt(5)) / 2, tau: 2 * Math.PI };
 function calc(expr) { return compile(expr)({}); }
 // polinomio en x con coeficientes racionales → [a_n, …, a_0] (o null si no lo es)
+function holReg(s) {
+  s = norm(String(s || "").split(",")[0]).replace(/\b(de|del|la|el|comunidad|region|provincia)\b/g, " ").replace(/\s+/g, " ").trim(); if (!s) return null;
+  const R = [["ES-AN", "Andalucía", "andalucía", "andalucia almeria cadiz cordoba granada huelva jaen malaga sevilla marbella jerez frontera"], ["ES-AR", "Aragón", "aragón", "aragon huesca teruel zaragoza"], ["ES-AS", "Asturias", "asturias", "asturias oviedo gijon aviles"], ["ES-IB", "Illes Balears", "baleares", "baleares islas baleares illes balears mallorca menorca ibiza palma"], ["ES-CN", "Canarias", "canarias", "canarias islas canarias las palmas tenerife santa cruz tenerife gran canaria lanzarote fuerteventura"], ["ES-CB", "Cantabria", "cantabria", "cantabria santander"], ["ES-CL", "Castilla y León", "castilla y león", "castilla y leon avila burgos leon palencia salamanca segovia soria valladolid zamora"], ["ES-CM", "Castilla-La Mancha", "castilla-la mancha", "castilla mancha albacete ciudad real cuenca guadalajara toledo"], ["ES-CT", "Cataluña", "cataluña", "cataluna catalunya barcelona girona gerona lleida lerida tarragona"], ["ES-VC", "Comunitat Valenciana", "valencia", "valenciana comunitat valenciana valencia alicante castellon elche benidorm"], ["ES-EX", "Extremadura", "extremadura", "extremadura badajoz caceres merida"], ["ES-GA", "Galicia", "galicia", "galicia a coruna coruna lugo ourense pontevedra vigo santiago compostela"], ["ES-MD", "Comunidad de Madrid", "madrid", "madrid alcala henares getafe mostoles"], ["ES-MC", "Región de Murcia", "murcia", "murcia cartagena lorca molina segura"], ["ES-NC", "Navarra", "navarra", "navarra pamplona"], ["ES-PV", "País Vasco", "país vasco", "pais vasco euskadi alava vitoria guipuzcoa gipuzkoa san sebastian donostia vizcaya bizkaia bilbao"], ["ES-RI", "La Rioja", "la rioja", "rioja logrono"], ["ES-CE", "Ceuta", "ceuta", "ceuta"], ["ES-ML", "Melilla", "melilla", "melilla"]];
+  return R.find(r => s.length > 2 && (" " + r[3] + " ").includes(" " + s + " ")) || null;
+}
 function polyParse(s) {
   s = String(s).replace(/\s+/g, "").replace(/\*/g, "").replace(/,/g, ".");
   if (!/x/.test(s) || /[^0-9x^+\-./()]/.test(s) || /[()]/.test(s)) return null;
@@ -2316,6 +2321,40 @@ const ANSWERS = [
     const W = 560, H = 120, xs = rows.map(r => r.y), vs = rows.map(r => r.v), lo = Math.min(0, ...vs), hi = Math.max(...vs), X = y => 10 + (y - xs[0]) / Math.max(1, xs[xs.length - 1] - xs[0]) * (W - 20), Y = v => H - 18 - (v - lo) / ((hi - lo) || 1) * (H - 30);
     const bars = rows.map(r => `<rect x="${X(r.y) - 9}" y="${Math.min(Y(r.v), Y(0))}" width="18" height="${Math.abs(Y(r.v) - Y(0)) || 1}" fill="${r === last ? "#c9bfa6" : r.v < 0 ? "#a9787d" : "#4a4a52"}"><title>${r.y}: ${big(r.v)}</title></rect>`).join("") + rows.filter((r, i) => i % 3 === 0 || r === last).map(r => `<text x="${X(r.y)}" y="${H - 4}" text-anchor="middle" font-size="10" fill="#62626a" font-family="IBM Plex Mono, monospace">${r.y}</text>`).join("");
     el.innerHTML = card(`economía · ${esc(m.name)} · ${esc(m.cn || last.c || m.iso)}`, `<div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><span style="font:600 40px var(--serif)">${big(last.v)}</span><span class="sm" style="margin:0">en ${last.y}${prev ? ` · el año anterior ${big(prev.v)}` : ""}</span></div><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;margin-top:8px">${bars}</svg><div class="sm" style="margin-top:4px">Dato anual del Banco Mundial (el último año disponible suele ir uno o dos años por detrás). Para el dato del mes, mira el INE o Eurostat.</div>`);
+  } },
+  { id: "holidays", test: q => {
+    const t = norm(q.trim().replace(/[¿?]/g, ""));
+    const m = t.match(/^(?:(?:los|las)\s+)?(?:(cuando es el |cual es el )?(proximo|siguiente) (festivo|puente)|(?:dias )?festivos|calendario laboral|puentes|public holidays|bank holidays)(?:\s+(?:de|en|del|in|of|para))?(?:\s+(?:la|el|the))?\s*(.*)$/);
+    if (!m) return null;
+    let rest = m[4] || ""; const y = (rest.match(/\b(20\d\d)\b/) || [])[1]; rest = rest.replace(/\b20\d\d\b/, "").replace(/\b(de|en|del|la|el|comunidad|region|provincia|ano|año|este|in|the)\b/g, " ").replace(/\s+/g, " ").trim();
+    const CO = { francia: "FR", france: "FR", portugal: "PT", alemania: "DE", germany: "DE", italia: "IT", italy: "IT", "reino unido": "GB", inglaterra: "GB", uk: "GB", "estados unidos": "US", eeuu: "US", usa: "US", irlanda: "IE", ireland: "IE", mexico: "MX", argentina: "AR", "paises bajos": "NL", holanda: "NL", belgica: "BE", suiza: "CH", austria: "AT", espana: "ES", spain: "ES" };
+    if (rest && !CO[rest] && !holReg(rest)) return null;
+    return { next: !!m[2], kind: m[3] || "festivo", y: y ? +y : null, cc: CO[rest] || "ES", reg: CO[rest] ? null : rest };
+  }, run: async (m, el) => {
+    const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    let reg = m.cc === "ES" ? holReg(m.reg || "") || holReg(SET.city || "") : null;
+    let y = m.y || now.getFullYear();
+    const get = async yy => (await net(`https://date.nager.at/api/v3/PublicHolidays/${yy}/${m.cc}`, { json: true })) || [];
+    let list = await get(y);
+    if (!Array.isArray(list) || !list.length) throw new Error("sin datos");
+    const pick = L => L.filter(h => h.global || (reg && (h.counties || []).includes(reg[0]))).map(h => { const [a, b, c] = h.date.split("-").map(Number); return { d: new Date(a, b - 1, c), n: h.localName, g: h.global }; }).sort((a, b) => a.d - b.d);
+    let H = pick(list);
+    if (!m.y && H.filter(h => h.d >= today).length <= 1) { try { const N = pick(await get(y + 1)); if (N.length) { H = H.concat(N); y++; } } catch {} }
+    const DW = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+    const bridge = d => ({ 1: "fin de semana largo", 5: "fin de semana largo", 2: "puente si coges el lunes", 4: "puente si coges el viernes", 0: "cae en domingo", 6: "cae en sábado" })[d.getDay()];
+    const fd = d => d.toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" }).replace(/\./g, "");
+    const nx = H.find(h => h.d >= today), days = nx ? Math.round((nx.d - today) / 864e5) : null;
+    const nxb = H.find(h => h.d >= today && [1, 2, 4, 5].includes(h.d.getDay()));
+    const CN = { FR: "Francia", PT: "Portugal", DE: "Alemania", IT: "Italia", GB: "Reino Unido", US: "Estados Unidos", IE: "Irlanda", MX: "México", AR: "Argentina", NL: "Países Bajos", BE: "Bélgica", CH: "Suiza", AT: "Austria" };
+    const where = m.cc === "ES" ? (reg ? reg[1] : "España (solo nacionales)") : CN[m.cc] || m.cc;
+    const top = nx ? `<div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><span style="font:600 30px var(--serif)">${esc(nx.n)}</span><span class="sm" style="margin:0">${DW[nx.d.getDay()]} ${nx.d.getDate()} de ${nx.d.toLocaleDateString("es-ES", { month: "long" })}${nx.d.getFullYear() !== now.getFullYear() ? " de " + nx.d.getFullYear() : ""} · ${days === 0 ? "es hoy" : days === 1 ? "mañana" : "faltan " + days + " días"}</span></div>${m.kind === "puente" && nxb && nxb !== nx ? `<div class="sm">Próximo puente o fin de semana largo: <b>${esc(nxb.n)}</b>, ${fd(nxb.d)} (${bridge(nxb.d)}).</div>` : nx && bridge(nx.d) && [1, 2, 4, 5].includes(nx.d.getDay()) ? `<div class="sm">${bridge(nx.d)[0].toUpperCase() + bridge(nx.d).slice(1)}.</div>` : ""}` : `<div class="sm">Ya han pasado todos los festivos de ${y}.</div>`;
+    const rows = H.filter(h => h.d.getFullYear() === y || h.d >= today).map(h => `<div class="hol${h.d < today ? " past" : ""}${h === nx ? " nx" : ""}"><span class="hd">${esc(fd(h.d))}</span><span class="hn">${esc(h.n)}</span><span class="hs">${[h.g ? (m.cc === "ES" ? "nacional" : "") : "regional", h.d >= today || [0, 6].includes(h.d.getDay()) ? bridge(h.d) : ""].filter(Boolean).join(" · ")}</span></div>`).join("");
+    const nN = H.filter(h => h.g && h.d.getFullYear() === y).length, nR = H.filter(h => !h.g && h.d.getFullYear() === y).length;
+    const qq = s => "#q=" + encodeURIComponent(s);
+    const base = "festivos " + (m.cc === "ES" ? (reg ? reg[2] : "") : (CN[m.cc] || "").toLowerCase());
+    el.innerHTML = card(`festivos · ${esc(where)} · ${y}`, `${top}<div class="hols">${rows}</div>
+      <div class="sm">${nN} nacionales${reg ? ` y ${nR} de ${esc(reg[1])}` : ""}${m.cc === "ES" ? ", más las dos fiestas locales de tu municipio, que no salen aquí. Si un festivo cae en domingo, algunas comunidades lo pasan al lunes: confírmalo en el boletín oficial." : "."}${m.cc === "ES" && !reg ? " Escribe «festivos Murcia» (o tu comunidad) para ver también los regionales." : ""}</div>
+      <div class="row"><a class="btn ghost" href="${qq(base.trim() + " " + (y - 1))}">‹ ${y - 1}</a><a class="btn ghost" href="${qq(base.trim() + " " + (y + 1))}">${y + 1} ›</a></div>`);
   } },
   { id: "money", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");

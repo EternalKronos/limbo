@@ -1349,6 +1349,7 @@ const NEWS = [
     ["Elasticidades (Economics)", "Busca «elasticidad», «PED», «YED», «XED» o «PES»: pones los valores de antes y después y te da los porcentajes, la elasticidad paso a paso y qué significa (con los términos en inglés del examen)."],
   ]],
   ["Otras respuestas útiles", [
+    ["Festivos y puentes", "«festivos 2027», «festivos Murcia», «próximo puente» o «calendario laboral Cataluña»: los festivos nacionales y los de tu comunidad (la toma de los ajustes si no la escribes), cuántos días faltan para el siguiente y cuáles hacen puente o fin de semana largo. También de otros países: «festivos Francia»."],
     ["Calorías y macros", "«calorías del plátano», «cuántas proteínas tiene un huevo», «pechuga de pollo calorías», «calories in oats»: kcal, proteínas, hidratos y grasas de 77 alimentos comunes, por 100 g o por la cantidad que escribas, con un botón para la ración típica. Valores medios de tablas públicas."],
     ["Vuelos", "Escribe el número de vuelo («IB3166», «vuelo FR1234») y te dice la aerolínea con enlaces directos a Flightradar24 y FlightAware para ver horario, retrasos y el avión en el mapa."],
     ["Frases estoicas", "«frase estoica», «frase de Séneca», «cita de Marco Aurelio» o «frase de Epicteto»: una cita con su fuente exacta (libro y capítulo), traducida del texto clásico, y un botón para otra."],
