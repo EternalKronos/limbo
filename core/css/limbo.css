@@ -407,3 +407,4 @@ mark.sum-hl{background:rgba(226,196,92,.16);color:inherit;border-bottom:1px soli
 .jh b{font-weight:500;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.jh svg{flex:none;width:14px;height:14px;color:var(--dim)}.jh span{font:11.5px var(--mono);color:var(--dim);white-space:nowrap}
 .jp{display:flex;gap:10px;align-items:center;padding:5px 4px 5px 22px;border-radius:8px;font-size:13.5px}.jp:hover{background:var(--hover)}.jp b{font-weight:400;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--txt)}.jp span{font:11.5px var(--mono);color:var(--dim)}
 .jmore{font:11.5px var(--mono);color:var(--dim);padding:4px 0 4px 22px}
+.sug .calcrow .eq{width:17px;text-align:center;font:600 15px var(--mono);color:var(--acc)}.sug .calcrow .t b{font:500 15px var(--mono);color:var(--txt)}

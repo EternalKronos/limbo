@@ -71,7 +71,7 @@ function attachSuggest(form, input, onPick) {
     close(); items = list; if (!list.length) return;
     box = document.createElement("div"); box.className = "sug";
     const hi = s => { const i = s.toLowerCase().indexOf(q.toLowerCase()); return i === 0 && q ? esc(s.slice(0, q.length)) + "<b>" + esc(s.slice(q.length)) + "</b>" : esc(s); };
-    box.innerHTML = list.map((s, i) => `<div data-i="${i}">${s.h ? ICON.clock : SVG_SEARCH}<span class="t">${hi(s.q)}</span>${s.h ? `<span class="x" data-del="${i}">quitar</span>` : ""}</div>`).join("");
+    box.innerHTML = list.map((s, i) => s.calc ? `<div data-i="${i}" class="calcrow"><span class="eq">=</span><span class="t"><b>${esc(s.calc)}</b></span><span class="x">calculadora</span></div>` : `<div data-i="${i}">${s.h ? ICON.clock : SVG_SEARCH}<span class="t">${hi(s.q)}</span>${s.h ? `<span class="x" data-del="${i}">quitar</span>` : ""}</div>`).join("");
     form.appendChild(box); form.classList.add("open");
     box.onmousedown = async e => {
       e.preventDefault();
@@ -86,8 +86,10 @@ function attachSuggest(form, input, onPick) {
     try { if (API && SET.history) hist = (await API.get("searches")).filter(s => !q || (s.toLowerCase().startsWith(q.toLowerCase()) && s !== q)).slice(0, q ? 3 : 6).map(s => ({ q: s, h: 1 })); } catch {}
     if (my !== seq) return;
     if (!q) { paint(hist, q); return; }
+    let cm = null; try { cm = typeof looksMath === "function" && looksMath(q); } catch {}
+    if (cm) hist = [{ q, calc: fmt(cm.v) }, ...hist];
     paint(hist, q);
-    if (!SET.suggest || /^[a-z]+:\/\//i.test(q)) return;
+    if (cm || !SET.suggest || /^[a-z]+:\/\//i.test(q)) return;
     try { const s = await suggest(q); if (my !== seq || document.activeElement !== input) return; paint([...hist, ...s.filter(x => !hist.some(h => h.q === x) && x !== q).map(x => ({ q: x }))].slice(0, 9), q); } catch {}
   };
   input.addEventListener("input", () => { form.classList.toggle("has", !!input.value); clearTimeout(tm); tm = setTimeout(load, 110); });

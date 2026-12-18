@@ -189,6 +189,7 @@ const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAl
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 if (L.platform === "darwin") document.body.classList.add("mac");
 const I = {
+  calc: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/></svg>',
   search: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
   clock: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
   star: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>',
@@ -537,6 +538,21 @@ function go(text, t = active) {
   t.wv.focus(); syncNav(); closeSugg();
 }
 
+/* calculadora rápida para la barra: + − × ÷ ^ %, paréntesis y decimales con coma (sin eval) */
+function quickCalc(src) {
+  let s = src.replace(/^(calcula|cu[aá]nto es)\s+/i, "").replace(/×/g, "*").replace(/÷/g, "/").replace(/\s+/g, "");
+  if (!/^[\d.,+\-*/^%()]+$/.test(s) || !/\d/.test(s) || !/[+\-*/^%]/.test(s.replace(/^-/, "")) || /^\d{1,2}\/\d{1,2}\/\d{2,4}$/.test(s)) return null;
+  s = s.replace(/(\d),(\d)/g, "$1.$2").replace(/^(\d+(?:\.\d+)?)([+-])(\d+(?:\.\d+)?)%$/, "$1$2($1*$3/100)");
+  let i = 0;
+  const num = () => { const m = /^\d+(\.\d+)?|^\.\d+/.exec(s.slice(i)); if (!m) throw 0; i += m[0].length; return parseFloat(m[0]); };
+  const atom = () => { if (s[i] === "-") { i++; return -atom(); } if (s[i] === "+") { i++; return atom(); } if (s[i] === "(") { i++; const v = add(); if (s[i] !== ")") throw 0; i++; return post(v); } return post(num()); };
+  const post = v => { if (s[i] === "%" && !/[\d(]/.test(s[i + 1] || "")) { i++; return v / 100; } return v; };
+  const pow = () => { const b = atom(); if (s[i] === "^") { i++; return Math.pow(b, pow()); } return b; };
+  const mul = () => { let v = pow(); while (s[i] === "*" || s[i] === "/" || s[i] === "%") { const o = s[i++]; const r = pow(); v = o === "*" ? v * r : o === "/" ? v / r : v % r; } return v; };
+  const add = () => { let v = mul(); while (s[i] === "+" || s[i] === "-") { const o = s[i++]; const r = mul(); v = o === "+" ? v + r : v - r; } return v; };
+  try { const v = add(); if (i !== s.length || !isFinite(v)) return null; return Number(v.toPrecision(12)).toLocaleString("es-ES", { maximumFractionDigits: 10 }); } catch { return null; }
+}
+
 /* sugerencias: pestañas abiertas, marcadores, historial y búsquedas */
 let sIdx = -1, sItems = [], sSeq = 0, sTm;
 function closeSugg() { $("#sugg").classList.remove("on"); $("#addr").classList.remove("open"); sIdx = -1; sItems = []; }
@@ -544,6 +560,8 @@ async function loadSugg() {
   const q = $("#url").value.trim(), my = ++sSeq;
   if (!q) { closeSugg(); return; }
   const n = q.toLowerCase(), out = [];
+  const qc = quickCalc(q);
+  if (qc != null) out.push({ k: "calc", t: "= " + qc, u: "copiar resultado", act: () => { L.copy(qc.replace(/\./g, "")); toast("Resultado copiado: " + qc); } });
   out.push(looksUrl(q) && !/\s/.test(q) ? { k: "go", t: q, u: "", act: () => go(q) } : { k: "search", t: q, u: "buscar con limbo", act: () => go(q) });
   tabs.filter(x => x !== active && ((x.title || "").toLowerCase().includes(n) || (x.url || "").toLowerCase().includes(n))).slice(0, 2).forEach(x => out.push({ k: "tab", t: x.title || x.url, u: "cambiar a esta pestaña", img: favURL(x.url), act: () => select(x) }));
   BM.filter(b => (b.title || "").toLowerCase().includes(n) || b.url.toLowerCase().includes(n)).slice(0, 2).forEach(b => out.push({ k: "star", t: b.title || b.url, u: b.url.replace(/^https?:\/\/(www\.)?/, ""), img: favURL(b.url), act: () => go(b.url) }));
@@ -557,7 +575,7 @@ async function loadSugg() {
     } catch {}
   }
   paintSugg(out);
-  if (S.suggest === false || /^[a-z]+:\/\//i.test(q) || active.incog) return;
+  if (qc != null || S.suggest === false || /^[a-z]+:\/\//i.test(q) || active.incog) return;
   try {
     const r = await L.fetch("https://api.bing.com/osjson.aspx?query=" + encodeURIComponent(q) + "&market=es-ES");
     if (my !== sSeq || document.activeElement !== $("#url")) return;
@@ -570,7 +588,7 @@ async function loadSugg() {
 function paintSugg(list) {
   sItems = list; sIdx = -1;
   const box = $("#sugg");
-  box.innerHTML = list.map((o, i) => `<div data-i="${i}">${o.img ? `<img src="${esc(o.img)}" onerror="this.outerHTML='${o.k === "star" ? "★" : "·"}'">` : o.k === "go" ? I.go : o.k === "tab" ? I.tab : o.k === "hist" ? I.clock : I.search}<span class="t">${esc(o.t)}</span><span class="u">${esc(o.u)}</span>${o.k === "tab" ? `<span class="k">pestaña</span>` : o.k === "star" ? `<span class="k">marcador</span>` : ""}</div>`).join("");
+  box.innerHTML = list.map((o, i) => `<div data-i="${i}">${o.img ? `<img src="${esc(o.img)}" onerror="this.outerHTML='${o.k === "star" ? "★" : "·"}'">` : o.k === "calc" ? I.calc : o.k === "go" ? I.go : o.k === "tab" ? I.tab : o.k === "hist" ? I.clock : I.search}<span class="t">${esc(o.t)}</span><span class="u">${esc(o.u)}</span>${o.k === "tab" ? `<span class="k">pestaña</span>` : o.k === "star" ? `<span class="k">marcador</span>` : ""}</div>`).join("");
   box.classList.toggle("on", list.length > 0); $("#addr").classList.toggle("open", list.length > 0);
 }
 $("#sugg").addEventListener("mousedown", e => { e.preventDefault(); const d = e.target.closest("[data-i]"); if (d) { const o = sItems[+d.dataset.i]; closeSugg(); o.act(); } });
