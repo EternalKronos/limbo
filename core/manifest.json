@@ -1,5 +1,5 @@
 {
-  "version": "1.87.0",
+  "version": "1.88.0",
   "minEngine": "1.0.0",
   "engine": {
     "version": "1.0.0",
@@ -7,7 +7,7 @@
     "sha256": "6c16ca8bfb5964711ecf3c49e3bd0a73eb0c53e5d1a76db5bbd4d25fa50121b3"
   },
   "files": {
-    "css/limbo.css": "26bed4e7482976538635b3e16fdb9e9f43a04f2733225e9fb152a45629ccdd5e",
+    "css/limbo.css": "94a0dc37dd6f6da8c7d0412510c067f5921c5234c6f71a080d43e70e5f3dfd5b",
     "fonts/ibm-plex-mono-latin-400-normal.woff2": "7ced53420784c93cecccb7c27237594f0e41e5a7990581565f0aef8eda9e9d2f",
     "fonts/ibm-plex-mono-latin-500-normal.woff2": "6e618344335cc436ffd25deba4f4cb5a60ca6c3a4832e67f236ca43922f74eea",
     "fonts/ibm-plex-sans-latin-400-normal.woff2": "3b646991d30055a93a4ecc499713d4347953a74a947ecab435ab72070cbdab0e",
@@ -17,12 +17,13 @@
     "fonts/source-serif-4-latin-400-normal.woff2": "02194deb92d3975dd30e11a3824a1f1db32b48c93654e60560cb81ce8e7b5f95",
     "fonts/source-serif-4-latin-600-normal.woff2": "f2b7e1cf1d277b7608231868135648f8ad8e2b58d8e97ca088bee15dc357bee7",
     "fonts.css": "fbc432c5e9589bb049f8e671d75e4793cea7c2c1e83141bc45aa905e6cd97fab",
-    "home.html": "1ea969ddd8e2e3fe13080241638416ab19455ca78e51309e331698280432830a",
+    "home.html": "3249d33e33e66c74bf7f644c18d0804cc442d3d7a8c1baac57abbadc5ccd0570",
     "icon.png": "0962d9e002291f2ffd36d3e7a3d57e1e8b32123987c021d1af7ab107630f7a89",
-    "js/answers.js": "e6801d27dc2c5b3e1386e3574bc4044d8bdc903d0994166e4213e65dcf838859",
-    "js/app.js": "7717817788ceb07c892b20b5538209e664ca10da6f1fd5918befef2f6697b8f2",
+    "js/answers.js": "6f1203c7eecd7d1eadb69602df3b9bf5c076927daf9aa6ec5654816910c3fa85",
+    "js/app.js": "25ead767bd6a2c91eb02a3c5328dd19667778006efd257f4fdc1f49497a49e83",
     "js/cas.js": "bb9755cac4cf377177e237dfc2eefc8550f7b4febb8fe6583210550e9b9a4f6e",
     "js/complex.js": "1a222654e8319e8efd5c93fe6c72f3256b52447746f93ca51694d6438912b91d",
+    "js/econ.js": "dfeb174a8ef776ad78994feacda5f36477ee9d75320c427b7fb18f6bf2a080e6",
     "js/figuras.js": "83667155661f887a35528764ad8ffea0115fdb32f9490c0b78f53b0b47dff53b",
     "js/formulas.js": "34abe04984a8c01bda7e77751fea15a558e42aac3315cc9158d035253453d188",
     "js/metrica.js": "5465629055e8eaf4bc84e6718379e55de5ae8756955bf513790c3dbeff07c296",
