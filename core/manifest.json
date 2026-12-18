@@ -1,5 +1,5 @@
 {
-  "version": "1.76.0",
+  "version": "1.77.0",
   "minEngine": "1.0.0",
   "engine": {
     "version": "1.0.0",
@@ -17,11 +17,12 @@
     "fonts/source-serif-4-latin-400-normal.woff2": "02194deb92d3975dd30e11a3824a1f1db32b48c93654e60560cb81ce8e7b5f95",
     "fonts/source-serif-4-latin-600-normal.woff2": "f2b7e1cf1d277b7608231868135648f8ad8e2b58d8e97ca088bee15dc357bee7",
     "fonts.css": "fbc432c5e9589bb049f8e671d75e4793cea7c2c1e83141bc45aa905e6cd97fab",
-    "home.html": "3047a778199b49d9b8ce5b7a1c08710a8c47cdede597cf7294ce60be749e662a",
+    "home.html": "f5f1bfa27fed5dbf027768a1fc0403c9a0f7452c2df2226a051043454565b145",
     "icon.png": "0962d9e002291f2ffd36d3e7a3d57e1e8b32123987c021d1af7ab107630f7a89",
-    "js/answers.js": "04ceb261ba356da8e42daa8a3530b9fe63e06ff629e0bec19db5ba1aa0314536",
-    "js/app.js": "8ee68583d6a93eebf8e83c67ed97c1015212dc70fc9f85e9a9adb9c013da46af",
+    "js/answers.js": "f71b57697d31a0f03f265dd0d3b33b98252135520ca8cccd6e31e7c6e66299d5",
+    "js/app.js": "59832c7b6999718cf146043670c13f2263e88571f6e5ba0a00bdc78fe49000c2",
     "js/cas.js": "bb9755cac4cf377177e237dfc2eefc8550f7b4febb8fe6583210550e9b9a4f6e",
+    "js/metrica.js": "afa4572f3596c4e80f2a994c699a6874ddaebaa3e6024e3b6672a8344f3fd7c3",
     "js/sources.js": "3d1000729bc01dd39511165ddd064ababcad29fde10a7a11487f68fb0c56e3e5",
     "js/util.js": "0ff4fa18d26d16cf454d6bc942af4c015d3a467d716beb28ed9c50e0a7b185b5",
     "main.js": "45d6193405c36d2912bba91112e49e268896a8be3dcfa366b98fbc15d581f6a3",

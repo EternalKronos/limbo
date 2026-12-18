@@ -1108,6 +1108,34 @@ const ANSWERS = [
     el.addEventListener("click", e => { const b = e.target.closest("[data-mode]"); if (!b) return; $$("input[data-k]", el).forEach(i => vals[i.dataset.k] = i.value); mode = b.dataset.mode; fields(); calc(); });
     el.oninput = calc; fields(); requestAnimationFrame(calc);
   } },
+  { id: "silabas", test: q => { const t = q.trim().replace(/^¿|\?$/g, ""); const x = t.match(/^(?:separar|dividir|separa|divide)(?: en)? s[ií]labas(?: la palabra| las palabras)?:?\s+(.+)$/i) || t.match(/^(?:s[ií]labas|separaci[oó]n sil[aá]bica|divisi[oó]n sil[aá]bica) de(?: la palabra)?:?\s+(.+)$/i) || t.match(/^(.+?)\s+(?:en|por) s[ií]labas$/i) || t.match(/^(?:es )?(.+?) (?:es )?(?:aguda|llana|grave|esdr[uú]jula)(?: o (?:aguda|llana|grave|esdr[uú]jula))*$/i); if (!x) return null; const w = x[1].trim().replace(/^[«"']+|[»"']+$/g, ""); return /^[a-záéíóúüñ]+( [a-záéíóúüñ]+){0,5}$/i.test(w) ? { w } : null; }, run: (m, el) => {
+    const M = window.METRICA, ws = m.w.toLowerCase().split(" ");
+    el.innerHTML = card("lengua · separación en sílabas", ws.map(w => { const x = M.word(w);
+      return `<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div style="font:400 30px var(--serif);letter-spacing:.02em">${x.sy.map((s, i) => i === x.si ? `<b style="color:var(--acc);font-weight:600">${esc(s)}</b>` : esc(s)).join('<span style="color:var(--dim)">-</span>')}</div>
+        <div class="sm" style="margin-top:4px">${x.sy.length} ${x.sy.length === 1 ? "sílaba" : "sílabas"} · tónica: <b>${esc(x.sy[x.si])}</b> · ${x.type} · ${esc(M.tildeRule(w))}</div></div>`; }).join("") + `<div class="sm" style="margin-top:8px">Para medir versos (sinalefas, acento final, rima y estrofa), busca «métrica» y pega el poema.</div>`);
+  } },
+  { id: "metrica", test: q => { const x = q.trim().match(/^(?:m[eé]trica|medir (?:un |el |los )?(?:versos?|poemas?|estrofas?)|contar (?:las )?s[ií]labas(?: m[eé]tricas)?(?: de (?:un|este) (?:verso|poema))?|an[aá]lisis m[eé]trico|analizar (?:la )?m[eé]trica|escansi[oó]n|cu[aá]ntas s[ií]labas tiene (?:el verso|este verso))(?:\s*(?:de|del poema|:)?\s+([\s\S]+))?$/i); return x ? { text: (x[1] || "").trim() } : null; }, run: (m, el) => {
+    const M = window.METRICA;
+    const init = m.text.replace(/\s+\/\s*/g, "\n");
+    el.innerHTML = card("lengua · métrica y rima", `<textarea class="mtx" rows="${Math.min(14, Math.max(4, init.split("\n").length + 1))}" spellcheck="false" placeholder="Pega aquí el poema, un verso por línea (o separados por /)" style="width:100%;resize:vertical;border-radius:10px;border:1px solid var(--line2);background:var(--bg);color:var(--txt);padding:10px 12px;outline:0;font:16px/1.55 var(--serif)">${esc(init)}</textarea><div class="mto" style="margin-top:12px"></div>
+      <div class="sm" style="margin-top:10px">Cuenta con sinalefas (‿) y con la ley del acento final: +1 si el verso acaba en palabra aguda, −1 si acaba en esdrújula. Las licencias (hiato, diéresis, sinéresis) dependen de cómo se lea: cuando un verso no encaja con el resto, te dice cuál lo haría encajar. Minúsculas en la rima para arte menor (hasta 8 sílabas) y mayúsculas para arte mayor.</div>`);
+    const ta = $(".mtx", el), out = $(".mto", el);
+    const run = () => {
+      const t = ta.value.trim(); if (!t) { out.innerHTML = `<div class="sm">Pega uno o varios versos para medirlos.</div>`; return; }
+      const p = M.poem(ta.value); if (!p.verses.length) { out.innerHTML = ""; return; }
+      const ms = p.verses.map(v => v.fix), same = ms.every(x => x === ms[0]);
+      const nm = k => M.NAMES[k] || k + " sílabas";
+      const head = [same ? (p.verses.length > 1 ? nm(ms[0]).replace(/o$/, "os") : nm(ms[0])) + ` (arte ${ms[0] >= 9 ? "mayor" : "menor"})` : "versos de " + [...new Set(ms)].sort((a, b) => a - b).join(", ").replace(/, (\d+)$/, " y $1") + " sílabas", p.kinds.length ? "rima " + p.kinds.join(" y ") : p.verses.length > 1 ? "sin rima" : "", p.verses.length > 1 ? p.pattern : "", p.stanza].filter(Boolean);
+      out.innerHTML = `<div style="font:400 19px var(--serif);margin-bottom:10px">${head.map(esc).join(" · ")}</div>` + `<table class="fst mtt" style="width:100%"><tr><th>sílabas</th><th>verso</th><th>cuenta</th><th>rima</th></tr>${p.verses.map(v => {
+        const parts = v.shown.split(/(‿| )/), lastW = v.last, lw = parts.length - 1;
+        // marca la sílaba tónica de la última palabra
+        const ls = parts[lw].split("·"); ls[lastW.si] = `<b style="color:var(--acc)">${esc(ls[lastW.si])}</b>`;
+        const shown = parts.slice(0, lw).map(x => x === "‿" ? '<span style="color:var(--acc)">‿</span>' : x === " " ? " " : esc(x).replace(/·/g, '<span style="color:var(--dim)">·</span>')).join("") + ls.map((s, i) => i === lastW.si ? s : esc(s)).join('<span style="color:var(--dim)">·</span>');
+        return `<tr><td style="font:600 20px var(--serif);text-align:center">${v.metric}${v.note ? `<div style="font:11px var(--mono);color:var(--acc)">→ ${v.fix}</div>` : ""}</td><td><div style="font:15.5px/1.5 var(--serif)">${shown}</div>${v.note ? `<div class="sm" style="margin:2px 0 0">${esc(v.note)}</div>` : ""}</td><td class="sm" style="white-space:nowrap;font-family:var(--mono)">${v.phon}${v.fin > 0 ? " + 1" : v.fin < 0 ? " − 1" : ""}<br><span style="font-size:11px">${v.last.type === "monosílaba" ? "aguda (monosílaba)" : v.last.type}</span></td><td style="font:600 16px var(--mono);text-align:center" title="${esc(v.kind ? "rima " + v.kind + " en -" + v.rcons : "")}">${v.rh}</td></tr>`; }).join("")}</table>`;
+    };
+    const grow = () => { ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight + 2, 420) + "px"; };
+    ta.oninput = () => { grow(); run(); }; run(); requestAnimationFrame(grow); if (!m.text) setTimeout(() => ta.focus(), 50);
+  } },
   { id: "money", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
     if (/^(calculadora de )?(inter[eé]s compuesto|compound interest( calculator)?)$/.test(t)) return { k: "ci" };
