@@ -41,6 +41,7 @@ const DEFAULTS = {
     autoDark: false,          // oscurecer todas las webs claras
     autoPip: false,           // al cambiar de pestaña, el vídeo que suena sigue en una ventanita
     lookup: true,             // diccionario al hacer doble clic en webs en inglés
+    safeBrowsing: true,       // avisar antes de abrir webs de suplantación o virus conocidas
     askDownload: false,       // preguntar dónde guardar cada descarga
     ytAds: true,              // saltar los anuncios de YouTube
     usage: true,              // contar el tiempo que pasas en cada web (solo en este ordenador)
@@ -384,6 +385,26 @@ async function loadAdList() {
     adHosts = new Set([...BUILTIN_ADS, ...list]);
   } catch {}
 }
+// Webs de suplantación (phishing) y de virus conocidas: listas públicas que se renuevan cada día
+const DANGER_FILE = path.join(app.getPath("userData"), "danger-hosts.txt");
+let dangerHosts = new Set(); const dangerOK = new Set();   // las que el usuario decide abrir igualmente (solo esta sesión)
+async function loadDangerList() {
+  try {
+    const st = fs.existsSync(DANGER_FILE) ? fs.statSync(DANGER_FILE) : null;
+    if (!st || Date.now() - st.mtimeMs > 864e5) {
+      const parts = await Promise.all(["https://malware-filter.gitlab.io/malware-filter/phishing-filter-hosts.txt", "https://malware-filter.gitlab.io/malware-filter/urlhaus-filter-hosts.txt"]
+        .map(u => rawFetch(u, { timeout: 30000 }).then(r => r.status === 200 ? r.text : "").catch(() => "")));
+      const txt = parts.join("\n"); if (txt.length > 10000) fs.writeFileSync(DANGER_FILE, txt);
+    }
+    dangerHosts = new Set(fs.readFileSync(DANGER_FILE, "utf8").split(/\r?\n/).map(s => s.replace(/^0\.0\.0\.0\s+/, "").trim()).filter(s => s && !s.startsWith("#") && s.includes(".")));
+  } catch {}
+}
+function isDanger(host) {
+  if (!host || dangerOK.has(host)) return false;
+  for (let h = host; h.includes("."); h = h.slice(h.indexOf(".") + 1)) if (dangerHosts.has(h)) return true;
+  return false;
+}
+ipcMain.on("limbo:danger-ok", (e, host) => { if (isInternal(e) && typeof host === "string") dangerOK.add(host); });
 function isAd(host) {
   for (let h = host; h.includes("."); h = h.slice(h.indexOf(".") + 1)) if (adHosts.has(h)) return true;
   return false;
@@ -400,6 +421,7 @@ function cleanURL(u) {
 function attachAdblock(ses) {
   ses.webRequest.onBeforeRequest({ urls: ["http://*/*", "https://*/*"] }, (d, cb) => {
     if (d.resourceType === "mainFrame") {
+      if (DB.settings.safeBrowsing !== false && dangerHosts.size) { let h = ""; try { h = new URL(d.url).hostname; } catch {} if (isDanger(h)) { send("danger-block", d.webContentsId, d.url); return cb({ cancel: true }); } }
       if (DB.focus && DB.focus.until > Date.now()) {
         let h = ""; try { h = new URL(d.url).hostname; } catch {}
         if ((DB.settings.focusSites || []).some(s => h === s || h.endsWith("." + s))) { send("focus-block", d.webContentsId, d.url); return cb({ cancel: true }); }
@@ -740,6 +762,7 @@ app.whenReady().then(() => {
   }
   applySettings();
   loadAdList();
+  loadDangerList(); setInterval(loadDangerList, 6 * 3600e3);
   createWindow();
 });
 

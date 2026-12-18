@@ -24,6 +24,7 @@ if (location.protocol === "file:") {
     copy: text => ipcRenderer.send("limbo:copy", String(text)),
     watchCheck: url => ipcRenderer.invoke("limbo:watch-check", url),
     defaultBrowser: () => ipcRenderer.invoke("limbo:default-browser"),
+    dangerOK: host => ipcRenderer.send("limbo:danger-ok", host),
     pwList: () => ipcRenderer.invoke("limbo:pw-list"),
     pwReveal: (origin, user) => ipcRenderer.invoke("limbo:pw-reveal", origin, user),
     pwDel: (origin, user) => ipcRenderer.invoke("limbo:pw-del", origin, user),

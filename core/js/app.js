@@ -60,6 +60,7 @@ function route() {
   if (["ajustes", "historial", "marcadores", "descargas", "subrayados", "vigiladas", "novedades", "tiempo", "siguiendo"].includes(page.split("/")[0])) return renderPage(page.split("/")[0]);
   if (p.get("lector") || p.get("id")) return renderReader(p.get("id"), p.get("u"));
   if (p.has("foco")) return renderFocus(p.get("foco"));
+  if (p.has("peligro")) return renderDanger(p.get("peligro"));
   const q = p.get("q");
   if (!q) return renderStart();
   const bw = q.trim().split(/\s+/), bang = bw.find(w => EXT[w.toLowerCase()]);
@@ -929,6 +930,17 @@ function readAloud(art, btn, rate) {
 /* =========================================================
    Modo foco: página que aparece al intentar abrir una web que distrae
    ========================================================= */
+function renderDanger(url) {
+  document.title = "Web peligrosa";
+  let h = ""; try { h = new URL(url).hostname; } catch {}
+  document.body.innerHTML = `<div id="start"><div class="dangerbox"><div class="dgi">!</div><h1>Esta web parece peligrosa</h1>
+    <p><b>${esc(h)}</b> aparece en las listas públicas de webs que suplantan a otras para robar contraseñas o datos de pago, o que reparten virus. Limbo no la ha abierto.</p>
+    <p class="dim">Si te ha llegado por un mensaje, un correo o un anuncio, lo más seguro es no entrar.</p>
+    <div class="row" style="justify-content:center;margin-top:20px;gap:8px"><button class="btn" id="dgb">Volver a un sitio seguro</button><button class="btn ghost" id="dgc">Entrar igualmente</button></div></div></div>`;
+  $("#dgb").onclick = () => { if (history.length > 1) history.back(); else location.hash = ""; };
+  $("#dgc").onclick = () => { if (!confirmOnce()) return; if (API && API.dangerOK) API.dangerOK(h); location.href = url; };
+  let armed = false; function confirmOnce() { if (armed) return true; armed = true; $("#dgc").textContent = "Pulsa otra vez para entrar (no recomendado)"; return false; }
+}
 async function renderFocus(url) {
   document.title = "Modo foco";
   const f = API ? await API.get("focus") : { until: 0 };
@@ -1003,6 +1015,7 @@ async function pageSettings() {
       ${sw("ytAds", "Saltar los anuncios de YouTube", "Silencia y acelera los anuncios de los vídeos y pulsa «Saltar» en cuanto aparece.")}
       ${sw("sponsorBlock", "Saltar patrocinios en los vídeos", "Usa SponsorBlock, una base de datos hecha por usuarios, para saltar los trozos de patrocinio y autopromoción de los vídeos de YouTube.")}
       ${sw("cleanLinks", "Limpiar enlaces de rastreo", "Quita de las direcciones los parámetros que sirven para seguirte (utm, fbclid, gclid…).")}
+      ${sw("safeBrowsing", "Avisar de webs peligrosas", "Antes de abrir una web conocida por suplantar a otras (phishing) o por repartir virus, Limbo avisa. Las listas son públicas y se renuevan cada día.")}
       ${sw("cookieReject", "Rechazar avisos de cookies", "Cuando una web pregunta por cookies, Limbo pulsa «Rechazar» por ti si puede.")}
       ${sw("gpc", "Pedir que no vendan tus datos", "Envía la señal Global Privacy Control a todas las webs.")}
     </div>
@@ -1273,6 +1286,7 @@ const NEWS = [
     ["Navegador predeterminado", "En Ajustes → Navegación, «Usar Limbo» lo registra en Windows para que los enlaces de otros programas se abran aquí (Windows te pide confirmarlo). También puedes abrir un PDF o una página con clic derecho → Abrir con → Limbo."],
     ["Abrir archivos del ordenador", "Ctrl O abre PDFs, imágenes, vídeos o páginas guardadas de tu ordenador en una pestaña (puedes elegir varios a la vez)."],
     ["Detalles de navegador", "Abrir la página en el móvil con un código QR (clic derecho), elegir la voz de «Escuchar» en el modo lectura, zoom recordado por web, visor de JSON, descargas directas a tu carpeta, los inicios de sesión con Google y similares funcionan en su ventanita, y los enlaces de correo, Spotify o Zoom piden confirmación antes de abrir el programa. Ctrl + rueda hace zoom, los botones laterales del ratón van atrás y adelante, y clic derecho en la barra → «Pegar e ir»."],
+    ["Aviso de webs peligrosas", "Antes de abrir una web conocida por suplantar a bancos, tiendas o servicios (phishing) o por repartir virus, Limbo la para y avisa. Usa listas públicas que se renuevan cada día; se puede desactivar en Ajustes."],
     ["Lo que no puede reproducir", "Netflix, Spotify web, Disney+ y otras plataformas usan vídeo o música protegidos (DRM) que solo funcionan en navegadores con licencia. Limbo lo detecta y te ofrece abrir esa web en tu otro navegador con un clic."],
   ]],
 ];

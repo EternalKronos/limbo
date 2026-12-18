@@ -1414,6 +1414,7 @@ L.on("auth-ask", p => {
 });
 L.on("watch-changed", w => toast("Ha cambiado: " + (w.title || "una página vigilada").slice(0, 50), "Ver", () => openInternal("vigiladas")));
 L.on("perm-done", id => { const el = $(`#perm [data-id="${id}"]`); if (el) el.remove(); });
+L.on("danger-block", (wcid, url) => { const t = tabs.find(x => x.wcid === wcid) || active; go(HOME + "#" + new URLSearchParams({ peligro: url }).toString(), t); });
 L.on("focus-block", (wcid, url) => { const t = tabs.find(x => x.wcid === wcid) || active; go(HOME + "#" + new URLSearchParams({ foco: url }).toString(), t); });
 let FOCUS = { until: 0 };
 async function paintFocus() { try { FOCUS = await L.get("focus"); } catch {} const left = FOCUS.until - Date.now(), el = $("#focus"); if (left > 0) { el.classList.add("on"); el.querySelector("span").textContent = "foco " + Math.floor(left / 60e3) + ":" + String(Math.floor(left % 60e3 / 1e3)).padStart(2, "0"); } else el.classList.remove("on"); }
