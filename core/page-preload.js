@@ -158,3 +158,29 @@ if (/(^|\.)youtube\.com$/.test(location.hostname)) {
     }, 350);
   }
 }
+
+// Velocidad de los vídeos (Ctrl Mayús . / Ctrl Mayús ,): vale para cualquier web y se mantiene en la pestaña
+if (/^https?:$/.test(location.protocol)) {
+  let host = null;
+  const KEY = "limbo-rate";
+  const want = () => { try { return +sessionStorage.getItem(KEY) || 0; } catch { return 0; } };
+  const adOn = () => { const p = document.querySelector("#movie_player, .html5-video-player"); return !!(p && p.classList.contains("ad-showing")); };
+  const fmtR = r => String(Math.round(r * 100) / 100).replace(".", ",") + "×";
+  const note = msg => {
+    if (!host) { host = document.createElement("limbo-rate"); const r = host.attachShadow({ mode: "closed" }); r.innerHTML = `<style>.n{position:fixed;left:50%;top:22px;transform:translateX(-50%);z-index:2147483647;background:#121215ee;color:#e6e4df;border:1px solid #2e2e35;border-radius:20px;padding:6px 14px;font:600 13px Consolas,"Cascadia Mono",monospace;opacity:0;transition:opacity .2s;pointer-events:none}.n.on{opacity:1}</style><div class="n"></div>`; host._n = r.querySelector(".n"); document.documentElement.appendChild(host); }
+    host._n.textContent = msg; host._n.classList.add("on"); clearTimeout(host._t); host._t = setTimeout(() => host._n.classList.remove("on"), 1400);
+  };
+  const videos = () => [...document.querySelectorAll("video")].filter(v => v.readyState > 0 || v.src || v.currentSrc);
+  ipcRenderer.on("limbo:rate", (_e, op) => {
+    const vs = videos(); if (!vs.length) return;
+    const main = vs.find(v => !v.paused) || vs.sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0];
+    const cur = adOn() ? (want() || 1) : (main.playbackRate || 1);
+    let r = op === "up" ? cur + 0.25 : op === "down" ? cur - 0.25 : 1;
+    r = Math.min(4, Math.max(0.25, Math.round(r * 4) / 4));
+    try { sessionStorage.setItem(KEY, String(r)); } catch {}
+    if (!adOn()) vs.forEach(v => { try { v.playbackRate = r; } catch {} });
+    note("Velocidad " + fmtR(r));
+  });
+  // vídeos nuevos (siguiente vídeo, reproducción automática…) arrancan a la velocidad elegida
+  document.addEventListener("play", e => { const r = want(); const v = e.target; if (r && r !== 1 && v && v.tagName === "VIDEO" && !adOn() && Math.abs(v.playbackRate - r) > 0.01) setTimeout(() => { if (!adOn()) try { v.playbackRate = r; } catch {} }, 50); }, true);
+}

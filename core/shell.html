@@ -611,7 +611,8 @@ async function applyHide(t) {
 function paintMedia() { const m = $("#media"); if (!m) return; const on = tabs.some(x => x.audible && x.wv); m.style.display = on ? "" : "none"; m.classList.toggle("on", on); }
 $("#media").onclick = e => {
   const r = e.currentTarget.getBoundingClientRect(), playing = tabs.filter(x => x.audible && x.wv);
-  popMenu(playing.flatMap(x => { const n = (x.title || hostOf(x.url)).slice(0, 40); return [[`Pausar «${n}»`, "", () => x.wv.executeJavaScript(`document.querySelectorAll("video,audio").forEach(m=>m.pause())`).catch(() => {})], [`Ir a «${n}»`, "", () => select(x)]]; }).concat([null, ["Pausar todo", "", () => playing.forEach(x => x.wv.executeJavaScript(`document.querySelectorAll("video,audio").forEach(m=>m.pause())`).catch(() => {}))]]), r.right - 260, r.bottom + 6);
+  const sp = active && active.audible && active.wv ? [["Vídeo más rápido", "Ctrl Mayús .", () => run("rate-up")], ["Vídeo más lento", "Ctrl Mayús ,", () => run("rate-down")], ["Velocidad normal", "", () => run("rate-reset")], null] : [];
+  popMenu(sp.concat(playing.flatMap(x => { const n = (x.title || hostOf(x.url)).slice(0, 40); return [[`Pausar «${n}»`, "", () => x.wv.executeJavaScript(`document.querySelectorAll("video,audio").forEach(m=>m.pause())`).catch(() => {})], [`Ir a «${n}»`, "", () => select(x)]]; }).concat([null, ["Pausar todo", "", () => playing.forEach(x => x.wv.executeJavaScript(`document.querySelectorAll("video,audio").forEach(m=>m.pause())`).catch(() => {}))]])), r.right - 260, r.bottom + 6);
 };
 
 /* ---------- menú de pestaña ---------- */
@@ -786,9 +787,10 @@ $("#fClose").onclick = closeFind;
 const CMDS = [
   ["Nueva pestaña", "new-tab", "Ctrl T"], ["Nueva pestaña de incógnito", "incognito", "Ctrl Mayús N"], ["Reabrir pestaña cerrada", "reopen", "Ctrl Mayús T"], ["Cerrar pestaña", "close-tab", "Ctrl W"],
   ["Historial", "history", "Ctrl H"], ["Marcadores", "bookmarks", ""], ["Subrayados", "marks", ""], ["Oscurecer / aclarar esta web", "dark-site", ""], ["Resumir esta página", "summary", ""], ["Leer más tarde (guardar sin conexión)", "later", ""], ["Guardar pestañas como colección", "save-collection", ""], ["Cerrar pestañas duplicadas", "close-dupes", ""], ["Pestañas en vertical / arriba", "vtabs", ""], ["Avisarme si cambia esta página", "watch", ""], ["Páginas vigiladas", "watches", ""], ["Tiempo en cada web", "usage", ""], ["Abrir esta página en el móvil (código QR)", "qr", ""], ["Oscurecer todas las webs claras (activar/desactivar)", "auto-dark", ""], ["Recortar una captura", "capture-area", "Ctrl Mayús S"], ["Captura de la página entera", "capture-full", ""], ["Quitar subrayados de esta página", "unmark-page", ""], ["Siguiente coincidencia de mi búsqueda", "hl-next", ""], ["Guardar en marcadores", "bookmark", "Ctrl D"], ["Descargas", "downloads", "Ctrl J"], ["Ajustes", "settings", "Ctrl ,"],
-  ["Modo lectura", "reader", "F9"], ["Leer la página en voz alta", "read-aloud", ""], ["Traducir página al español", "translate", ""], ["Captura de pantalla", "capture", "Ctrl Mayús S"], ["Imprimir", "print", "Ctrl P"], ["Guardar página como PDF", "pdf", ""], ["Vista dividida", "split", ""], ["Pantalla completa", "fullscreen", "F11"],
+  ["Modo lectura", "reader", "F9"], ["Leer la página en voz alta", "read-aloud", ""], ["Traducir página al español", "translate", ""], ["Captura de lo visible", "capture", ""], ["Imprimir", "print", "Ctrl P"], ["Guardar página como PDF", "pdf", ""], ["Vista dividida", "split", ""], ["Pantalla completa", "fullscreen", "F11"],
   ["Buscar en la página", "find", "Ctrl F"], ["Silenciar / activar sonido de la pestaña", "mute", ""], ["Fijar / desfijar pestaña", "pin", ""], ["Duplicar pestaña", "duplicate", ""],
   ["Ver copia archivada (archive.org)", "archive", ""], ["Copiar cita de la página (APA)", "cite", ""], ["Modo foco: 25 minutos", "focus-25", ""], ["Modo foco: 50 minutos", "focus-50", ""], ["Terminar el modo foco", "focus-stop", ""], ["Copiar dirección de la página", "copy-url", ""], ["Ver código fuente", "source", ""], ["Herramientas de desarrollo", "devtools", "F12"],
+  ["Vídeo más rápido", "rate-up", "Ctrl Mayús ."], ["Vídeo más lento", "rate-down", "Ctrl Mayús ,"], ["Vídeo a velocidad normal", "rate-reset", ""],
   ["Acercar", "zoom-in", "Ctrl +"], ["Alejar", "zoom-out", "Ctrl −"], ["Restablecer zoom", "zoom-reset", "Ctrl 0"],
   ["Bloqueador de anuncios: activar / desactivar", "toggle-adblock", ""], ["Webs en modo oscuro: activar / desactivar", "toggle-dark", ""],
   ["Borrar historial", "clear-history", ""], ["Borrar cookies e inicios de sesión", "clear", ""], ["Buscar actualizaciones de Limbo", "updates", ""], ["Acerca de Limbo", "about", ""],
@@ -860,6 +862,10 @@ async function runCmd(c, arg) {
     case "fullscreen": L.toggleFullscreen(); break;
     case "next-tab": select(tabs[(tabs.indexOf(t) + 1) % tabs.length]); break;
     case "prev-tab": select(tabs[(tabs.indexOf(t) - 1 + tabs.length) % tabs.length]); break;
+    case "rate-up": case "rate-down": case "rate-reset":
+      if (!wv || !/^https?:/.test(t.url || "")) break;
+      wv.executeJavaScript(`document.querySelectorAll("video").length`).then(n => { if (!n) toast("No hay ningún vídeo en esta pestaña"); else wv.send("limbo:rate", c.slice(5)); }).catch(() => {});
+      break;
     case "zoom-in": t.zoom = Math.min(t.zoom + 0.5, 5); wv.setZoomLevel(t.zoom); syncNav(); saveZoom(t); break;
     case "zoom-out": t.zoom = Math.max(t.zoom - 0.5, -4); wv.setZoomLevel(t.zoom); syncNav(); saveZoom(t); break;
     case "zoom-reset": t.zoom = 0; wv.setZoomLevel(0); syncNav(); saveZoom(t); break;

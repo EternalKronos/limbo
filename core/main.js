@@ -409,6 +409,8 @@ function shortcut(input) {
   if (c && input.shift && k === "n") return "incognito";
   if (c && input.shift && k === "p") return "palette";
   if (c && input.shift && k === "s") return "capture-area";
+  if (c && input.shift && input.code === "Period") return "rate-up";     // vídeo más rápido
+  if (c && input.shift && input.code === "Comma") return "rate-down";    // vídeo más lento
   if (c && k === "t") return "new-tab";
   if (c && k === "w") return "close-tab";
   if (c && (k === "l" || k === "e")) return "focus-address";
