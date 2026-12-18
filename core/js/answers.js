@@ -637,6 +637,43 @@ const ANSWERS = [
     $("#svg", el).onclick = () => { $$("input.calc", el).forEach(x => { x.value = ""; x.classList.remove("calc"); }); ins.a.value = "-9,81"; solve(); };
     $("#svc", el).onclick = () => { $$("input", el).forEach(i => { i.value = ""; i.classList.remove("calc"); }); $("#svo", el).innerHTML = ""; };
   } },
+  { id: "elast", test: q => {
+    const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
+    const m = t.match(/^(?:calculadora de )?(?:la )?(elasticidad(?:\s+precio(?:\s+de\s+la\s+(?:demanda|oferta))?|\s+renta|\s+cruzada|\s+de\s+la\s+oferta)?|price elasticity of (?:demand|supply)|income elasticity(?: of demand)?|cross(?:-| )price elasticity(?: of demand)?|ped|yed|xed|pes)(?:\s+calculator)?$/);
+    if (!m) return null; const w = m[1];
+    return { type: /renta|income|yed/.test(w) ? "YED" : /cruzada|cross|xed/.test(w) ? "XED" : /oferta|supply|pes/.test(w) ? "PES" : "PED" };
+  }, run: (m, el) => {
+    const T = { PED: { n: "precio de la demanda (PED)", x: "P", y: "Qd", xl: "precio", yl: "cantidad demandada" }, YED: { n: "renta de la demanda (YED)", x: "Y", y: "Qd", xl: "renta", yl: "cantidad demandada" },
+      XED: { n: "cruzada (XED)", x: "P<sub>B</sub>", y: "Qd<sub>A</sub>", xl: "precio del bien B", yl: "cantidad demandada de A" }, PES: { n: "precio de la oferta (PES)", x: "P", y: "Qs", xl: "precio", yl: "cantidad ofrecida" } };
+    let type = m.type;
+    const draw = () => {
+      const t = T[type];
+      el.innerHTML = card("economía · elasticidad", `<div class="seg conj" style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap">${Object.keys(T).map(k => `<button class="btn ghost${k === type ? " on" : ""}" data-t="${k}" style="height:30px">${k}</button>`).join("")}</div>
+        <div class="sm" style="margin:0 0 8px">Elasticidad ${t.n}</div>
+        <div class="sv" style="grid-template-columns:repeat(4,1fr)">${[["x1", t.x + "<sub>1</sub>", t.xl + " antes"], ["x2", t.x + "<sub>2</sub>", t.xl + " después"], ["y1", t.y + "<sub>1</sub>", t.yl + " antes"], ["y2", t.y + "<sub>2</sub>", t.yl + " después"]].map(([k, s, l]) => `<label><b>${s}</b><span>${l}</span><input data-k="${k}" inputmode="decimal" placeholder="?" spellcheck="false"></label>`).join("")}</div>
+        <div class="cas" id="eo" style="margin-top:12px"></div>`);
+      $$("[data-t]", el).forEach(b => b.onclick = () => { type = b.dataset.t; draw(); });
+      const v = k => { const s = $(`[data-k=${k}]`, el).value.trim().replace(",", "."); return s === "" || !isFinite(+s) ? null : +s; };
+      const f = x => fmt(Math.round(x * 1000) / 1000), pc = x => (x < 0 ? "−" : "") + f(Math.abs(x)) + " %";
+      const calc = () => {
+        const x1 = v("x1"), x2 = v("x2"), y1 = v("y1"), y2 = v("y2"), o = $("#eo", el);
+        if ([x1, x2, y1, y2].some(z => z === null) || !x1 || !y1) { o.innerHTML = `<div class="sm">Rellena los cuatro valores.</div>`; return; }
+        const dy = (y2 - y1) / y1 * 100, dx = (x2 - x1) / x1 * 100, line = (l, r, big) => `<div class="cl${big ? " cbig" : ""}"><span>${l}</span><b>${r}</b></div>`;
+        if (!dx) { o.innerHTML = `<div class="sm">Si ${t.xl} no cambia, la elasticidad no se puede calcular.</div>`; return; }
+        const E = dy / dx, A = Math.abs(E);
+        let h = line(`%Δ${t.y} =`, `${CAS.frac(f(y2) + " − " + f(y1), f(y1))} × 100 = ${pc(dy)}`) + line(`%Δ${t.x} =`, `${CAS.frac(f(x2) + " − " + f(x1), f(x1))} × 100 = ${pc(dx)}`) + line(`${type} =`, `${CAS.frac("%Δ" + t.y, "%Δ" + t.x)} = ${CAS.frac(pc(dy), pc(dx))} = ${f(E).replace("-", "−")}`, true);
+        let what = "";
+        if (type === "PED") { what = A > 1 ? "elástica (<i>price elastic</i>): la cantidad cambia más que el precio" : A < 1 ? (A === 0 ? "perfectamente inelástica" : "inelástica (<i>price inelastic</i>): la cantidad cambia menos que el precio") : "unitaria (<i>unitary elastic</i>)";
+          const tr1 = x1 * y1, tr2 = x2 * y2; what += `<br>ingreso total (TR = P × Q): ${f(tr1)} → ${f(tr2)} (${tr2 > tr1 ? "sube" : tr2 < tr1 ? "baja" : "no cambia"})`; }
+        if (type === "YED") what = E > 1 ? "bien normal de lujo (<i>luxury / superior good</i>)" : E > 0 ? "bien normal de primera necesidad (<i>normal necessity</i>)" : E < 0 ? "bien inferior (<i>inferior good</i>)" : "renta-independiente";
+        if (type === "XED") what = E > 0 ? "bienes sustitutivos (<i>substitutes</i>)" : E < 0 ? "bienes complementarios (<i>complements</i>)" : "bienes independientes (<i>unrelated goods</i>)";
+        if (type === "PES") what = A > 1 ? "oferta elástica (<i>price elastic supply</i>)" : A < 1 ? "oferta inelástica (<i>price inelastic supply</i>)" : "oferta unitaria (<i>unitary elastic supply</i>)";
+        o.innerHTML = h + `<div class="cl"><span>interpretación:</span><b style="font-size:15px">${what}</b></div>`;
+      };
+      el.oninput = calc; calc();
+    };
+    draw();
+  } },
   { id: "calculus", test: q => {
     const t = q.trim().replace(/[¿?]/g, "").replace(/\s+/g, " ");
     const clean = e => e.replace(/^(?:la\s+(?:curva|función)\s+)?(?:y|f\s*\(\s*x\s*\))\s*=\s*/i, "").replace(/\s*d\s*x$/i, "").trim();
