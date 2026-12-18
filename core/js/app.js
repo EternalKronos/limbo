@@ -868,6 +868,7 @@ async function pageSettings() {
       ${sw("adblock", "Bloquear anuncios y rastreadores", "Usa una lista pública de más de 3.000 dominios de publicidad y rastreo.")}
       ${sw("darkWeb", "Webs en modo oscuro", "Pide a las webs que tengan modo oscuro que lo usen (YouTube, GitHub, Wikipedia…).")}
       ${sw("history", "Guardar historial", "Webs visitadas y búsquedas, solo en este ordenador. Las pestañas de incógnito nunca guardan nada.")}
+      <div class="opt" id="pwbox"><div class="l"><b>Contraseñas guardadas</b><span>Cifradas con tu usuario de Windows y guardadas solo en este ordenador. Se rellenan cuando pulsas la llave de la barra de direcciones.</span></div></div>
       <div class="opt" id="hidebox"><div class="l"><b>Elementos ocultados</b><span>Clic derecho en una web → «Ocultar este elemento» para quitar banners, avisos fijos o lo que estorbe. Se recuerda por web.</span></div></div>
       <div class="opt" id="permsbox"><div class="l"><b>Permisos de las webs</b><span>Cámara, micrófono, ubicación y notificaciones: Limbo pregunta la primera vez y recuerda tu respuesta.</span></div></div>
       ${sw("autoPip", "Vídeo flotante al cambiar de pestaña", "Si estás viendo un vídeo y te vas a otra pestaña, sigue en una ventanita encima de todo. Al volver, regresa a su sitio.")}
@@ -923,6 +924,18 @@ async function pageSettings() {
     $$("[data-hr]").forEach(b => b.onclick = async () => { const cur2 = { ...((await API.get("settings")).hideRules || {}) }; delete cur2[b.dataset.hr]; await API.set("settings", { hideRules: cur2 }); drawHide(); });
   };
   drawHide();
+  // contraseñas
+  const drawPw = async () => {
+    const r = API.pwList ? await API.pwList().catch(() => ({ list: [], never: [] })) : { list: [], never: [] };
+    $$(".pwrow").forEach(x => x.remove());
+    const rows = r.list.map(x => `<div class="opt pwrow"><div class="l"><b style="font-weight:400">${esc(x.origin.replace(/^https?:\/\//, ""))}</b><span>${esc(x.user || "(sin usuario)")} · <span class="pwv" data-o="${esc(x.origin)}" data-u="${esc(x.user)}">••••••••</span></span></div><button class="btn ghost" data-pv="1" data-o="${esc(x.origin)}" data-u="${esc(x.user)}">Ver</button><button class="btn ghost" data-pd="1" data-o="${esc(x.origin)}" data-u="${esc(x.user)}">Quitar</button></div>`).join("")
+      + r.never.map(o => `<div class="opt pwrow"><div class="l"><b style="font-weight:400">${esc(o.replace(/^https?:\/\//, ""))}</b><span>nunca guardar aquí</span></div><button class="btn ghost" data-pn="${esc(o)}">Permitir</button></div>`).join("");
+    $("#pwbox").insertAdjacentHTML("afterend", rows || `<div class="opt pwrow"><div class="l"><span>Aún no hay contraseñas guardadas.</span></div></div>`);
+    $$("[data-pv]").forEach(b => b.onclick = async () => { const s = $(`.pwv[data-o="${CSS.escape(b.dataset.o)}"][data-u="${CSS.escape(b.dataset.u)}"]`); if (b.textContent === "Ver") { s.textContent = await API.pwReveal(b.dataset.o, b.dataset.u) || "?"; b.textContent = "Ocultar"; setTimeout(() => { s.textContent = "••••••••"; b.textContent = "Ver"; }, 15000); } else { s.textContent = "••••••••"; b.textContent = "Ver"; } });
+    $$("[data-pd]").forEach(b => b.onclick = async () => { await API.pwDel(b.dataset.o, b.dataset.u); drawPw(); });
+    $$("[data-pn]").forEach(b => b.onclick = async () => { await API.pwUnnever(b.dataset.pn); drawPw(); });
+  };
+  drawPw();
   $$("select[data-k], input[data-k]").forEach(x => x.onchange = async () => { await API.set("settings", { [x.dataset.k]: x.value }); toast("Guardado"); });
   $$("[data-rm]").forEach(b => b.onclick = async () => { const k = b.dataset.rm; await API.set(k, (await API.get(k)).filter(h => h !== b.dataset.h)); await loadSettings(); pageSettings(); });
   $("#clh").onclick = async () => { if (!confirm("¿Borrar todo el historial, las búsquedas guardadas y la memoria de páginas?")) return; await API.set("history", []); await API.set("searches", []); await API.set("searchLog", []); await API.forgetMemory(); toast("Historial borrado"); };

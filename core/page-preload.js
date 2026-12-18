@@ -21,6 +21,10 @@ if (location.protocol === "file:") {
     offlineHas: urls => ipcRenderer.invoke("limbo:offline-has", urls),
     offlineDel: url => ipcRenderer.invoke("limbo:offline-del", url),
     forgetMemory: () => ipcRenderer.invoke("limbo:forget-memory"),
+    pwList: () => ipcRenderer.invoke("limbo:pw-list"),
+    pwReveal: (origin, user) => ipcRenderer.invoke("limbo:pw-reveal", origin, user),
+    pwDel: (origin, user) => ipcRenderer.invoke("limbo:pw-del", origin, user),
+    pwUnnever: origin => ipcRenderer.invoke("limbo:pw-unnever", origin),
     onChanged: fn => ipcRenderer.on("limbo:changed", (_e, key) => fn(key)),
   });
 }
@@ -45,4 +49,32 @@ if (/^https?:$/.test(location.protocol)) {
     };
     addEventListener("DOMContentLoaded", () => setTimeout(tick, 400));
   }
+}
+
+// Contraseñas: al enviar un formulario de acceso se ofrece guardarla (cifrada en este ordenador);
+// solo se rellena cuando el usuario lo pide desde la llave de la barra, y solo en la misma web
+if (/^https?:$/.test(location.protocol) && window === window.top) {
+  let last = "";
+  const grab = scope => {
+    const root = scope && scope.querySelectorAll ? scope : document;
+    const pw = [...root.querySelectorAll("input[type=password]")].filter(i => i.value);
+    if (!pw.length) return;
+    const p = pw[0], inputs = [...root.querySelectorAll("input")], idx = inputs.indexOf(p);
+    const u = inputs.slice(0, idx).reverse().find(i => /^(text|email|tel|)$/i.test(i.getAttribute("type") || "") && i.value && i.offsetParent !== null);
+    const key = (u ? u.value : "") + "\u0000" + p.value; if (key === last) return; last = key;
+    ipcRenderer.send("limbo:pw-capture", { user: u ? u.value.slice(0, 200) : "", pass: p.value.slice(0, 500) });
+  };
+  addEventListener("submit", e => grab(e.target), true);
+  addEventListener("click", e => { const b = e.target.closest && e.target.closest("button,input[type=submit],[role=button]"); if (!b) return; const f = b.closest("form"); if ((f || document).querySelector("input[type=password]")) setTimeout(() => grab(f), 0); }, true);
+  addEventListener("keydown", e => { if (e.key === "Enter" && e.target && e.target.type === "password") grab(e.target.form); }, true);
+  ipcRenderer.on("limbo:pw-fill", (_e, d) => {
+    const set = (el, v) => { const proto = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value"); proto.set.call(el, v); el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); };
+    const p = [...document.querySelectorAll("input[type=password]")].find(i => i.offsetParent !== null) || document.querySelector("input[type=password]");
+    if (!p) return;
+    const inputs = [...document.querySelectorAll("input")], idx = inputs.indexOf(p);
+    const u = inputs.slice(0, idx).reverse().find(i => /^(text|email|tel|)$/i.test(i.getAttribute("type") || "") && i.offsetParent !== null);
+    if (u && d.user) set(u, d.user);
+    set(p, d.pass); p.focus();
+  });
+  ipcRenderer.on("limbo:pw-probe", () => ipcRenderer.send("limbo:pw-probe-answer", !!document.querySelector("input[type=password]")));
 }

@@ -164,6 +164,7 @@ body.split #splitline{display:block}
       <input id="url" spellcheck="false" placeholder="Busca o escribe una dirección">
       <span id="zoom" title="Restablecer zoom"></span>
       <button type="button" class="ai" id="bReader" title="Modo lectura (F9)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 5.5C5 4.5 8 4.5 12 6.5c4-2 7-2 9-1v13c-2-1-5-1-9 1-4-2-7-2-9-1z"/><path d="M12 6.5v13"/></svg></button>
+      <button type="button" class="ai" id="pwb" title="Rellenar con una contraseña guardada" style="display:none"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3m-4 4 3 3m-6-0 2 2"/></svg></button>
       <button type="button" class="ai" id="hlb" title="Saltar a lo que buscaste en esta página (clic derecho: quitar)" style="display:none"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 20h7"/><path d="M14.5 4.5l5 5L10 19H5v-5z"/></svg><b id="hln"></b></button>
       <button type="button" class="ai" id="shield" title="Anuncios y rastreadores bloqueados en esta página"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg><b id="shn"></b></button>
       <button type="button" class="ai" id="bStar" title="Guardar en marcadores (Ctrl+D)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg></button>
@@ -275,7 +276,7 @@ function mount(t) {
   wv.addEventListener("did-start-loading", () => { t.loading = true; t.failed = ""; paintTab(t); if (t === active) { syncNav(); bar(25); } });
   wv.addEventListener("did-stop-loading", () => {
     t.loading = false; paintTab(t); if (t === active) { syncNav(); bar(100); }
-    if (/^https?:/.test(t.url)) { const u = t.url; setTimeout(() => t.url === u && paintMarks(t), 250); setTimeout(() => t.url === u && paintMarks(t), 2500); offerResume(t); if (S.autoDark) applyDark(t); if (/\.json($|[?#])|\/api\/|[?&]format=json/i.test(t.url) || t.maybeJson) t.wv.executeJavaScript(JSON_VIEW).catch(() => {}); else t.wv.executeJavaScript(`/json/.test(document.contentType||"")`).then(j => j && t.wv.executeJavaScript(JSON_VIEW)).catch(() => {}); }
+    if (/^https?:/.test(t.url)) { const u = t.url; setTimeout(() => t.url === u && paintMarks(t), 250); setTimeout(() => t.url === u && paintMarks(t), 2500); offerResume(t); checkPw(t); if (S.autoDark) applyDark(t); if (/\.json($|[?#])|\/api\/|[?&]format=json/i.test(t.url) || t.maybeJson) t.wv.executeJavaScript(JSON_VIEW).catch(() => {}); else t.wv.executeJavaScript(`/json/.test(document.contentType||"")`).then(j => j && t.wv.executeJavaScript(JSON_VIEW)).catch(() => {}); }
     if (!t.incog && S.memory !== false && /^https?:/.test(t.url) && !/(^|\.)(google|bing|yahoo|duckduckgo)\.[a-z.]+\/(search|html|\?)/.test(t.url.replace(/^https?:\/\//, ""))) {
       const u = t.url; clearTimeout(t.memT);
       t.memT = setTimeout(() => { if (!t.wv || t.url !== u) return; t.wv.executeJavaScript(`(document.body&&document.body.innerText||"").slice(0,20000)`).then(txt => L.remember(u, t.title, txt)).catch(() => {}); }, 2500);
@@ -484,6 +485,21 @@ async function applyDarkNow(t) {
   } catch {}
 }
 
+/* ---------- contraseñas guardadas ---------- */
+async function checkPw(t) {
+  t.pwUsers = [];
+  if (t.incog || !t.wcid || !/^https?:/.test(t.url)) return;
+  const origin = new URL(t.url).origin, users = await L.pwFor(origin).catch(() => []);
+  if (users.length && await L.pwProbe(t.wcid).catch(() => false)) t.pwUsers = users;
+  if (t === active) syncNav();
+}
+$("#pwb").onclick = e => {
+  const t = active; if (!t || !t.pwUsers || !t.pwUsers.length) return;
+  const origin = new URL(t.url).origin, fill = u => L.pwFill(t.wcid, origin, u).then(ok => ok ? toast("Contraseña rellenada") : toast("No se ha podido rellenar"));
+  if (t.pwUsers.length === 1) return fill(t.pwUsers[0]);
+  const r = e.currentTarget.getBoundingClientRect(); popMenu(t.pwUsers.map(u => [u || "(sin usuario)", "", () => fill(u)]), r.left - 120, r.bottom + 6);
+};
+
 /* ---------- visor de JSON ---------- */
 const JSON_VIEW = `(()=>{if(window.__limboJson||!/json/.test(document.contentType||""))return 0;const raw=(document.body&&document.body.innerText)||"";let data;try{data=JSON.parse(raw)}catch(e){return 0}window.__limboJson=1;
 const st=document.createElement("style");st.textContent="body{margin:0;background:#0b0b0d;color:#e6e4df;font:13px/1.6 'IBM Plex Mono',Consolas,monospace}.jb{display:flex;gap:8px;padding:10px 16px;border-bottom:1px solid #222227;position:sticky;top:0;background:#0b0b0d;z-index:2}.jb button{height:28px;padding:0 12px;border-radius:7px;border:1px solid #2e2e35;background:#121215;color:#e6e4df;cursor:pointer;font:12px inherit}.jb button.on{border-color:#62626a}.jb span{margin-left:auto;color:#62626a;align-self:center}.jt{padding:12px 18px}.jt details{margin-left:16px}.jt summary{cursor:pointer;list-style:none;margin-left:-16px}.jt summary::before{content:'▸';display:inline-block;width:16px;color:#62626a}.jt details[open]>summary::before{content:'▾'}.k{color:#c9bfa6}.s{color:#8aa384}.n{color:#9fb3c8}.b{color:#c4a46a}.z{color:#62626a}.c{color:#62626a}pre{margin:0;padding:12px 18px;white-space:pre-wrap;word-break:break-all}";
@@ -556,6 +572,7 @@ function syncNav() {
   $("#bStar").classList.toggle("on", BM.some(b => b.url === u));
   $("#bStar").innerHTML = BM.some(b => b.url === u) ? I.star.replace('fill="none"', 'fill="currentColor"') : I.star;
   $("#shield").style.display = web && S.adblock !== false ? "" : "none";
+  $("#pwb").style.display = web && t.pwUsers && t.pwUsers.length && !t.incog ? "" : "none";
   $("#hlb").style.display = web && t.hlq ? "" : "none"; $("#hln").textContent = t.hlq ? (t.hli ? t.hli + "/" : "") + t.hlq : "";
   $("#shn").textContent = t.blocked ? t.blocked : "";
   $("#shield").classList.toggle("on", t.blocked > 0);
@@ -898,6 +915,12 @@ L.on("perm-ask", p => {
   el.innerHTML = `<div class="pt"><b>${esc(p.origin.replace(/^https?:\/\//, ""))}</b> quiere ${esc(p.what)}${t && t !== active ? ` <span style="color:var(--dim)">(en otra pestaña: ${esc((t.title || "").slice(0, 40))})</span>` : ""}.</div><div class="pr">${p.incog ? "<label></label>" : `<label><input type="checkbox" checked> recordar para esta web</label>`}<button class="pbtn" data-a="0">Bloquear</button><button class="pbtn" data-a="1">Permitir</button></div>`;
   el.onclick = e => { const b = e.target.closest("[data-a]"); if (!b) return; L.permAnswer(p.id, b.dataset.a === "1", !!(el.querySelector("input") || {}).checked); el.remove(); };
   $("#perm").appendChild(el);
+});
+L.on("pw-ask", p => {
+  const el = document.createElement("div"); el.className = "pq"; el.dataset.pw = p.id;
+  el.innerHTML = `<div class="pt">¿${p.update ? "Actualizar" : "Guardar"} la contraseña${p.user ? ` de <b>${esc(p.user)}</b>` : ""} para <b>${esc(p.origin.replace(/^https?:\/\//, ""))}</b>?</div><div class="pr"><label style="color:var(--dim)">Se guarda cifrada solo en este ordenador</label><button class="pbtn" data-a="never">Nunca aquí</button><button class="pbtn" data-a="no">Ahora no</button><button class="pbtn" data-a="save">Guardar</button></div>`;
+  el.onclick = e => { const b = e.target.closest("[data-a]"); if (!b) return; L.pwAnswer(p.id, b.dataset.a); el.remove(); if (b.dataset.a === "save") { toast("Contraseña guardada"); const t = tabs.find(x => x.wcid === p.wcid); if (t) setTimeout(() => checkPw(t), 600); } };
+  $("#perm").appendChild(el); setTimeout(() => el.remove(), 60e3);
 });
 L.on("perm-done", id => { const el = $(`#perm [data-id="${id}"]`); if (el) el.remove(); });
 L.on("focus-block", (wcid, url) => { const t = tabs.find(x => x.wcid === wcid) || active; go(HOME + "#" + new URLSearchParams({ foco: url }).toString(), t); });

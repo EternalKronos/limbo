@@ -201,6 +201,50 @@ ipcMain.handle("limbo:offline-has", guard((_e, urls) => (urls || []).map(u => fs
 ipcMain.handle("limbo:offline-del", guard((_e, url) => { try { fs.unlinkSync(offFile(url)); } catch {} return true; }));
 ipcMain.handle("limbo:readability-src", guard(() => fs.readFileSync(path.join(__dirname, "vendor", "Readability.js"), "utf8")));
 
+/* Contraseñas guardadas: cifradas con el sistema (DPAPI en Windows), nunca en texto plano */
+const PW_FILE = path.join(app.getPath("userData"), "limbo-passwords.json");
+let PW = null;
+const pwLoad = () => { if (PW) return PW; try { PW = JSON.parse(fs.readFileSync(PW_FILE, "utf8")); } catch { PW = { list: [], never: [] }; } return PW; };
+const pwSave = () => { try { fs.writeFileSync(PW_FILE + ".tmp", JSON.stringify(PW)); fs.renameSync(PW_FILE + ".tmp", PW_FILE); } catch {} };
+const pendingPw = new Map(); let pwSeq = 0;
+const originOf = u => { try { return new URL(u).origin; } catch { return ""; } };
+ipcMain.on("limbo:pw-capture", (e, d) => {
+  if (e.sender.getType() !== "webview" || e.sender.session === session.fromPartition("incognito")) return;
+  const origin = originOf((e.senderFrame && e.senderFrame.url) || e.sender.getURL()); if (!/^https?:/.test(origin) || !d || !d.pass) return;
+  const { safeStorage } = require("electron"); if (!safeStorage.isEncryptionAvailable()) return;
+  const db = pwLoad(); if (db.never.includes(origin)) return;
+  const old = db.list.find(x => x.origin === origin && x.user === (d.user || ""));
+  if (old) { try { if (safeStorage.decryptString(Buffer.from(old.enc, "base64")) === d.pass) return; } catch {} }
+  for (const [k, p] of pendingPw) if (p.origin === origin && p.user === (d.user || "")) pendingPw.delete(k);
+  const id = ++pwSeq; pendingPw.set(id, { origin, user: d.user || "", pass: d.pass });
+  send("pw-ask", { id, wcid: e.sender.id, origin, user: d.user || "", update: !!old });
+  setTimeout(() => pendingPw.delete(id), 5 * 60e3);
+});
+ipcMain.on("limbo:pw-answer", (e, id, action) => {
+  if (!isInternal(e)) return;
+  const p = pendingPw.get(id); pendingPw.delete(id); if (!p) return;
+  const db = pwLoad();
+  if (action === "never") { if (!db.never.includes(p.origin)) db.never.push(p.origin); pwSave(); return; }
+  if (action !== "save") return;
+  const { safeStorage } = require("electron");
+  const enc = safeStorage.encryptString(p.pass).toString("base64");
+  db.list = db.list.filter(x => !(x.origin === p.origin && x.user === p.user)); db.list.unshift({ origin: p.origin, user: p.user, enc, t: Date.now() }); pwSave();
+});
+ipcMain.handle("limbo:pw-for", guard((_e, origin) => pwLoad().list.filter(x => x.origin === origin).map(x => x.user)));
+ipcMain.handle("limbo:pw-list", guard(() => { const db = pwLoad(); return { list: db.list.map(({ origin, user, t }) => ({ origin, user, t })), never: db.never }; }));
+ipcMain.handle("limbo:pw-fill", guard((_e, wcid, origin, user) => {
+  const wc = require("electron").webContents.fromId(wcid); if (!wc || originOf(wc.getURL()) !== origin) return false;   // solo en la misma web
+  const x = pwLoad().list.find(x => x.origin === origin && x.user === user); if (!x) return false;
+  const { safeStorage } = require("electron");
+  try { wc.send("limbo:pw-fill", { user: x.user, pass: safeStorage.decryptString(Buffer.from(x.enc, "base64")) }); return true; } catch { return false; }
+}));
+ipcMain.handle("limbo:pw-reveal", guard((_e, origin, user) => { const x = pwLoad().list.find(x => x.origin === origin && x.user === user); if (!x) return null; try { return require("electron").safeStorage.decryptString(Buffer.from(x.enc, "base64")); } catch { return null; } }));
+ipcMain.handle("limbo:pw-del", guard((_e, origin, user) => { const db = pwLoad(); db.list = db.list.filter(x => !(x.origin === origin && x.user === user)); pwSave(); return true; }));
+ipcMain.handle("limbo:pw-unnever", guard((_e, origin) => { const db = pwLoad(); db.never = db.never.filter(x => x !== origin); pwSave(); return true; }));
+const pwProbe = new Map();
+ipcMain.on("limbo:pw-probe-answer", (e, has) => { const r = pwProbe.get(e.sender.id); if (r) { pwProbe.delete(e.sender.id); r(has); } });
+ipcMain.handle("limbo:pw-probe", guard((_e, wcid) => new Promise(ok => { const wc = require("electron").webContents.fromId(wcid); if (!wc) return ok(false); pwProbe.set(wcid, ok); wc.send("limbo:pw-probe"); setTimeout(() => { if (pwProbe.get(wcid) === ok) { pwProbe.delete(wcid); ok(false); } }, 1500); })));
+
 // Captura de la página entera (no solo lo visible), con el protocolo de las herramientas de desarrollo
 ipcMain.handle("limbo:capture-full", guard(async (_e, wcid, name) => {
   const wc = require("electron").webContents.fromId(wcid); if (!wc) throw new Error("pestaña no encontrada");
