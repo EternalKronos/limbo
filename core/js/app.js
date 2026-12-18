@@ -509,10 +509,16 @@ async function pageSettings() {
       ${sw("darkWeb", "Webs en modo oscuro", "Pide a las webs que tengan modo oscuro que lo usen (YouTube, GitHub, Wikipedia…).")}
       ${sw("history", "Guardar historial", "Webs visitadas y búsquedas, solo en este ordenador. Las pestañas de incógnito nunca guardan nada.")}
       ${sw("restore", "Reabrir las pestañas al arrancar", "Limbo vuelve a abrir lo que tenías abierto.")}
+      ${sw("spell", "Corrector ortográfico", "Subraya las faltas al escribir (español e inglés); clic derecho para ver sugerencias.")}
+    </div>
+    <div class="sec"><h2>Privacidad</h2>
+      ${sw("cleanLinks", "Limpiar enlaces de rastreo", "Quita de las direcciones los parámetros que sirven para seguirte (utm, fbclid, gclid…).")}
+      ${sw("cookieReject", "Rechazar avisos de cookies", "Cuando una web pregunta por cookies, Limbo pulsa «Rechazar» por ti si puede.")}
+      ${sw("gpc", "Pedir que no vendan tus datos", "Envía la señal Global Privacy Control a todas las webs.")}
     </div>
     <div class="sec"><h2>Sitios priorizados</h2>${lst(raised, "raised", "Ninguno. Usa el menú ⋯ de un resultado para priorizar un sitio.")}</div>
     <div class="sec"><h2>Sitios bloqueados</h2>${lst(blocked, "blocked", "Ninguno. Usa el menú ⋯ de un resultado para que un sitio no vuelva a salir.")}</div>
-    <div class="sec"><h2>Privacidad</h2>
+    <div class="sec"><h2>Borrar datos</h2>
       <div class="opt"><div class="l"><b>Historial</b><span>Borra las webs visitadas y las búsquedas guardadas.</span></div><button class="btn" id="clh">Borrar historial</button></div>
       <div class="opt"><div class="l"><b>Cookies e inicios de sesión</b><span>Cierra todas las sesiones y borra los datos de las webs.</span></div><button class="btn" id="clc">Borrar datos de webs</button></div>
     </div>

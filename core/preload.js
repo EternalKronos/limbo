@@ -21,4 +21,5 @@ contextBridge.exposeInMainWorld("limbo", {
   saveSession: urls => ipcRenderer.send("limbo:session", urls),
   handoff: data => ipcRenderer.invoke("limbo:handoff-put", data),
   saveCapture: (dataUrl, name) => ipcRenderer.invoke("limbo:save-capture", dataUrl, name),
+  pdf: (wcid, title) => ipcRenderer.invoke("limbo:pdf", wcid, title),
 });

@@ -30,6 +30,10 @@ const DEFAULTS = {
     darkWeb: true,            // pedir a las webs su modo oscuro
     restore: true,            // reabrir las pestañas de la última vez
     suggest: true,            // sugerencias al escribir
+    cleanLinks: true,         // quitar parámetros de rastreo de los enlaces
+    gpc: true,                // pedir a las webs que no vendan tus datos (GPC)
+    cookieReject: true,       // rechazar solo los avisos de cookies
+    spell: true,              // corrector ortográfico
   },
   history: [], bookmarks: [], blocked: [], raised: [], session: [], searches: [],
 };
@@ -165,9 +169,22 @@ function isAd(host) {
   for (let h = host; h.includes("."); h = h.slice(h.indexOf(".") + 1)) if (adHosts.has(h)) return true;
   return false;
 }
+const TRACK = /^(utm_[a-z_]+|fbclid|gclid|dclid|gbraid|wbraid|msclkid|mc_eid|mc_cid|igshid|igsh|yclid|_hsenc|_hsmi|mkt_tok|oly_anon_id|oly_enc_id|vero_id|rb_clickid|s_cid|srsltid|_ga|_gl|ref_src|ref_url|twclid|ttclid|li_fat_id|epik|sc_cid|wickedid)$/i;
+function cleanURL(u) {
+  try {
+    const x = new URL(u); let ch = false;
+    for (const k of [...x.searchParams.keys()]) if (TRACK.test(k)) { x.searchParams.delete(k); ch = true; }
+    if (/(^|\.)youtube\.com$|^youtu\.be$/.test(x.hostname) && x.searchParams.has("si")) { x.searchParams.delete("si"); ch = true; }
+    return ch ? x.href : null;
+  } catch { return null; }
+}
 function attachAdblock(ses) {
   ses.webRequest.onBeforeRequest({ urls: ["http://*/*", "https://*/*"] }, (d, cb) => {
-    if (!DB.settings.adblock || d.resourceType === "mainFrame") return cb({});
+    if (d.resourceType === "mainFrame") {
+      const c = DB.settings.cleanLinks && d.method === "GET" ? cleanURL(d.url) : null;
+      return cb(c ? { redirectURL: c } : {});
+    }
+    if (!DB.settings.adblock) return cb({});
     let host = ""; try { host = new URL(d.url).hostname; } catch {}
     if (host && isAd(host)) {
       const id = d.webContentsId; if (id) { const n = (blockedCount.get(id) || 0) + 1; blockedCount.set(id, n); send("blocked", id, n); }
@@ -182,7 +199,20 @@ function attachAdblock(ses) {
    ========================================================= */
 function applySettings() {
   nativeTheme.themeSource = DB.settings.darkWeb ? "dark" : "system";
+  if (app.isReady()) for (const n of ["persist:limbo", "incognito"]) try { session.fromPartition(n).setSpellCheckerEnabled(DB.settings.spell !== false); } catch {}
 }
+// las webs solo pueden preguntar si hay que rechazar avisos de cookies (nada más)
+ipcMain.on("limbo:cookie-pref", e => { e.returnValue = !!DB.settings.cookieReject; });
+// imprimir y guardar como PDF
+ipcMain.handle("limbo:pdf", guard(async (_e, wcid, title) => {
+  const wc = require("electron").webContents.fromId(wcid); if (!wc) throw new Error("pestaña no encontrada");
+  const data = await wc.printToPDF({ printBackground: true, pageSize: "A4", margins: { marginType: "default" } });
+  const name = (String(title || "pagina").replace(/[^\p{L}\p{N} ._-]+/gu, " ").trim().slice(0, 80) || "pagina") + ".pdf";
+  const file = path.join(app.getPath("downloads"), name);
+  fs.writeFileSync(file, data);
+  downloads.unshift({ name, state: "completed", path: file, total: data.length, got: data.length, t: Date.now() });
+  return file;
+}));
 
 /* =========================================================
    Ventana
@@ -237,6 +267,7 @@ function shortcut(input) {
   if (input.alt && k === "home") return "home";
   if (k === "f11") return "fullscreen";
   if (k === "f9") return "reader";
+  if (c && k === "p") return "print";
   if (k === "f12") return "devtools";
   if (k === "escape") return "escape";
   if (c && /^[1-9]$/.test(k)) return "tab-" + k;
@@ -279,6 +310,11 @@ app.on("web-contents-created", (_e, contents) => {
     if (p.mediaType === "video") t.push(
       { label: "Ver en ventana flotante", click: () => contents.executeJavaScript(`(()=>{const v=[...document.querySelectorAll('video')].find(v=>!v.paused)||document.querySelector('video');v&&v.requestPictureInPicture&&v.requestPictureInPicture().catch(()=>{})})()`, true) },
       { type: "separator" });
+    if (p.isEditable && p.misspelledWord) {
+      (p.dictionarySuggestions || []).slice(0, 5).forEach(s => t.push({ label: s, click: () => contents.replaceMisspelling(s) }));
+      if (!(p.dictionarySuggestions || []).length) t.push({ label: "Sin sugerencias", enabled: false });
+      t.push({ label: `Añadir «${p.misspelledWord}» al diccionario`, click: () => contents.session.addWordToSpellCheckerDictionary(p.misspelledWord) }, { type: "separator" });
+    }
     if (p.isEditable) t.push({ role: "undo", label: "Deshacer" }, { role: "redo", label: "Rehacer" }, { type: "separator" },
       { role: "cut", label: "Cortar" }, { role: "copy", label: "Copiar" }, { role: "paste", label: "Pegar" }, { role: "selectAll", label: "Seleccionar todo" });
     else if (p.selectionText) {
@@ -331,6 +367,11 @@ app.whenReady().then(() => {
     ses.setUserAgent(UA);
     ses.setPermissionRequestHandler((_wc, perm, cb) => cb(["fullscreen", "clipboard-sanitized-write", "media", "pointerLock", "geolocation", "notifications"].includes(perm) && (perm !== "notifications")));
     attachAdblock(ses);
+    ses.webRequest.onBeforeSendHeaders({ urls: ["http://*/*", "https://*/*"] }, (d, cb) => {
+      if (DB.settings.gpc) { d.requestHeaders["Sec-GPC"] = "1"; d.requestHeaders["DNT"] = "1"; }
+      cb({ requestHeaders: d.requestHeaders });
+    });
+    try { ses.setSpellCheckerLanguages(["es", "en-US"]); ses.setSpellCheckerEnabled(DB.settings.spell !== false); } catch {}
     ses.on("will-download", (_e, item) => {
       const d = { name: item.getFilename(), state: "progressing", path: "", total: item.getTotalBytes(), got: 0, t: Date.now() };
       downloads.unshift(d); if (downloads.length > 50) downloads.length = 50;

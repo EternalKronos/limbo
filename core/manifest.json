@@ -1,5 +1,5 @@
 {
-  "version": "1.3.0",
+  "version": "1.4.0",
   "minEngine": "1.0.0",
   "engine": {
     "version": "1.0.0",
@@ -20,13 +20,13 @@
     "home.html": "c1ee0f03a8c5ac1eee8e5c9b1956bf15e4fda6c4d17c59fdf4c2ea5965886df9",
     "icon.png": "0962d9e002291f2ffd36d3e7a3d57e1e8b32123987c021d1af7ab107630f7a89",
     "js/answers.js": "50300e846869c5fc3f35b28b344c393dc596f1d674c3156f1a4b9a2af0a13b07",
-    "js/app.js": "87ac65cd9d3d373c405487d6f074d4698d777ab422e0e441e93635f051e45f67",
+    "js/app.js": "16ed9b71320713e6ca6ec88638a43f87b04a63987f58894bcbc5567755ebbc4a",
     "js/sources.js": "7406933de0aef3d90a5cd52dbdd3bce45450919435a27ac7f30c09224e0ecd57",
     "js/util.js": "b5c742a7777ca01f3a0ae2b02016ca4809a65f7e5658911b2d073caca0255766",
-    "main.js": "6edcbf010d654acf62dd213efb66f039581176bd7c8450caddb4ca59b4aecc63",
-    "page-preload.js": "859813db961ca718abe7bc30be70bb8ff5b59862796ea08dae54c8355bfb15a8",
-    "preload.js": "f6d87567fab7d2037c703da7053d13a30866e4de2d8d80479e786be427eac2e3",
-    "shell.html": "b2ecce1199e8879f4ff2feadc44ca517065cf2b3d691b7180332e10aed0cdf04",
+    "main.js": "008d0d00c198ddb44e64b36589b7ca3c7dfad5a4719e8b30a4a0557e11eec599",
+    "page-preload.js": "1d6070e3f9c2f00acdfddb86288cc7241cc11f8f0ba9ad6fd48bfc69d4433d87",
+    "preload.js": "d4fdc669cdd8f0de9b4253fcb90d96b4bb9dfaa54773af2fb48f0df4be440632",
+    "shell.html": "dafc42db70c240c24d37854ee7428fdf5b2e62b2c4acfe828353977f254e54a8",
     "vendor/Readability.js": "34dcab3d0832d0019f02990eed6b6124e029e8c32b9f0c6f2550544ff8dff174",
     "vendor/qrcode.js": "79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c"
   }
