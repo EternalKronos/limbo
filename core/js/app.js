@@ -964,16 +964,21 @@ async function pageBookmarks() {
   document.title = "Marcadores";
   const bm = await API.get("bookmarks");
   const offl = API.offlineHas ? await API.offlineHas(bm.filter(b => b.later).map(b => b.url)).catch(() => []) : [];
+  let cols = (await API.get("collections")) || [];
   const offSet = new Set(bm.filter(b => b.later).filter((_, i) => offl[i]).map(b => b.url));
-  document.body.innerHTML = `<div class="page"><h1>marcadores</h1><p class="lead">Guarda cualquier página con Ctrl D o la estrella de la barra. Lo que guardes con «Leer más tarde» aparece en su propia lista y se puede leer sin conexión.</p><input class="search-in" id="bf" placeholder="Buscar en marcadores"><div class="list" id="bl"></div></div>`;
+  document.body.innerHTML = `<div class="page"><h1>marcadores</h1><p class="lead">Guarda cualquier página con Ctrl D o la estrella de la barra. Lo que guardes con «Leer más tarde» se puede leer sin conexión, y con Ctrl K → «Guardar pestañas como colección» guardas todas las pestañas abiertas de golpe.</p><input class="search-in" id="bf" placeholder="Buscar en marcadores"><div class="list" id="bl"></div></div>`;
   const draw = () => {
     const f = norm($("#bf").value);
     const row = (b, i) => f && !norm(b.title + " " + b.url).includes(f) ? "" : `<div class="it">${favIMG(b.url)}<a class="tt" href="${esc(b.url)}"><b>${esc(b.title || b.url)}</b><span>${esc(crumbs(b.url))}</span></a>${b.later && offSet.has(b.url) ? `<a class="btn ghost offbtn" href="#${esc(new URLSearchParams({ lector: "1", u: b.url, off: "1" }).toString())}" title="Leer la copia guardada, aunque no haya internet">leer sin conexión</a>` : ""}${b.later ? `<button class="ib" data-done="${i}" title="Marcar como leído">✓</button>` : `<button class="ib" data-ren="${i}" title="Renombrar">✎</button>`}<button class="ib" data-del="${i}" title="Quitar">${ICON.x}</button></div>`;
     const later = bm.map((b, i) => b.later ? row(b, i) : "").join(""), rest = bm.map((b, i) => b.later ? "" : row(b, i)).join("");
-    $("#bl").innerHTML = (later ? `<div class="day">para leer</div>${later}<div class="day">marcadores</div>` : "") + (rest || `<div class="dim" style="padding:20px 10px">Aún no hay marcadores.</div>`);
+    const colh = cols.filter(c => !f || norm(c.name + " " + c.tabs.map(x => x.title + " " + x.url).join(" ")).includes(f)).map(c => `<div class="col"><div class="colh"><b>${esc(c.name)}</b><span>${c.tabs.length} pestañas · ${esc(fmtDate(new Date(c.t)))}</span><button class="btn" data-oc="${esc(c.id)}">Abrir todas</button><button class="ib" data-rc="${esc(c.id)}" title="Renombrar">✎</button><button class="ib" data-dc="${esc(c.id)}" title="Quitar">${ICON.x}</button></div><div class="colt">${c.tabs.slice(0, 8).map(x => `<a href="${esc(x.url)}" title="${esc(x.title)}">${favIMG(x.url)}<span>${esc(x.title || host(x.url))}</span></a>`).join("")}${c.tabs.length > 8 ? `<span class="dim">+${c.tabs.length - 8}</span>` : ""}</div></div>`).join("");
+    $("#bl").innerHTML = (colh ? `<div class="day">colecciones de pestañas</div>${colh}` : "") + (later ? `<div class="day">para leer</div>${later}` : "") + (later || colh ? `<div class="day">marcadores</div>` : "") + (rest || `<div class="dim" style="padding:20px 10px">Aún no hay marcadores.</div>`);
+    $$("[data-oc]").forEach(b => b.onclick = () => API.shell("open-collection", b.dataset.oc));
+    $$("[data-dc]").forEach(b => b.onclick = async () => { cols = cols.filter(c => c.id !== b.dataset.dc); await API.set("collections", cols); draw(); });
+    $$("[data-rc]").forEach(b => b.onclick = async () => { const c = cols.find(c => c.id === b.dataset.rc); const n = await askText("Nombre de la colección", c.name); if (n) { c.name = n; await API.set("collections", cols); draw(); } });
     $$("[data-done]").forEach(b => b.onclick = async () => { const [x] = bm.splice(+b.dataset.done, 1); if (x && API.offlineDel) API.offlineDel(x.url); await API.set("bookmarks", bm); draw(); });
     $$("[data-del]").forEach(b => b.onclick = async () => { bm.splice(+b.dataset.del, 1); await API.set("bookmarks", bm); draw(); });
-    $$("[data-ren]").forEach(b => b.onclick = async () => { const x = bm[+b.dataset.ren]; const t = prompt("Nombre del marcador", x.title); if (t != null) { x.title = t; await API.set("bookmarks", bm); draw(); } });
+    $$("[data-ren]").forEach(b => b.onclick = async () => { const x = bm[+b.dataset.ren]; const t = await askText("Nombre del marcador", x.title); if (t != null) { x.title = t; await API.set("bookmarks", bm); draw(); } });
   };
   $("#bf").oninput = draw; draw();
 }

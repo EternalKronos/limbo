@@ -124,6 +124,11 @@ body.split #splitline{display:block}
 .bt button,.pbtn{height:34px;padding:0 14px;border-radius:8px;border:1px solid var(--line2);background:var(--surface);color:var(--txt);cursor:pointer}
 .bt button:hover{border-color:var(--acc)}
 
+/* diálogo de texto */
+#ask .box{width:min(460px,92vw);background:var(--raise);border:1px solid var(--line2);border-radius:14px;box-shadow:0 24px 70px #000c;padding:18px}
+#ask .aq{font-size:14px;color:var(--mut);margin-bottom:10px}#ask input{width:100%;height:40px;border-radius:9px;border:1px solid var(--line2);background:var(--surface);color:var(--txt);font:15px var(--sans);padding:0 12px;outline:0;user-select:text}
+#ask input:focus{border-color:var(--dim)}#ask .ab{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+
 /* paleta de comandos */
 #pal .box{width:min(620px,92vw);background:var(--raise);border:1px solid var(--line2);border-radius:14px;box-shadow:0 24px 70px #000c;overflow:hidden}
 #pal input{width:100%;height:52px;border:0;outline:0;background:none;color:var(--txt);font:16px var(--sans);padding:0 18px;border-bottom:1px solid var(--line);user-select:text}
@@ -180,6 +185,7 @@ body.split #splitline{display:block}
   <div class="st" id="aSt"></div>
   <div class="bt"><button id="aCheck">Buscar actualizaciones</button><button id="aRestart" style="display:none">Reiniciar y actualizar</button><button id="aClose" style="margin-left:auto">Cerrar</button></div>
 </div></div>
+<div class="modal" id="ask"><div class="box"><div class="aq" id="askt"></div><input id="aski" spellcheck="false"><div class="ab"><button class="pbtn" id="askn">Cancelar</button><button class="pbtn" id="asky">Aceptar</button></div></div></div>
 <div class="modal" id="pal"><div class="box"><input id="palq" placeholder="Escribe un comando, una pestaña o un marcador…" spellcheck="false"><div class="ls" id="pall"></div></div></div>
 
 <script>
@@ -270,7 +276,7 @@ function mount(t) {
   });
   wv.addEventListener("did-navigate", e => { if (t === active && document.activeElement === $("#url") && !urlDirty) $("#url").blur(); const prev = t.url; if (hostOf(prev) !== hostOf(e.url)) t.darkOff = false; if (isHome(prev)) t.hlQ = serpQ(prev); else if (!t.hlKeep && normU(e.url) !== normU(prev)) t.hlQ = null; t.hlKeep = false; t.hlq = 0; t.hli = 0; t.url = e.url; t.fav = ""; t.blocked = 0; if (t === active) syncNav(); paintTab(t); record(t); saveSession(); });
   wv.addEventListener("did-navigate-in-page", e => { if (e.isMainFrame) { t.url = e.url; if (t === active) syncNav(); saveSession(); } });
-  wv.addEventListener("page-title-updated", e => { t.title = e.title; paintTab(t); if (t === active) L.title(t.title); record(t); });
+  wv.addEventListener("page-title-updated", e => { t.title = /^(untitled|sin título)?$/i.test(e.title || "") && /\.pdf($|[?#])/i.test(t.url) ? decodeURIComponent(t.url.split(/[?#]/)[0].split("/").pop()) : e.title; paintTab(t); if (t === active) L.title(t.title); record(t); });
   wv.addEventListener("page-favicon-updated", e => { t.fav = (e.favicons || [])[0] || ""; paintTab(t); });
   wv.addEventListener("enter-html-full-screen", () => { document.body.classList.add("fs"); L.fullscreen(true); });
   wv.addEventListener("leave-html-full-screen", () => { document.body.classList.remove("fs"); L.fullscreen(false); });
@@ -642,7 +648,7 @@ $("#fClose").onclick = closeFind;
 /* ---------- paleta de comandos (Ctrl K) ---------- */
 const CMDS = [
   ["Nueva pestaña", "new-tab", "Ctrl T"], ["Nueva pestaña de incógnito", "incognito", "Ctrl Mayús N"], ["Reabrir pestaña cerrada", "reopen", "Ctrl Mayús T"], ["Cerrar pestaña", "close-tab", "Ctrl W"],
-  ["Historial", "history", "Ctrl H"], ["Marcadores", "bookmarks", ""], ["Subrayados", "marks", ""], ["Oscurecer / aclarar esta web", "dark-site", ""], ["Resumir esta página", "summary", ""], ["Leer más tarde (guardar sin conexión)", "later", ""], ["Oscurecer todas las webs claras (activar/desactivar)", "auto-dark", ""], ["Captura de la página entera", "capture-full", ""], ["Quitar subrayados de esta página", "unmark-page", ""], ["Siguiente coincidencia de mi búsqueda", "hl-next", ""], ["Guardar en marcadores", "bookmark", "Ctrl D"], ["Descargas", "downloads", "Ctrl J"], ["Ajustes", "settings", "Ctrl ,"],
+  ["Historial", "history", "Ctrl H"], ["Marcadores", "bookmarks", ""], ["Subrayados", "marks", ""], ["Oscurecer / aclarar esta web", "dark-site", ""], ["Resumir esta página", "summary", ""], ["Leer más tarde (guardar sin conexión)", "later", ""], ["Guardar pestañas como colección", "save-collection", ""], ["Oscurecer todas las webs claras (activar/desactivar)", "auto-dark", ""], ["Captura de la página entera", "capture-full", ""], ["Quitar subrayados de esta página", "unmark-page", ""], ["Siguiente coincidencia de mi búsqueda", "hl-next", ""], ["Guardar en marcadores", "bookmark", "Ctrl D"], ["Descargas", "downloads", "Ctrl J"], ["Ajustes", "settings", "Ctrl ,"],
   ["Modo lectura", "reader", "F9"], ["Leer la página en voz alta", "read-aloud", ""], ["Traducir página al español", "translate", ""], ["Captura de pantalla", "capture", "Ctrl Mayús S"], ["Imprimir", "print", "Ctrl P"], ["Guardar página como PDF", "pdf", ""], ["Vista dividida", "split", ""], ["Pantalla completa", "fullscreen", "F11"],
   ["Buscar en la página", "find", "Ctrl F"], ["Silenciar / activar sonido de la pestaña", "mute", ""], ["Fijar / desfijar pestaña", "pin", ""], ["Duplicar pestaña", "duplicate", ""],
   ["Ver copia archivada (archive.org)", "archive", ""], ["Copiar cita de la página (APA)", "cite", ""], ["Modo foco: 25 minutos", "focus-25", ""], ["Modo foco: 50 minutos", "focus-50", ""], ["Terminar el modo foco", "focus-stop", ""], ["Copiar dirección de la página", "copy-url", ""], ["Ver código fuente", "source", ""], ["Herramientas de desarrollo", "devtools", "F12"],
@@ -651,7 +657,17 @@ const CMDS = [
   ["Borrar historial", "clear-history", ""], ["Borrar cookies e inicios de sesión", "clear", ""], ["Buscar actualizaciones de Limbo", "updates", ""], ["Acerca de Limbo", "about", ""],
 ];
 let pIdx = 0, pItems = [];
-function openPalette() { $("#pal").classList.add("on"); $("#palq").value = ""; drawPalette(); setTimeout(() => $("#palq").focus(), 10); }
+let COLS = [];
+async function openPaletteData() { try { COLS = (await L.get("collections")) || []; } catch {} }
+function openPalette() { openPaletteData().then(() => $("#pal").classList.contains("on") && drawPalette()); $("#pal").classList.add("on"); $("#palq").value = ""; drawPalette(); setTimeout(() => $("#palq").focus(), 10); }
+function ask(title, value = "") {
+  return new Promise(ok => {
+    const m = $("#ask"), i = $("#aski"); $("#askt").textContent = title; i.value = value; m.classList.add("on"); setTimeout(() => { i.focus(); i.select(); }, 10);
+    const done = v => { m.classList.remove("on"); i.onkeydown = null; $("#asky").onclick = $("#askn").onclick = m.onmousedown = null; if (active && active.wv) active.wv.focus(); ok(v); };
+    i.onkeydown = e => { if (e.key === "Enter") done(i.value.trim() || null); if (e.key === "Escape") done(null); };
+    $("#asky").onclick = () => done(i.value.trim() || null); $("#askn").onclick = () => done(null); m.onmousedown = e => { if (e.target === m) done(null); };
+  });
+}
 function closePalette() { $("#pal").classList.remove("on"); if (active && active.wv) active.wv.focus(); }
 function fuzzy(s, q) { s = s.toLowerCase(); q = q.toLowerCase(); if (s.includes(q)) return 2; let i = 0; for (const c of s) if (c === q[i]) i++; return i === q.length ? 1 : 0; }
 function drawPalette() {
@@ -659,7 +675,8 @@ function drawPalette() {
   const cmds = CMDS.map(([n, c, k]) => ({ g: "Comandos", t: n, k, ic: I.cmd, act: () => run(c), s: q ? fuzzy(n, q) : 1 })).filter(x => x.s);
   const tb = tabs.map(t => ({ g: "Pestañas abiertas", t: t.title || "Nueva pestaña", u: shown(t), img: isHome(t.url) ? "" : favURL(t.url), ic: I.tab, act: () => select(t), s: q ? Math.max(fuzzy(t.title || "", q), fuzzy(t.url, q)) : 1 })).filter(x => x.s);
   const bm = BM.map(b => ({ g: "Marcadores", t: b.title || b.url, u: b.url, img: favURL(b.url), ic: I.star, act: () => go(b.url), s: q ? Math.max(fuzzy(b.title || "", q), fuzzy(b.url, q)) : 1 })).filter(x => x.s);
-  pItems = [...(q ? [{ g: "", t: `Buscar «${q}»`, ic: I.search, act: () => go(q), s: 3 }] : []), ...cmds.sort((a, b) => b.s - a.s).slice(0, q ? 8 : 40), ...tb.slice(0, 8), ...(palText.q === q ? palText.items : []), ...bm.slice(0, 8)];
+  const cols = COLS.map(c => ({ g: "Colecciones", t: c.name, u: `${c.tabs.length} pestañas · ${c.tabs.slice(0, 3).map(x => hostOf(x.url)).join(", ")}`, ic: I.tab, act: () => run("open-collection", c.id), s: q ? fuzzy(c.name, q) : 1 })).filter(x => x.s);
+  pItems = [...(q ? [{ g: "", t: `Buscar «${q}»`, ic: I.search, act: () => go(q), s: 3 }] : []), ...cmds.sort((a, b) => b.s - a.s).slice(0, q ? 8 : 40), ...tb.slice(0, 8), ...(palText.q === q ? palText.items : []), ...cols.slice(0, q ? 5 : 3), ...bm.slice(0, 8)];
   let g = null, html = "";
   pItems.forEach((it, i) => { if (it.g && it.g !== g) { g = it.g; html += `<div class="hd">${esc(g)}</div>`; } html += `<div class="it ${i === pIdx ? "on" : ""}" data-i="${i}"><span class="ic">${it.img ? `<img src="${esc(it.img)}" onerror="this.remove()">` : it.ic}</span><span class="t">${esc(it.t)}</span><span class="u">${esc(it.u || "")}</span>${it.k ? `<kbd>${esc(it.k)}</kbd>` : ""}</div>`; });
   $("#pall").innerHTML = html || `<div class="hd">sin coincidencias</div>`;
@@ -745,6 +762,20 @@ async function runCmd(c, arg) {
         else toast("Guardado en «Para leer» (esta página no tiene un artículo que guardar sin conexión)");
       } catch { toast("Guardado en «Para leer»"); }
       syncNav(); break;
+    }
+    case "save-collection": {
+      const list = tabs.filter(x => !x.incog && /^https?:/.test(x.url)).map(x => ({ url: x.url, title: x.title || hostOf(x.url) }));
+      if (!list.length) { toast("No hay pestañas con webs que guardar"); break; }
+      const name = await ask(`Guardar ${list.length} ${list.length === 1 ? "pestaña" : "pestañas"} como colección. Nombre:`, new Date().toLocaleDateString("es-ES", { day: "numeric", month: "long" }));
+      if (!name) break;
+      const cols = (await L.get("collections")) || [];
+      cols.unshift({ id: Date.now().toString(36), name: name.slice(0, 80), t: Date.now(), tabs: list });
+      await L.set("collections", cols.slice(0, 100)); toast(`Colección «${name}» guardada`, "Ver", () => run("bookmarks")); break;
+    }
+    case "open-collection": {
+      const c = ((await L.get("collections")) || []).find(x => x.id === arg); if (!c) break;
+      let prev = null; c.tabs.forEach((x, i) => { prev = newTab(x.url, i === 0, { lazy: i > 0, title: x.title, ...(prev ? { after: prev } : {}) }); });
+      toast(`Abierta «${c.name}» · ${c.tabs.length} pestañas`); break;
     }
     case "read-aloud": case "reader": case "summary": {
       if (!web || !wv) { toast("El modo lectura funciona en páginas web"); break; }

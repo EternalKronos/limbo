@@ -63,6 +63,17 @@ function toast(msg, action, fn) {
   if (action) t.querySelector("button").onclick = () => { t.classList.remove("on"); fn && fn(); };
   t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), action ? 6000 : 3200);
 }
+// Electron no tiene prompt(): diálogo propio con la estética de Limbo
+function askText(title, value = "") {
+  return new Promise(ok => {
+    const m = document.createElement("div"); m.className = "askm";
+    m.innerHTML = `<div class="askb"><div class="askt"></div><input spellcheck="false"><div class="askr"><button class="btn ghost" data-a="0">Cancelar</button><button class="btn" data-a="1">Aceptar</button></div></div>`;
+    $(".askt", m).textContent = title; const i = $("input", m); i.value = value; document.body.appendChild(m); setTimeout(() => { i.focus(); i.select(); }, 10);
+    const done = v => { m.remove(); ok(v); };
+    i.onkeydown = e => { if (e.key === "Enter") done(i.value.trim() || null); if (e.key === "Escape") done(null); };
+    m.onclick = e => { const b = e.target.closest("[data-a]"); if (b) done(b.dataset.a === "1" ? i.value.trim() || null : null); else if (e.target === m) done(null); };
+  });
+}
 async function copyText(s) { try { await navigator.clipboard.writeText(s); toast("Copiado"); } catch { toast("No se pudo copiar"); } }
 const ICON = {
   search: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
