@@ -811,6 +811,34 @@ const ANSWERS = [
     }
     el.innerHTML = card(lbl, `<div class="cas">${body}</div><div class="row">${m.op !== "int" && m.op !== "d2" ? `<a class="btn ghost" data-q="segunda derivada de ${esc(m.f)}">Segunda derivada</a>` : ""}<a class="btn ghost" data-q="graficar ${esc(m.f)}">Ver la gráfica</a><a class="btn ghost" href="https://www.wolframalpha.com/input?i=${encodeURIComponent((m.op === "int" ? "integrate " : "derivative of ") + m.f)}">Wolfram Alpha ↗</a></div>`);
   } },
+  { id: "thes", test: q => {
+    const t = q.trim().toLowerCase().replace(/[¿?«»"]/g, "");
+    let kw, w, m = t.match(/^(synonyms?|sin[oó]nimos?(?: en ingl[eé]s)?|thesaurus|another word for|other words for|antonyms?|opposite of|ant[oó]nimos?(?: en ingl[eé]s)?)\s+(?:of\s+|for\s+|de\s+)?(?:to\s+)?([a-z][a-z'-]*(?: [a-z][a-z'-]*){0,2})$/);
+    if (m) [kw, w] = [m[1], m[2]];
+    else if ((m = t.match(/^([a-z][a-z'-]*)\s+(synonyms?|antonyms?|thesaurus)$/))) [kw, w] = [m[2], m[1]];
+    else return null;
+    if (/sin[oó]nimo|ant[oó]nimo/.test(kw) && !/ingl/.test(kw) && !/^[a-z' -]+$/.test(w)) return null;
+    if (/sin[oó]nimo|ant[oó]nimo/.test(kw) && !/ingl/.test(kw) && /[áéíóúñ]/.test(w)) return null;
+    return { w, ant: /ant|opposite/.test(kw) };
+  }, run: async (m, el) => {
+    const q = encodeURIComponent(m.w);
+    const [syn, ant] = await Promise.all([net(`https://api.datamuse.com/words?ml=${q}&max=60&md=pf`, { json: true, cloud: false }).catch(() => []), net(`https://api.datamuse.com/words?rel_ant=${q}&max=12&md=f`, { json: true, cloud: false }).catch(() => [])]);
+    const freq = x => +((x.tags || []).find(t => /^f:/.test(t)) || "f:0").slice(2);
+    const close = syn.filter(x => (x.tags || []).includes("syn")), rest = syn.filter(x => !(x.tags || []).includes("syn")).slice(0, 14);
+    if (!close.length && !rest.length && !ant.length) throw new Error("sin sinónimos");
+    const POS = { adj: "adjetivo", n: "sustantivo", v: "verbo", adv: "adverbio" };
+    close.sort((p, q) => freq(q) - freq(p));
+    const groups = {}; for (const x of close) { const p = ["adj", "v", "n", "adv"].find(p => (x.tags || []).includes(p)) || "otros"; (groups[p] = groups[p] || []).push(x); }
+    const chip = x => { const f = freq(x), lvl = f >= 20 ? "" : f >= 2 ? " mid" : " rare"; return `<a class="thw${lvl}" data-q="synonyms of ${esc(x.word)}" title="${f >= 20 ? "muy común" : f >= 2 ? "algo menos común" : "poco común, registro más culto"} · ${fmt(Math.round(f * 10) / 10)} por millón">${esc(x.word)}</a>`; };
+    const row = (lbl, xs) => xs.length ? `<div class="thr"><span>${lbl}</span><div>${xs.slice(0, 26).map(chip).join("")}</div></div>` : "";
+    el.innerHTML = card("thesaurus · inglés", `<div class="thh"><b>${esc(m.w)}</b><button class="btn ghost" id="thsay">▶</button></div>
+      ${m.ant ? row("antónimos", ant) : ""}
+      ${Object.entries(groups).map(([p, xs]) => row(POS[p] || p, xs)).join("")}
+      ${!m.ant ? row("antónimos", ant) : ""}
+      ${row("relacionadas", rest)}
+      <div class="sm" style="margin-top:10px">Más claras, las palabras menos comunes (útiles para subir de nivel en un writing); al pasar el ratón ves lo frecuente que es cada una.</div>`, `<span>datamuse</span>`);
+    $("#thsay", el).onclick = () => sayEN(m.w);
+  } },
   { id: "irv", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?«»"]/g, "");
     if (/^((lista|tabla) de )?(los )?verbos irregulares( en| de(l)?)? ingl[eé]s$|^(english )?irregular verbs( list)?$/.test(t)) return { list: true };

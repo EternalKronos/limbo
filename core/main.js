@@ -80,7 +80,7 @@ const ALLOW = [
   /(^|\.)open-meteo\.com$/, /^api\.frankfurter\.app$/, /^news\.google\.com$/, /^r\.jina\.ai$/,
   /^api\.github\.com$/, /^registry\.npmjs\.org$/, /^api\.npmjs\.org$/, /^pypi\.org$/, /^api\.coingecko\.com$/,
   /^api\.mymemory\.translated\.net$/, /^wiby\.me$/, /^archive\.org$/, /^api\.ipify\.org$/, /^ipapi\.co$/,
-  /^api\.dictionaryapi\.dev$/, /^api\.stackexchange\.com$/, /^raw\.githubusercontent\.com$/, /^nominatim\.openstreetmap\.org$/, /^photon\.komoot\.io$/, /^date\.nager\.at$/, /^api\.openalex\.org$/, /^openlibrary\.org$/,
+  /^api\.dictionaryapi\.dev$/, /^api\.datamuse\.com$/, /^api\.stackexchange\.com$/, /^raw\.githubusercontent\.com$/, /^nominatim\.openstreetmap\.org$/, /^photon\.komoot\.io$/, /^date\.nager\.at$/, /^api\.openalex\.org$/, /^openlibrary\.org$/,
 ];
 const privateHost = h => /^(localhost|.*\.local|.*\.internal|0\.0\.0\.0|\[?::1\]?)$/i.test(h) ||
   /^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h);
@@ -259,6 +259,7 @@ ipcMain.handle("limbo:pw-probe", guard((_e, wcid) => new Promise(ok => { const w
 // Webs del panel lateral: su menú contextual no ofrece las acciones de la pestaña
 const PANEL = new Set();
 ipcMain.on("limbo:panel-wc", (e, id) => { if (isInternal(e)) PANEL.add(id); });
+ipcMain.on("limbo:thesaurus", (_e, w) => { if (typeof w === "string" && /^[a-z][a-z' -]{0,40}$/i.test(w)) send("search-tab", "synonyms of " + w.toLowerCase()); });
 // Abrir un archivo del ordenador (PDF, imagen, página guardada…) en una pestaña
 ipcMain.handle("limbo:pick-file", guard(async () => {
   const { dialog } = require("electron");

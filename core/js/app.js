@@ -1215,6 +1215,7 @@ const NEWS = [
     ["Media ponderada y qué nota necesito", "«media ponderada 8 30% 6 50%» o «qué nota necesito para aprobar»: escribes cada nota con lo que vale y Limbo calcula la media y lo que te hace falta sacar en lo que queda para llegar a la nota que quieras."],
     ["Interés compuesto e hipotecas", "«interés compuesto»: cuánto tendrás con un capital, lo que aportes cada mes y un interés, con la gráfica año a año. «hipoteca de 150.000 al 3% a 25 años»: la cuota, lo que pagas de intereses y el cuadro de amortización."],
     ["Elasticidades (Economics)", "Busca «elasticidad», «PED», «YED», «XED» o «PES»: pones los valores de antes y después y te da los porcentajes, la elasticidad paso a paso y qué significa (con los términos en inglés del examen)."],
+    ["Sinónimos en inglés", "«synonyms of important», «antonyms of generous» o «sinónimos en inglés de big»: agrupados por tipo de palabra y con las menos comunes destacadas, para subir el nivel de un writing. También desde el diccionario del doble clic → «Más sinónimos»."],
     ["Verbos irregulares en inglés", "«pasado de buy», «past of go» o «verbos irregulares en inglés»: la tabla de los 155 más usados, con pronunciación y un modo «Ponme a prueba» para practicarlos. Funciona sin internet."],
     ["Conjugación de verbos", "Busca «conjugar tener» o «conjugación de ir»: todos los tiempos en indicativo, subjuntivo e imperativo, con las letras irregulares en color."],
   ]],

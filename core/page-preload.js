@@ -120,7 +120,8 @@ if (/^https?:$/.test(location.protocol)) {
         if (!d || (!d.meanings.length && !d.es)) { box.innerHTML = `<div class="card"><span class="ld">No encuentro «${esc(word)}» en el diccionario.</span></div>`; return; }
         box.innerHTML = `<div class="card"><div class="hd"><span class="wd">${esc(d.word)}</span>${d.ipa ? `<span class="ipa">${esc(d.ipa)}</span>` : ""}${d.audio ? `<button class="sp">▶ oír</button>` : ""}</div>${d.es ? `<div class="es">${esc(d.es)}</div>` : ""}
           ${d.meanings.map(m => `<div class="pos">${esc(m.pos)}</div><ol>${m.defs.map(x => `<li>${esc(x.d)}${x.ex ? `<div class="ex">“${esc(x.ex)}”</div>` : ""}</li>`).join("")}</ol>${m.syn.length ? `<div class="syn">sinónimos: ${esc(m.syn.join(", "))}</div>` : ""}`).join("")}
-          <div class="ft"><a href="https://dictionary.cambridge.org/dictionary/english/${encodeURIComponent(d.word)}" target="_blank">Cambridge</a> · <a href="https://www.wordreference.com/es/translation.asp?tranword=${encodeURIComponent(d.word)}" target="_blank">WordReference</a></div></div>`;
+          <div class="ft"><a href="https://dictionary.cambridge.org/dictionary/english/${encodeURIComponent(d.word)}" target="_blank">Cambridge</a> · <a href="https://www.wordreference.com/es/translation.asp?tranword=${encodeURIComponent(d.word)}" target="_blank">WordReference</a> · <a href="#" class="ths">Más sinónimos</a></div></div>`;
+        const th = box.querySelector(".ths"); if (th) th.onclick = e => { e.preventDefault(); ipcRenderer.send("limbo:thesaurus", d.word); close(); };
         const sp = box.querySelector(".sp"); if (sp) sp.onclick = () => { try { new Audio(d.audio).play(); } catch {} };
       };
     }, 10), true);
