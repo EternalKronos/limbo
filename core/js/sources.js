@@ -129,9 +129,9 @@ async function webSearch(q, page = 1, f = {}) {
     try { return await attempt("yahoo", true, false, 20000); } catch {}
     return attempt("bing", true, false, 20000);
   }
-  // Yahoo y DuckDuckGo a la vez: gana el primero que dé resultados con sentido
-  try { return await Promise.any([attempt("yahoo", false, false, 7000), sleep(250).then(() => attempt("ddg", false, false, 7000))]); } catch {}
-  for (const [name, cloud, alt, ms] of [["yahoo", false, true, 6000], ["bing", false, false, 6000], ["yahoo", true, false, 20000]]) {
+  // Yahoo, DuckDuckGo y Bing a la vez: gana el primero que dé resultados con sentido
+  try { return await Promise.any([attempt("yahoo", false, false, 7000), sleep(250).then(() => attempt("ddg", false, false, 7000)), sleep(900).then(() => attempt("bing", false, false, 7000))]); } catch {}
+  for (const [name, cloud, alt, ms] of [["yahoo", false, true, 6000], ["ddg", false, false, 9000], ["yahoo", true, false, 20000], ["bing", true, false, 20000]]) {
     try { return await attempt(name, cloud, alt, ms); } catch (e) { var lastErr = e; }
   }
   throw lastErr || new Error("sin resultados");

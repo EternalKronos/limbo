@@ -50,7 +50,7 @@ function search(q, t) {
 function route() {
   const p = params(); closeOverlays();
   const page = [...p.keys()][0] || "";
-  if (["ajustes", "historial", "marcadores", "descargas"].includes(page)) return renderPage(page);
+  if (["ajustes", "historial", "marcadores", "descargas", "subrayados"].includes(page)) return renderPage(page);
   if (p.get("lector") || p.get("id")) return renderReader(p.get("id"), p.get("u"));
   if (p.has("foco")) return renderFocus(p.get("foco"));
   const q = p.get("q");
@@ -187,6 +187,14 @@ function renderSerp() {
 }
 const stale = my => my !== ctl;
 const skel = n => Array.from({ length: n }, (_, i) => `<div style="padding:14px 0 22px"><div style="display:flex;gap:11px;align-items:center;margin-bottom:10px"><div class="sk" style="width:28px;height:28px;border-radius:8px"></div><div><div class="sk" style="width:${110 + i * 13}px;height:10px;margin-bottom:6px"></div><div class="sk" style="width:${170 + i * 9}px;height:9px"></div></div></div><div class="sk" style="width:${72 - i * 4}%;height:17px;margin-bottom:10px"></div><div class="sk" style="width:96%;height:11px;margin-bottom:7px"></div><div class="sk" style="width:${58 + i * 5}%;height:11px"></div></div>`).join("");
+function showMemory(my, box, seen) {
+  if (!API || !box) return;
+  API.recall(cur.q).then(mem => {
+    if (stale(my) || !mem.length) return;
+    const fresh = mem.filter(x => x.mark || !seen.has(x.url)).slice(0, 3); if (!fresh.length) return;
+    box.insertAdjacentHTML("afterbegin", `<div class="blk mem"><div class="bh"><h4>${ICON.clock}De tu memoria</h4><a href="#${fresh.some(x => x.mark) ? "subrayados" : "historial"}">${fresh.some(x => x.mark) ? "subrayados" : "historial"} →</a></div>${fresh.map(x => `<a class="memi" href="${esc(x.url)}">${favIMG(x.url)}<div style="min-width:0"><div class="mt">${esc(x.title || x.url)}</div><div class="ms${x.mark ? " mk" : ""}">${esc(x.snip)}</div><div class="mu">${esc(crumbs(x.url))} · ${x.mark ? "subrayado" : "visitada"} ${esc(fmtDate(new Date(x.t)))}</div></div></a>`).join("")}</div>`);
+  }).catch(() => {});
+}
 function errorBox(msg, retry) {
   return `<div class="note"><div class="t">// sin resultados</div>${esc(msg)}<div class="row"><button class="btn" onclick="route()">Reintentar</button>
     <a class="btn ghost" href="https://duckduckgo.com/?q=${encodeURIComponent(cur.q)}">DuckDuckGo ↗</a><a class="btn ghost" href="https://www.google.com/search?q=${encodeURIComponent(cur.q)}">Google ↗</a><a class="btn ghost" href="https://www.bing.com/search?q=${encodeURIComponent(cur.q)}">Bing ↗</a></div></div>`;
@@ -220,7 +228,8 @@ async function renderWeb(my) {
     if (stale(my)) return;
     const had = await ansP;
     let alt = []; try { alt = (await suggest(cur.q)).filter(s => norm(s) !== norm(cur.q)); } catch {}
-    $("#res").innerHTML = (alt.length ? `<div class="fix">¿Quisiste decir <a data-q="${esc(alt[0])}">${esc(alt[0])}</a>?</div>` : "") + (had ? "" : errorBox("No se han podido obtener resultados ahora mismo (" + e.message + "). Suele ser algo momentáneo."));
+    $("#res").innerHTML = (alt.length ? `<div class="fix">¿Quisiste decir <a data-q="${esc(alt[0])}">${esc(alt[0])}</a>?</div>` : "") + (had ? "" : errorBox("No se han podido obtener resultados ahora mismo (" + e.message + "). Suele ser algo momentáneo.")) + `<div id="memx"></div>`;
+    showMemory(my, $("#memx"), new Set());
     return;
   }
   if (stale(my)) return;
@@ -230,11 +239,7 @@ async function renderWeb(my) {
   res.innerHTML = `<div class="meta"><span>${secs} s</span><span>fuente: ${esc(r.via)}</span>${cur.f.lens ? `<span>lente: ${esc(LENSES[cur.f.lens].name)}</span>` : ""}<span id="hidn"></span></div>` + (r.fix ? `<div class="fix">Mostrando resultados de <a data-q="${esc(r.fix)}">${esc(r.fix)}</a></div>` : "") + `<div id="list"></div><div id="more" class="loadmore"></div>`;
   addResults(r.list, st);
   // páginas que ya visitaste y que hablan de esto (búsqueda local en tu memoria)
-  if (API && SET.memory !== false) API.recall(cur.q).then(mem => {
-    if (stale(my) || !mem.length) return;
-    const fresh = mem.filter(x => !st.seen.has(x.url)).slice(0, 3); if (!fresh.length) return;
-    $("#list").insertAdjacentHTML("afterbegin", `<div class="blk mem"><div class="bh"><h4>${ICON.clock}De tu memoria</h4><a href="#historial">historial →</a></div>${fresh.map(x => `<a class="memi" href="${esc(x.url)}">${favIMG(x.url)}<div style="min-width:0"><div class="mt">${esc(x.title || x.url)}</div><div class="ms">${esc(x.snip)}</div><div class="mu">${esc(crumbs(x.url))} · visitada ${esc(fmtDate(new Date(x.t)))}</div></div></a>`).join("")}</div>`);
-  }).catch(() => {});
+  showMemory(my, $("#list"), st.seen);
   // bloques de imágenes, vídeos y noticias intercalados, como en Google
   if (extras) {
     extras.images.then(imgs => { if (stale(my) || imgs.length < 4) return; const at = $$("#list .r")[1]; if (!at) return; IMGS = imgs; at.insertAdjacentHTML("afterend", imageStrip(imgs)); bindStrip(); });
@@ -589,7 +594,7 @@ async function renderFocus(url) {
 async function renderPage(page) {
   cur = null;
   if (!API) { document.body.innerHTML = `<div class="page"><h1>${page}</h1><p class="lead">Solo disponible dentro de Limbo.</p></div>`; return; }
-  ({ ajustes: pageSettings, historial: pageHistory, marcadores: pageBookmarks, descargas: pageDownloads })[page]();
+  ({ ajustes: pageSettings, historial: pageHistory, marcadores: pageBookmarks, descargas: pageDownloads, subrayados: pageMarks })[page]();
 }
 async function pageSettings() {
   document.title = "Ajustes";
@@ -612,6 +617,7 @@ async function pageSettings() {
       ${sw("adblock", "Bloquear anuncios y rastreadores", "Usa una lista pública de más de 3.000 dominios de publicidad y rastreo.")}
       ${sw("darkWeb", "Webs en modo oscuro", "Pide a las webs que tengan modo oscuro que lo usen (YouTube, GitHub, Wikipedia…).")}
       ${sw("history", "Guardar historial", "Webs visitadas y búsquedas, solo en este ordenador. Las pestañas de incógnito nunca guardan nada.")}
+      ${sw("highlightQ", "Resaltar lo que buscaste", "Al abrir un resultado, marca tus palabras en la página. El botón del lápiz en la barra salta de una a otra.")}
       ${sw("memory", "Memoria de páginas", "Guarda el texto de las webs que visitas (solo en este ordenador) para encontrarlas después buscando lo que decían.")}
       ${sw("restore", "Reabrir las pestañas al arrancar", "Limbo vuelve a abrir lo que tenías abierto.")}
       ${sw("spell", "Corrector ortográfico", "Subraya las faltas al escribir (español e inglés); clic derecho para ver sugerencias.")}
@@ -695,6 +701,28 @@ async function pageBookmarks() {
     $$("[data-ren]").forEach(b => b.onclick = async () => { const x = bm[+b.dataset.ren]; const t = prompt("Nombre del marcador", x.title); if (t != null) { x.title = t; await API.set("bookmarks", bm); draw(); } });
   };
   $("#bf").oninput = draw; draw();
+}
+async function pageMarks() {
+  document.title = "Subrayados";
+  let mk = (await API.get("marks")) || [];
+  document.body.innerHTML = `<div class="page"><h1>subrayados</h1><p class="lead">Selecciona texto en cualquier web, clic derecho y «Subrayar». Se queda marcado cuando vuelves a la página y aparece al buscar algo que contenga.</p>
+    <div class="row" style="gap:8px;margin:0 0 14px"><input class="search-in" id="mf" placeholder="Buscar en tus subrayados" style="margin:0;flex:1"><button class="btn ghost" id="mcopy">Copiar todo</button></div><div id="ml"></div></div>`;
+  const draw = () => {
+    const f = norm($("#mf").value), groups = new Map();
+    mk.forEach((m, i) => { if (f && !norm(m.text + " " + m.title + " " + m.url).includes(f)) return; if (!groups.has(m.url)) groups.set(m.url, []); groups.get(m.url).push(i); });
+    const order = [...groups.entries()].sort((a, b) => Math.max(...b[1].map(i => mk[i].ts)) - Math.max(...a[1].map(i => mk[i].ts)));
+    $("#ml").innerHTML = order.map(([u, ids]) => `<div class="mkg"><a class="mkh" href="${esc(u)}">${favIMG(u)}<div style="min-width:0"><b>${esc(mk[ids[0]].title || u)}</b><span>${esc(crumbs(u))} · ${esc(fmtDate(new Date(Math.max(...ids.map(i => mk[i].ts)))))}</span></div></a>
+      ${ids.map(i => `<div class="mki"><p>${esc(mk[i].text)}</p><button class="ib" data-cp="${i}" title="Copiar">${ICON.copy || "⧉"}</button><button class="ib" data-del="${i}" title="Quitar">${ICON.x}</button></div>`).join("")}</div>`).join("")
+      || `<div class="dim" style="padding:20px 10px">${f ? "Nada coincide." : "Aún no has subrayado nada."}</div>`;
+    $$("[data-del]").forEach(b => b.onclick = async () => { mk.splice(+b.dataset.del, 1); await API.set("marks", mk); draw(); });
+    $$("[data-cp]").forEach(b => b.onclick = () => copyText(mk[+b.dataset.cp].text));
+  };
+  $("#mf").oninput = draw; draw();
+  $("#mcopy").onclick = () => {
+    const by = new Map(); mk.forEach(m => { if (!by.has(m.url)) by.set(m.url, { t: m.title, l: [] }); by.get(m.url).l.push(m.text); });
+    const txt = [...by.entries()].map(([u, g]) => `${g.t}\n${u}\n${g.l.map(x => "  · " + x).join("\n")}`).join("\n\n");
+    copyText(txt);
+  };
 }
 async function pageDownloads() {
   document.title = "Descargas";

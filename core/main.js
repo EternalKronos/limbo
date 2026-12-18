@@ -36,9 +36,10 @@ const DEFAULTS = {
     spell: true,              // corrector ortográfico
     startInfo: true,          // fecha, hora y tiempo en la página de inicio
     memory: true,             // recordar el texto de las páginas visitadas (solo en este ordenador)
+    highlightQ: true,         // resaltar lo buscado al abrir un resultado
     focusSites: ["youtube.com", "tiktok.com", "instagram.com", "x.com", "twitter.com", "reddit.com", "twitch.tv", "netflix.com", "facebook.com", "9gag.com"],
   },
-  history: [], bookmarks: [], blocked: [], raised: [], session: [], searches: [], focus: { until: 0 },
+  history: [], bookmarks: [], blocked: [], raised: [], session: [], searches: [], focus: { until: 0 }, marks: [],
 };
 let DB;
 try { DB = JSON.parse(fs.readFileSync(DATA_FILE, "utf8")); } catch { DB = {}; }
@@ -149,12 +150,11 @@ ipcMain.on("limbo:remember", (e, url, title, text) => {
   memSave();
 });
 ipcMain.handle("limbo:recall", guard((_e, q) => {
-  if (!DB.settings.memory) return [];
-  memLoad();
+  if (DB.settings.memory) memLoad();
   const terms = memNorm(q).split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 2);
   if (!terms.length) return [];
   const out = [];
-  for (const x of MEM) {
+  for (const x of DB.settings.memory ? MEM : []) {
     let score = 0, ok = true;
     for (const w of terms) { const c = x.n.split(w).length - 1; if (!c) { ok = false; break; } score += Math.min(c, 6); }
     if (!ok) continue;
@@ -162,7 +162,11 @@ ipcMain.handle("limbo:recall", guard((_e, q) => {
     const at = x.n.indexOf(terms[0], memNorm(x.title).length), from = Math.max(0, at - 90);
     out.push({ url: x.url, title: x.title, t: x.t, score, snip: at >= 0 ? (from ? "…" : "") + x.text.slice(from, from + 240) + "…" : x.text.slice(0, 200) + "…" });
   }
-  return out.sort((a, b) => b.score - a.score).slice(0, 4);
+  for (const k of DB.marks || []) {
+    const n = memNorm(k.text);
+    if (terms.every(w => n.includes(w))) out.push({ url: k.url, title: k.title, t: k.ts, score: 50 + terms.length, snip: k.text.slice(0, 260) + (k.text.length > 260 ? "…" : ""), mark: true });
+  }
+  return out.sort((a, b) => b.score - a.score).slice(0, 5);
 }));
 ipcMain.handle("limbo:forget-memory", guard(() => { MEM = []; try { fs.unlinkSync(MEM_FILE); } catch {} return true; }));
 
@@ -363,6 +367,7 @@ app.on("web-contents-created", (_e, contents) => {
       t.push({ role: "copy", label: "Copiar" },
         { label: `Buscar «${s.slice(0, 28)}${s.length > 28 ? "…" : ""}»`, click: () => send("search-tab", s) },
         { label: "Traducir al español", click: () => send("search-tab", "traducir " + s.slice(0, 450) + " al español") });
+      if (/^https?:/.test(contents.getURL())) t.push({ label: "Subrayar", click: () => send("cmd", "mark", p.selectionText) });
     }
     if (!p.isEditable) {
       if (t.length && t[t.length - 1].type !== "separator") t.push({ type: "separator" });

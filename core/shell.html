@@ -153,6 +153,7 @@ body.split #splitline{display:block}
       <input id="url" spellcheck="false" placeholder="Busca o escribe una dirección">
       <span id="zoom" title="Restablecer zoom"></span>
       <button type="button" class="ai" id="bReader" title="Modo lectura (F9)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 5.5C5 4.5 8 4.5 12 6.5c4-2 7-2 9-1v13c-2-1-5-1-9 1-4-2-7-2-9-1z"/><path d="M12 6.5v13"/></svg></button>
+      <button type="button" class="ai" id="hlb" title="Saltar a lo que buscaste en esta página (clic derecho: quitar)" style="display:none"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 20h7"/><path d="M14.5 4.5l5 5L10 19H5v-5z"/></svg><b id="hln"></b></button>
       <button type="button" class="ai" id="shield" title="Anuncios y rastreadores bloqueados en esta página"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg><b id="shn"></b></button>
       <button type="button" class="ai" id="bStar" title="Guardar en marcadores (Ctrl+D)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg></button>
       <div id="sugg"></div>
@@ -227,7 +228,7 @@ function newTab(url = HOME, focus = true, opts = {}) {
   el.className = "tab" + (opts.incog ? " incog" : "") + (opts.pinned ? " pin" : "");
   el.draggable = true;
   el.innerHTML = `<span class="fav load"></span><span class="tt">Nueva pestaña</span><button class="snd" title="Silenciar">${I.vol}</button><button class="x" title="Cerrar (Ctrl+W)"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
-  const t = { id, wv: null, el, url, title: opts.title || "", fav: "", loading: !opts.lazy, failed: "", ready: false, zoom: 0, incog: !!opts.incog, pinned: !!opts.pinned, muted: false, audible: false, blocked: 0 };
+  const t = { id, wv: null, el, url, hlQ: opts.hlQ || null, hlKeep: !!opts.hlQ, title: opts.title || "", fav: "", loading: !opts.lazy, failed: "", ready: false, zoom: 0, incog: !!opts.incog, pinned: !!opts.pinned, muted: false, audible: false, blocked: 0 };
   const after = opts.after === undefined ? active : opts.after;
   let idx = after ? tabs.indexOf(after) + 1 : tabs.length;
   const pins = tabs.filter(x => x.pinned).length;
@@ -259,12 +260,13 @@ function mount(t) {
   wv.addEventListener("did-start-loading", () => { t.loading = true; t.failed = ""; paintTab(t); if (t === active) { syncNav(); bar(25); } });
   wv.addEventListener("did-stop-loading", () => {
     t.loading = false; paintTab(t); if (t === active) { syncNav(); bar(100); }
+    if (/^https?:/.test(t.url)) { const u = t.url; setTimeout(() => t.url === u && paintMarks(t), 250); setTimeout(() => t.url === u && paintMarks(t), 2500); }
     if (!t.incog && S.memory !== false && /^https?:/.test(t.url) && !/(^|\.)(google|bing|yahoo|duckduckgo)\.[a-z.]+\/(search|html|\?)/.test(t.url.replace(/^https?:\/\//, ""))) {
       const u = t.url; clearTimeout(t.memT);
       t.memT = setTimeout(() => { if (!t.wv || t.url !== u) return; t.wv.executeJavaScript(`(document.body&&document.body.innerText||"").slice(0,20000)`).then(txt => L.remember(u, t.title, txt)).catch(() => {}); }, 2500);
     }
   });
-  wv.addEventListener("did-navigate", e => { t.url = e.url; t.fav = ""; t.blocked = 0; if (t === active) syncNav(); paintTab(t); record(t); saveSession(); });
+  wv.addEventListener("did-navigate", e => { if (t === active && document.activeElement === $("#url") && !urlDirty) $("#url").blur(); const prev = t.url; if (isHome(prev)) t.hlQ = serpQ(prev); else if (!t.hlKeep && normU(e.url) !== normU(prev)) t.hlQ = null; t.hlKeep = false; t.hlq = 0; t.hli = 0; t.url = e.url; t.fav = ""; t.blocked = 0; if (t === active) syncNav(); paintTab(t); record(t); saveSession(); });
   wv.addEventListener("did-navigate-in-page", e => { if (e.isMainFrame) { t.url = e.url; if (t === active) syncNav(); saveSession(); } });
   wv.addEventListener("page-title-updated", e => { t.title = e.title; paintTab(t); if (t === active) L.title(t.title); record(t); });
   wv.addEventListener("page-favicon-updated", e => { t.fav = (e.favicons || [])[0] || ""; paintTab(t); });
@@ -362,6 +364,62 @@ setInterval(() => {
   }
 }, 120e3);
 
+let urlDirty = false;
+$("#url").addEventListener("input", () => urlDirty = true); $("#url").addEventListener("blur", () => urlDirty = false);
+
+/* ---------- resaltado: lo que buscaste y lo que subrayaste ---------- */
+let MARKS = [];
+const serpQ = u => isHome(u) && new URLSearchParams((u || "").split("#")[1] || "").get("q") || null;
+const normU = u => (u || "").split("#")[0].replace(/\/$/, "");
+const STOP = new Set("de la que el en y a los del se las por un para con no una su al lo como mas más o pero sus le ya fue este ha si sí porque esta son entre cuando muy sin sobre también me hasta hay donde quien desde todo nos durante todos uno les ni contra otros ese eso ante ellos e esto mí antes algunos qué unos yo otro otras otra él tanto esa estos mucho quienes nada muchos cual poco ella estar estas algunas algo nosotros the of and to in is for on with how what que cómo como".split(" "));
+const hlTerms = q => [...new Set(q.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/"[^"]*"/g, m => " " + m.slice(1, -1).replace(/\s+/g, "\u0001") + " ").split(/[^\p{L}\p{N}\u0001]+/u).map(w => w.replace(/\u0001/g, " ")).filter(w => w.length > 2 && !STOP.has(w) && !/^(site|filetype|intitle)$/.test(w)))].slice(0, 8);
+const HL_SRC = function (marks, terms) {
+  if (!window.CSS || !CSS.highlights || !window.Highlight || !document.body) return [0, 0];
+  const fold = c => c.charCodeAt(0) < 128 ? c.toLowerCase() : c.normalize("NFD")[0].toLowerCase();
+  const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement && !/^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|TEMPLATE)$/.test(n.parentElement.tagName) && n.nodeValue.trim() ? 1 : 3 });
+  let s = "", N = [], O = [], n, sp = true, prev = null;
+  while ((n = tw.nextNode()) && s.length < 600000) {
+    if (prev && !sp) { s += " "; N.push(prev); O.push(prev.nodeValue.length - 1); sp = true; }
+    const v = n.nodeValue;
+    for (let i = 0; i < v.length; i++) { const w = /\s/.test(v[i]); if (w && sp) continue; s += w ? " " : fold(v[i]); N.push(n); O.push(i); sp = w; }
+    prev = n;
+  }
+  const rng = (a, b) => { try { const r = new Range(); r.setStart(N[a], O[a]); r.setEnd(N[b], O[b] + 1); return r; } catch { return null; } };
+  const q = [];
+  for (const t of terms) { const re = new RegExp("(?<![\\p{L}\\p{N}])" + t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\p{L}{0,3}(?![\\p{L}])", "gu"); let m; while ((m = re.exec(s)) && q.length < 2000) { const r = rng(m.index, m.index + m[0].length - 1); r && q.push([m.index, r]); } }
+  q.sort((a, b) => a[0] - b[0]);
+  const mk = [];
+  if (marks.length) {
+    let c = "", ci = [];
+    for (let i = 0; i < s.length; i++) if (s[i] !== " ") { c += s[i]; ci.push(i); }
+    for (const t of marks) { const k = [...t].filter(x => !/\s/.test(x)).map(fold).join(""); if (!k) continue; let at = c.indexOf(k); while (at >= 0 && mk.length < 500) { const r = rng(ci[at], ci[at + k.length - 1]); r && mk.push(r); at = c.indexOf(k, at + k.length); } }
+  }
+  CSS.highlights.set("limbo-q", new Highlight(...q.map(x => x[1]))); CSS.highlights.set("limbo-mark", new Highlight(...mk)); CSS.highlights.delete("limbo-cur");
+  window.__limboHl = q.map(x => x[1]); window.__limboHlI = -1;
+  return [q.length, mk.length];
+}.toString();
+const HL_CSS = "::highlight(limbo-q){background-color:rgba(200,190,160,.2)}::highlight(limbo-cur){background-color:rgba(201,164,80,.85);color:#111}::highlight(limbo-mark){background-color:rgba(226,196,92,.36)}";
+async function paintMarks(t) {
+  if (!t || !t.wv || !/^https?:/.test(t.url)) return;
+  const u = normU(t.url), mk = MARKS.filter(m => m.url === u).map(m => m.text);
+  const qs = S.highlightQ !== false && t.hlQ ? hlTerms(t.hlQ) : [];
+  if (!mk.length && !qs.length && !t.hlOn) return;
+  t.hlOn = mk.length + qs.length > 0;
+  try {
+    t.wv.insertCSS(HL_CSS).catch(() => {});
+    const [nq] = await t.wv.executeJavaScript(`(${HL_SRC})(${JSON.stringify(mk)},${JSON.stringify(qs)})`);
+    if (nq !== t.hlq) t.hli = 0;
+    t.hlq = nq; if (t === active) syncNav();
+  } catch {}
+}
+async function hlNext(t, dir = 1) {
+  if (!t || !t.wv || !t.hlq) return;
+  t.hli = await t.wv.executeJavaScript(`(()=>{const a=window.__limboHl||[];if(!a.length)return 0;const n=a.length;window.__limboHlI=((window.__limboHlI+${dir})%n+n)%n;const r=a[window.__limboHlI];const e=r.startContainer.parentElement;e&&e.scrollIntoView({block:"center",behavior:"smooth"});const h=new Highlight(r);h.priority=5;CSS.highlights.set("limbo-cur",h);return window.__limboHlI+1})()`).catch(() => 0);
+  syncNav();
+}
+$("#hlb").onclick = e => { e.preventDefault(); hlNext(active, e.shiftKey ? -1 : 1); };
+$("#hlb").oncontextmenu = e => { e.preventDefault(); const t = active; t.hlQ = null; t.hlq = 0; t.hli = 0; t.wv && t.wv.executeJavaScript(`CSS.highlights&&(CSS.highlights.delete("limbo-q"),CSS.highlights.delete("limbo-cur"))`).catch(() => {}); syncNav(); };
+
 /* lo que suena en cualquier pestaña: pausar o ir a ella */
 function paintMedia() { const m = $("#media"); if (!m) return; const on = tabs.some(x => x.audible && x.wv); m.style.display = on ? "" : "none"; m.classList.toggle("on", on); }
 $("#media").onclick = e => {
@@ -416,6 +474,7 @@ function syncNav() {
   $("#bStar").classList.toggle("on", BM.some(b => b.url === u));
   $("#bStar").innerHTML = BM.some(b => b.url === u) ? I.star.replace('fill="none"', 'fill="currentColor"') : I.star;
   $("#shield").style.display = web && S.adblock !== false ? "" : "none";
+  $("#hlb").style.display = web && t.hlq ? "" : "none"; $("#hln").textContent = t.hlq ? (t.hli ? t.hli + "/" : "") + t.hlq : "";
   $("#shn").textContent = t.blocked ? t.blocked : "";
   $("#shield").classList.toggle("on", t.blocked > 0);
 }
@@ -498,7 +557,7 @@ function mainMenu(x, y) {
   popMenu([
     ["Nueva pestaña", "Ctrl T", () => run("new-tab")], ["Nueva pestaña de incógnito", "Ctrl Mayús N", () => run("incognito")], ["Reabrir pestaña cerrada", "Ctrl Mayús T", () => run("reopen")],
     null,
-    ["Historial", "Ctrl H", () => run("history")], ["Marcadores", "Ctrl Mayús O", () => run("bookmarks")], ["Descargas", "Ctrl J", () => run("downloads")],
+    ["Historial", "Ctrl H", () => run("history")], ["Marcadores", "Ctrl Mayús O", () => run("bookmarks")], ["Subrayados", "", () => run("marks")], ["Descargas", "Ctrl J", () => run("downloads")],
     null,
     ["Buscar en la página", "Ctrl F", () => run("find")], ["Modo lectura", "F9", () => run("reader")], ["Traducir página", "", () => run("translate")], ["Captura de pantalla", "Ctrl Mayús S", () => run("capture")], ["Guardar como PDF", "", () => run("pdf")], ["Imprimir", "Ctrl P", () => run("print")],
     [split ? "Salir de la vista dividida" : "Vista dividida", "", () => run("split")], ["Pantalla completa", "F11", () => run("fullscreen")],
@@ -519,7 +578,7 @@ $("#fClose").onclick = closeFind;
 /* ---------- paleta de comandos (Ctrl K) ---------- */
 const CMDS = [
   ["Nueva pestaña", "new-tab", "Ctrl T"], ["Nueva pestaña de incógnito", "incognito", "Ctrl Mayús N"], ["Reabrir pestaña cerrada", "reopen", "Ctrl Mayús T"], ["Cerrar pestaña", "close-tab", "Ctrl W"],
-  ["Historial", "history", "Ctrl H"], ["Marcadores", "bookmarks", ""], ["Guardar en marcadores", "bookmark", "Ctrl D"], ["Descargas", "downloads", "Ctrl J"], ["Ajustes", "settings", "Ctrl ,"],
+  ["Historial", "history", "Ctrl H"], ["Marcadores", "bookmarks", ""], ["Subrayados", "marks", ""], ["Quitar subrayados de esta página", "unmark-page", ""], ["Siguiente coincidencia de mi búsqueda", "hl-next", ""], ["Guardar en marcadores", "bookmark", "Ctrl D"], ["Descargas", "downloads", "Ctrl J"], ["Ajustes", "settings", "Ctrl ,"],
   ["Modo lectura", "reader", "F9"], ["Leer la página en voz alta", "read-aloud", ""], ["Traducir página al español", "translate", ""], ["Captura de pantalla", "capture", "Ctrl Mayús S"], ["Imprimir", "print", "Ctrl P"], ["Guardar página como PDF", "pdf", ""], ["Vista dividida", "split", ""], ["Pantalla completa", "fullscreen", "F11"],
   ["Buscar en la página", "find", "Ctrl F"], ["Silenciar / activar sonido de la pestaña", "mute", ""], ["Fijar / desfijar pestaña", "pin", ""], ["Duplicar pestaña", "duplicate", ""],
   ["Ver copia archivada (archive.org)", "archive", ""], ["Copiar cita de la página (APA)", "cite", ""], ["Modo foco: 25 minutos", "focus-25", ""], ["Modo foco: 50 minutos", "focus-50", ""], ["Terminar el modo foco", "focus-stop", ""], ["Copiar dirección de la página", "copy-url", ""], ["Ver código fuente", "source", ""], ["Herramientas de desarrollo", "devtools", "F12"],
@@ -616,6 +675,18 @@ async function runCmd(c, arg) {
       const cite = `${m.a ? m.a + ". " : ""}${m.a ? date + ". " : ""}${m.t}${m.a ? "" : ". " + date}. ${site}. Recuperado el ${today}, de ${t.url}`;
       L.copy(cite.replace(/\.\./g, ".")); toast("Cita en formato APA copiada"); break;
     }
+    case "mark": {
+      if (!web) break;
+      if (t.incog) { toast("En incógnito no se guardan subrayados"); break; }
+      const txt = String(arg || "").trim().replace(/\s+/g, " ").slice(0, 3000); if (!txt) break;
+      MARKS = (await L.get("marks")) || [];
+      MARKS.push({ url: normU(t.url), title: t.title || hostOf(t.url), text: txt, ts: Date.now() });
+      if (MARKS.length > 3000) MARKS = MARKS.slice(-3000);
+      await L.set("marks", MARKS); paintMarks(t); toast("Subrayado guardado"); break;
+    }
+    case "unmark-page": { const u = normU(t.url), n = MARKS.filter(m => m.url === u).length; if (!n) { toast("No hay subrayados en esta página"); break; } MARKS = MARKS.filter(m => m.url !== u); await L.set("marks", MARKS); paintMarks(t); toast(n === 1 ? "Subrayado quitado" : n + " subrayados quitados"); break; }
+    case "marks": openInternal("subrayados"); break;
+    case "hl-next": hlNext(t, 1); break;
     case "print": wv && wv.print({ silent: false, printBackground: true }); break;
     case "pdf": { if (!web) { toast("Solo se pueden guardar páginas web"); break; } const f = await L.pdf(t.wcid, t.title); toast("PDF guardado en Descargas", "Ver", () => run("downloads")); break; }
     case "translate": if (web) go("https://translate.google.com/translate?sl=auto&tl=es&u=" + encodeURIComponent(t.url)); else toast("Solo se pueden traducir páginas web"); break;
@@ -643,12 +714,12 @@ L.on("focus-block", (wcid, url) => { const t = tabs.find(x => x.wcid === wcid) |
 let FOCUS = { until: 0 };
 async function paintFocus() { try { FOCUS = await L.get("focus"); } catch {} const left = FOCUS.until - Date.now(), el = $("#focus"); if (left > 0) { el.classList.add("on"); el.querySelector("span").textContent = "foco " + Math.floor(left / 60e3) + ":" + String(Math.floor(left % 60e3 / 1e3)).padStart(2, "0"); } else el.classList.remove("on"); }
 setInterval(() => { if (FOCUS.until > Date.now() || $("#focus").classList.contains("on")) { const left = FOCUS.until - Date.now(); if (left <= 0) { $("#focus").classList.remove("on"); if (FOCUS.until) toast("Fin del modo foco. ¡Buen trabajo!"); FOCUS.until = 0; } else $("#focus span").textContent = "foco " + Math.floor(left / 60e3) + ":" + String(Math.floor(left % 60e3 / 1e3)).padStart(2, "0"); } }, 1000);
-L.on("open-tab", (url, focus) => newTab(url, focus, { incog: active && active.incog && false }));
+L.on("open-tab", (url, focus) => newTab(url, focus, { hlQ: active && serpQ(active.url) }));
 L.on("search-tab", q => newTab(HOME + "#" + new URLSearchParams({ q }).toString(), true));
 L.on("win-fullscreen", on => { if (!on) document.body.classList.remove("fs"); });
 L.on("data-cleared", () => toast("Datos borrados. Se han cerrado todas las sesiones."));
 L.on("blocked", (wcid, n) => { const t = tabs.find(x => x.wcid === wcid); if (!t) return; t.blocked = n; if (t === active) syncNav(); });
-L.on("limbo:changed", async k => { if (k === "settings") S = await L.get("settings"); if (k === "bookmarks") BM = await L.get("bookmarks"); if (k === "focus") paintFocus(); syncNav(); });
+L.on("limbo:changed", async k => { if (k === "settings") S = await L.get("settings"); if (k === "bookmarks") BM = await L.get("bookmarks"); if (k === "marks") { MARKS = (await L.get("marks")) || []; tabs.forEach(x => x.wv && paintMarks(x)); } if (k === "focus") paintFocus(); syncNav(); });
 let dls = {};
 L.on("download", d => {
   if (d.state === "start") { toast("Descargando " + d.name + "…"); $("#dlb").classList.add("on"); }
@@ -688,7 +759,7 @@ L.info().then(paintUpdate).catch(() => {});
 
 /* ---------- arranque: reabrir la sesión anterior ---------- */
 (async () => {
-  try { S = await L.get("settings"); BM = await L.get("bookmarks"); } catch {}
+  try { S = await L.get("settings"); BM = await L.get("bookmarks"); MARKS = (await L.get("marks")) || []; } catch {}
   paintFocus();
   let sess = [];
   try { if (S.restore !== false) sess = (await L.get("session")) || []; } catch {}
