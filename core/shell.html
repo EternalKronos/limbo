@@ -1318,6 +1318,9 @@ async function runCmd(c, arg) {
 }
 function tabMenuAction(t, a) { if (a === "pin") { t.pinned = !t.pinned; t.el.classList.toggle("pin", t.pinned); tabs.splice(tabs.indexOf(t), 1); tabs.splice(tabs.filter(x => x.pinned).length, 0, t); tabs.forEach(x => $("#tabs").appendChild(x.el)); saveSession(); } }
 
+// archivos soltados sobre la barra de pestañas o la de direcciones: se abren en pestañas nuevas
+document.addEventListener("dragover", e => { if ([...(e.dataTransfer?.types || [])].includes("Files")) e.preventDefault(); });
+document.addEventListener("drop", e => { const fs = [...(e.dataTransfer?.files || [])]; if (!fs.length) return; e.preventDefault(); fs.slice(0, 20).map(f => L.fileURL(f)).filter(Boolean).forEach((u, i, a) => newTab(u, i === a.length - 1)); });
 L.on("cmd", run);
 L.on("toast", msg => toast(msg));
 L.on("perm-ask", p => {

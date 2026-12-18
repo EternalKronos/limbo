@@ -466,6 +466,7 @@ function createWindow() {
   win.on("enter-full-screen", () => send("win-fullscreen", true));
   win.on("leave-full-screen", () => send("win-fullscreen", false));
   // Las pestañas reciben un pequeño "puente" que solo funciona en las páginas propias de Limbo
+  win.webContents.on("will-navigate", e => e.preventDefault());   // la ventana de Limbo nunca se sustituye (p. ej. al soltar un archivo encima)
   win.webContents.on("will-attach-webview", (_e, wp, params) => {
     wp.preload = path.join(__dirname, "page-preload.js");
     wp.contextIsolation = true; wp.nodeIntegration = false; wp.sandbox = true;
