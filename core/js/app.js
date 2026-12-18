@@ -1289,6 +1289,7 @@ const NEWS = [
     ["Tus propios atajos", "En Ajustes puedes crear atajos como «!pc https://www.pccomponentes.com/buscar/?query=%s» y luego buscar «!pc teclado»."],
   ]],
   ["Matemáticas", [
+    ["Calculadora con grados y fracciones", "«cos(60)» da 0,5 porque los ángulos van en grados (si escribes π, en radianes, y siempre te dice el otro valor), «seno de 30» también vale, y «1/3 + 1/4» te da además la fracción exacta 7/12."],
     ["Cifras significativas y notación científica", "«redondear 0,004567 a 2 cifras significativas», «cuántas cifras significativas tiene 0,0405», «0,00045 en notación científica»."],
     ["Raíces exactas", "Escribe una expresión con raíces («√72», «√50 + √18», «racionalizar 1/(√3 − 1)», «(1 + √2)^2») y la deja exacta: simplifica cada raíz, opera y racionaliza el denominador con el conjugado, enseñando cada paso. También vale «raíz de 45» o «sqrt(48)»."],
     ["Logaritmos en cualquier base", "La calculadora entiende «log2(8)», «log_3(81)» y «logaritmo en base 2 de 32». «log» solo es en base 10 y «ln» es el neperiano."],
