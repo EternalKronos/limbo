@@ -157,6 +157,7 @@ body.split #splitline{display:block}
       <button type="button" class="ai" id="bStar" title="Guardar en marcadores (Ctrl+D)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg></button>
       <div id="sugg"></div>
     </form>
+    <button class="ib" id="media" title="Lo que está sonando" style="display:none"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></button>
     <button id="focus" title="Modo foco activo: las webs que distraen están bloqueadas"><i></i><span>foco</span></button>
     <button id="upd"><i></i><span>Reiniciar para actualizar</span></button>
     <button class="ib" id="dlb" title="Descargas (Ctrl+J)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><i><b></b></i></button>
@@ -310,6 +311,7 @@ function paintTab(t) {
   else if (isHome(t.url)) fav.innerHTML = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#c9bfa6" stroke-width="3"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`;
   else { const src = t.fav || favURL(t.url); if (src) { fav.innerHTML = `<img src="${esc(src)}">`; fav.querySelector("img").onerror = function () { fav.textContent = hostOf(t.url).charAt(0) || "·"; }; } else fav.textContent = hostOf(t.url).charAt(0) || "·"; }
   t.el.classList.toggle("audible", t.audible); t.el.classList.toggle("muted", t.muted);
+  paintMedia();
   t.el.style.opacity = !t.wv && t !== active ? .62 : "";
   t.el.querySelector(".snd").innerHTML = t.muted ? I.mute : I.vol;
   t.el.querySelector(".snd").title = t.muted ? "Activar sonido" : "Silenciar";
@@ -359,6 +361,13 @@ setInterval(() => {
     t.wv.remove(); t.wv = null; t.ready = false; t.loading = false; t.blocked = 0; paintTab(t);
   }
 }, 120e3);
+
+/* lo que suena en cualquier pestaña: pausar o ir a ella */
+function paintMedia() { const m = $("#media"); if (!m) return; const on = tabs.some(x => x.audible && x.wv); m.style.display = on ? "" : "none"; m.classList.toggle("on", on); }
+$("#media").onclick = e => {
+  const r = e.currentTarget.getBoundingClientRect(), playing = tabs.filter(x => x.audible && x.wv);
+  popMenu(playing.flatMap(x => { const n = (x.title || hostOf(x.url)).slice(0, 40); return [[`Pausar «${n}»`, "", () => x.wv.executeJavaScript(`document.querySelectorAll("video,audio").forEach(m=>m.pause())`).catch(() => {})], [`Ir a «${n}»`, "", () => select(x)]]; }).concat([null, ["Pausar todo", "", () => playing.forEach(x => x.wv.executeJavaScript(`document.querySelectorAll("video,audio").forEach(m=>m.pause())`).catch(() => {}))]]), r.right - 260, r.bottom + 6);
+};
 
 /* ---------- menú de pestaña ---------- */
 function popMenu(items, x, y) {

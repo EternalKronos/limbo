@@ -723,6 +723,57 @@ const ANSWERS = [
     await go();
   } },
 
+
+  { id: "stock", test: q => {
+    const s = q.trim().replace(/[¿?]/g, "");
+    const IDX = { "ibex": "^IBEX", "ibex 35": "^IBEX", "ibex35": "^IBEX", "nasdaq": "^IXIC", "nasdaq 100": "^NDX", "s&p 500": "^GSPC", "sp500": "^GSPC", "s&p500": "^GSPC", "dow jones": "^DJI", "dow": "^DJI", "dax": "^GDAXI", "euro stoxx 50": "^STOXX50E", "eurostoxx": "^STOXX50E", "cac 40": "^FCHI", "ftse 100": "^FTSE", "nikkei": "^N225", "nikkei 225": "^N225", "oro": "GC=F", "petroleo": "CL=F", "petróleo": "CL=F", "brent": "BZ=F" };
+    const k0 = s.toLowerCase().trim();
+    if (IDX[k0] && /^(ibex|nasdaq|s&p|sp500|dow jones|dax|euro ?stoxx|cac 40|ftse|nikkei)/i.test(k0)) return { sym: IDX[k0], q: k0 };
+    const m = s.match(/^(?:acciones(?:\s+de)?|cotizaci[oó]n(?:\s+de)?|precio\s+(?:de\s+(?:la|las)\s+)?acci(?:[oó]n|ones)(?:\s+de)?|stock|ticker)\s+(.+)$/i) || s.match(/^(.+?)\s+(?:acciones|cotizaci[oó]n|en bolsa|stock|share price)$/i) || s.match(/^\$([A-Za-z.^=-]{1,12})$/);
+    if (!m) return null;
+    const k = m[1].toLowerCase().trim();
+    if (IDX[k]) return { sym: IDX[k], q: k };
+    if (/^(la|las|el|los|una|un|valores|gracias|comprar|invertir|empresa|empresas|mercado|hoy|baratas|bolsa)$/.test(k)) return null;
+    return { q: m[1].trim(), strict: !/^\$/.test(s) };
+  }, run: async (m, el) => {
+    let sym = m.sym, name = "";
+    if (!sym) {
+      const j = await net("https://query2.finance.yahoo.com/v1/finance/search?" + new URLSearchParams({ q: m.q, quotesCount: "6", newsCount: "0", lang: "es-ES", region: "ES" }), { json: true });
+      const RANK = { EQUITY: 0, ETF: 1, INDEX: 2, CRYPTOCURRENCY: 3, MUTUALFUND: 4 }, MAIN = /^(MCE|NMS|NYQ|NGM|NCM|ASE|GER|PAR|LSE|AMS|MIL)$/;
+      const norm = t => (t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      const w = norm(m.q).split(/\s+/)[0];
+      const qs = (j.quotes || []).filter(x => x.quoteType in RANK && (!m.strict || norm((x.shortname || "") + " " + (x.longname || "") + " " + x.symbol).includes(w)))
+        .sort((a, b) => RANK[a.quoteType] - RANK[b.quoteType] || (MAIN.test(b.exchange) - MAIN.test(a.exchange)));
+      const best = (SET.region === "es" && qs.find(x => x.exchange === "MCE" && x.quoteType === "EQUITY")) || qs[0]; if (!best) throw new Error("sin valor");
+      sym = best.symbol; name = best.shortname || best.longname || "";
+    }
+    const RANGES = [["1D", "1d", "5m"], ["5D", "5d", "30m"], ["1M", "1mo", "1d"], ["6M", "6mo", "1d"], ["1A", "1y", "1wk"], ["5A", "5y", "1mo"]];
+    const draw = async (ri) => {
+      const [lab, range, interval] = RANGES[ri];
+      const j = await net(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=${range}&interval=${interval}`, { json: true });
+      const r = j.chart?.result?.[0]; if (!r) throw new Error("sin datos");
+      const meta = r.meta, ts = r.timestamp || [], cl = (r.indicators?.quote?.[0]?.close || []).map(Number);
+      const pts = ts.map((t, i) => [t, cl[i]]).filter(p => isFinite(p[1]) && p[1] > 0);
+      if (ri === 0 && pts.length < 3) return draw(1);
+      const price = meta.regularMarketPrice ?? pts.at(-1)?.[1], base = ri === 0 ? (meta.chartPreviousClose ?? meta.previousClose ?? pts[0]?.[1]) : pts[0]?.[1];
+      const ch = price - base, pct = base ? ch / base * 100 : 0, up = ch >= 0, col = up ? "var(--ok)" : "var(--bad)";
+      const W = 600, H = 150, xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys, base), y1 = Math.max(...ys, base);
+      const X = t => (t - x0) / ((x1 - x0) || 1) * W, Y = v => H - 8 - (v - y0) / ((y1 - y0) || 1) * (H - 16);
+      const line = pts.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join(" ");
+      const cur = meta.currency || "", nf = v => v.toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: v < 1 ? 4 : 2 });
+      const fmtT = t => { const d = new Date(t * 1000); return ri <= 1 ? d.toLocaleString("es-ES", { weekday: ri ? "short" : undefined, hour: "2-digit", minute: "2-digit" }) : d.toLocaleDateString("es-ES", { day: "numeric", month: "short", year: ri >= 4 ? "numeric" : undefined }); };
+      el.innerHTML = card(`bolsa · ${esc(meta.fullExchangeName || meta.exchangeName || "")} · ${esc(sym)}`, `<div style="font:600 20px var(--serif);margin-bottom:6px">${esc(meta.longName || meta.shortName || name || sym)}</div>
+        <div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap"><div class="big">${nf(price)} <small>${esc(cur)}</small></div><div style="font:15px var(--mono);color:${col}">${up ? "+" : "−"}${nf(Math.abs(ch))} (${up ? "+" : "−"}${Math.abs(pct).toFixed(2).replace(".", ",")}%) <span style="color:var(--dim);font-size:12px">${ri === 0 ? "hoy" : lab}</span></div></div>
+        <div style="position:relative;margin-top:14px"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:150px;display:block" id="sc"><line x1="0" x2="${W}" y1="${Y(base)}" y2="${Y(base)}" stroke="#2e2e35" stroke-dasharray="3 4"/><path d="${line} L ${W} ${H} L 0 ${H} Z" fill="${up ? "#8aa38414" : "#b98a7e14"}"/><path d="${line}" fill="none" stroke="${up ? "#8aa384" : "#b98a7e"}" stroke-width="1.6" vector-effect="non-scaling-stroke"/><line id="sx" y1="0" y2="${H}" stroke="#3f3f46" style="display:none" vector-effect="non-scaling-stroke"/></svg><div id="st" class="sm" style="margin:6px 0 0;font-family:var(--mono);font-size:12px;min-height:18px">máx ${nf(Math.max(...ys))} · mín ${nf(Math.min(...ys))}</div></div>
+        <div class="row" style="gap:6px">${RANGES.map(([l], i) => `<button class="btn ${i === ri ? "" : "ghost"}" data-r="${i}" style="height:28px;padding:0 10px;font-family:var(--mono)${i === ri ? ";border-color:var(--dim);color:var(--txt)" : ""}">${l}</button>`).join("")}<span class="sm" style="margin:0 0 0 auto;font-size:11.5px">Yahoo Finance · puede llevar retraso · no es un consejo de inversión</span></div>`);
+      $$("[data-r]", el).forEach(b => b.onclick = () => draw(+b.dataset.r).catch(() => {}));
+      const svg = $("#sc", el), sx = $("#sx", el), st = $("#st", el), def = st.textContent;
+      svg.onmousemove = e => { const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W; let best = pts[0]; for (const p of pts) if (Math.abs(X(p[0]) - x) < Math.abs(X(best[0]) - x)) best = p; sx.setAttribute("x1", X(best[0])); sx.setAttribute("x2", X(best[0])); sx.style.display = ""; st.textContent = fmtT(best[0]) + " · " + nf(best[1]) + " " + cur; };
+      svg.onmouseleave = () => { sx.style.display = "none"; st.textContent = def; };
+    };
+    await draw(0);
+  } },
+
   // Algunas sorpresas (en la línea de los guiños clásicos de los buscadores)
   { id: "fun", test: q => {
     const s = norm(q);
