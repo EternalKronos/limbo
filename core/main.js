@@ -259,7 +259,20 @@ ipcMain.handle("limbo:pw-probe", guard((_e, wcid) => new Promise(ok => { const w
 // Webs del panel lateral: su menú contextual no ofrece las acciones de la pestaña
 const PANEL = new Set();
 ipcMain.on("limbo:panel-wc", (e, id) => { if (isInternal(e)) PANEL.add(id); });
+ipcMain.on("limbo:yt-thumb", (e, wcid, id) => { if (!isInternal(e) || !/^[\w-]{11}$/.test(id)) return; const wc = require("electron").webContents.fromId(wcid); if (wc) saveThumb(wc, id); });
 
+// «142 palabras · 803 caracteres» de lo seleccionado (para redacciones con límite de palabras)
+function countLabel(s) { const w = (String(s).match(/[\p{L}\p{N}][\p{L}\p{N}'’\-]*/gu) || []).length, c = [...String(s).replace(/\s+$/, "")].length; return `${w.toLocaleString("es-ES")} ${w === 1 ? "palabra" : "palabras"} · ${c.toLocaleString("es-ES")} caracteres`; }
+// Miniatura de un vídeo de YouTube a la máxima resolución disponible
+const NAME_HINT = new Map();   // nombre de archivo sugerido para descargas que inicia Limbo
+async function saveThumb(contents, id) {
+  const title = contents.getTitle().replace(/\s*-\s*YouTube\s*$/i, "").replace(/^\(\d+\)\s*/, "").trim().slice(0, 80) || id;
+  for (const q of ["maxresdefault", "sddefault", "hqdefault"]) {
+    const u = `https://i.ytimg.com/vi/${id}/${q}.jpg`;
+    try { const r = await contents.session.fetch(u); if (r.ok && +(r.headers.get("content-length") || 2000) > 1500) { NAME_HINT.set(u, "Miniatura - " + title + ".jpg"); contents.downloadURL(u); send("toast", "Guardando la miniatura en Descargas"); return; } } catch {}
+  }
+  send("toast", "No se ha encontrado la miniatura");
+}
 // Enlace que lleva a un texto concreto de la página (fragmento de texto «#:~:text=», como el «Copiar enlace a lo destacado» de Chrome)
 function textLink(url, sel) {
   const enc = s => encodeURIComponent(s).replace(/-/g, "%2D").replace(/,/g, "%2C");
@@ -553,10 +566,12 @@ app.on("web-contents-created", (_e, contents) => {
       if (!(p.dictionarySuggestions || []).length) t.push({ label: "Sin sugerencias", enabled: false });
       t.push({ label: `Añadir «${p.misspelledWord}» al diccionario`, click: () => contents.session.addWordToSpellCheckerDictionary(p.misspelledWord) }, { type: "separator" });
     }
+    if (p.isEditable && p.selectionText && p.selectionText.trim()) t.push({ label: countLabel(p.selectionText), enabled: false }, { type: "separator" });
     if (p.isEditable) t.push({ role: "undo", label: "Deshacer" }, { role: "redo", label: "Rehacer" }, { type: "separator" },
       { role: "cut", label: "Cortar" }, { role: "copy", label: "Copiar" }, { role: "paste", label: "Pegar" }, { role: "selectAll", label: "Seleccionar todo" });
     else if (p.selectionText) {
       const s = p.selectionText.trim().replace(/\s+/g, " ");
+      t.push({ label: countLabel(p.selectionText), enabled: false }, { type: "separator" });
       t.push({ role: "copy", label: "Copiar" },
         { label: `Buscar «${s.slice(0, 28)}${s.length > 28 ? "…" : ""}»`, click: () => send("search-tab", s) },
         { label: "Traducir al español", click: () => send("search-tab", "traducir " + s.slice(0, 450) + " al español") });
@@ -571,6 +586,8 @@ app.on("web-contents-created", (_e, contents) => {
         { label: "Atrás", enabled: contents.navigationHistory.canGoBack(), click: () => contents.navigationHistory.goBack() },
         { label: "Adelante", enabled: contents.navigationHistory.canGoForward(), click: () => contents.navigationHistory.goForward() },
         { label: "Recargar", click: () => contents.reload() });
+      const ytId = (contents.getURL().match(/youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/)([\w-]{11})/) || [])[1];
+      if (ytId && !PANEL.has(contents.id)) t.push({ type: "separator" }, { label: "Guardar la miniatura del vídeo", click: () => saveThumb(contents, ytId) });
       if (PANEL.has(contents.id)) t.push({ type: "separator" }, { label: "Abrir esta página en una pestaña", click: () => send("open-tab", contents.getURL(), true) });
       else if (!internal) t.push({ type: "separator" },
         { label: "Modo lectura", click: () => send("cmd", "reader") },
@@ -669,12 +686,13 @@ app.whenReady().then(() => {
     ses.on("will-download", (_e, item) => {
       // como Chrome: directo a Descargas con nombre único (salvo que se pida preguntar)
       if (!DB.settings.askDownload) {
-        const dir = app.getPath("downloads"), name = item.getFilename().replace(/[\\/:*?"<>|]+/g, "_") || "descarga";
+        const hint = NAME_HINT.get(item.getURL()); NAME_HINT.delete(item.getURL());
+        const dir = app.getPath("downloads"), name = (hint || item.getFilename()).replace(/[\\/:*?"<>|]+/g, "_") || "descarga";
         const ext = path.extname(name), base = name.slice(0, name.length - ext.length); let p = path.join(dir, name), i = 1;
         while (fs.existsSync(p) && i < 500) p = path.join(dir, `${base} (${i++})${ext}`);
         try { fs.mkdirSync(dir, { recursive: true }); item.setSavePath(p); } catch {}
       }
-      const d = { name: item.getFilename(), state: "progressing", path: "", total: item.getTotalBytes(), got: 0, t: Date.now() };
+      const d = { name: (item.getSavePath() && path.basename(item.getSavePath())) || item.getFilename(), state: "progressing", path: "", total: item.getTotalBytes(), got: 0, t: Date.now() };
       downloads.unshift(d); if (downloads.length > 50) downloads.length = 50;
       send("download", { ...d, state: "start" });
       item.on("updated", () => { d.got = item.getReceivedBytes(); d.path = item.getSavePath(); send("download-progress", { ...d }); });
