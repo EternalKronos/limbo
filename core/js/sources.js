@@ -38,6 +38,12 @@ function boldify(el) {
 }
 
 // Bing envuelve los enlaces en bing.com/ck/a?…&u=a1<base64>: se saca la dirección real
+function deMobile(u) {
+  try { const x = new URL(u);
+    if (/^([a-z-]+\.)?m\.(wikipedia|wiktionary|wikibooks|wikiquote|wikisource|wikivoyage)\.org$/.test(x.hostname)) x.hostname = x.hostname.replace(".m.", ".").replace(/^m\./, "");
+    else if (/^(m|mobile)\.(youtube|facebook|twitter|x)\.com$/.test(x.hostname)) x.hostname = "www." + x.hostname.split(".").slice(1).join(".");
+    return x.href; } catch { return u; }
+}
 function unBing(href) {
   try {
     const u = new URL(href, "https://www.bing.com"); const v = u.searchParams.get("u");
@@ -136,6 +142,9 @@ async function webSearch(q, page = 1, f = {}) {
     const src = WEB[name](query, page, f, alt);
     const t = await Promise.race([net(src.url, { cloud: !!cloud, noCloud: !cloud }), sleep(ms).then(() => { throw new Error("tiempo agotado"); })]);
     const r = src.parse(t);
+    // versiones móviles → normales (es.m.wikipedia.org → es.wikipedia.org) y sin repetidos
+    const seenU = new Set();
+    r.list = r.list.map(x => ({ ...x, url: deMobile(x.url) })).filter(x => { const k = x.url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""); if (seenU.has(k)) return false; seenU.add(k); return true; });
     if (r.list.length && relevant(r.list, query)) return { ...r, via: name + (cloud ? " · nube" : "") };
     throw new Error("sin resultados útiles de " + name);
   };
