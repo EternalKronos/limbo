@@ -104,7 +104,10 @@ const UNC = (() => {
   return { run };
 })();
 const looksMath = q => {
-  const s = q.replace(/^(calcula(r)?|cu[aá]nto es|resultado de)\s+/i, "").trim();
+  let s = q.replace(/^(calcula(r)?|cu[aá]nto es|resultado de)\s+/i, "").trim();
+  const tw = s.toLowerCase().match(/^(seno|coseno|tangente|sine|cosine|tangent)\s+(?:de\s+|of\s+)?(-?[\d.,]+)\s*(?:°|º|grados|degrees)?$/);
+  if (tw) s = { seno: "sin", sine: "sin", coseno: "cos", cosine: "cos", tangente: "tan", tangent: "tan" }[tw[1]] + "(" + tw[2] + ")";
+  if (/^(pi|π)$/i.test(s)) return { s: "π", v: Math.PI };
   if (!/\d/.test(s) && !/^(pi|π)$/i.test(s)) return null;
   if (!/^[\d\s.,+\-*/^%()×÷π√!e²³]+$|^.*\b(sqrt|raiz|sin|cos|tan|sen|log\d*|log_\d+|logaritmo|ln|abs|pi)\b.*$|^[\d.,]+\s*(%|por ?ciento)\s+de(l)?\s+[\d.,]+$/i.test(s)) return null;
   if (!/[+\-*/^%×÷√!²³]|\b(sqrt|raiz|sin|cos|tan|sen|log\d*|log_\d+|logaritmo|ln|abs)\b|por ?ciento/i.test(s.replace(/^-/, ""))) return null;
@@ -589,9 +592,21 @@ const ANSWERS = [
     g.fillStyle = "#e6e4df"; g.beginPath(); g.arc(X(a), Y(bb), 4, 0, 7); g.fill(); g.fillText("z", X(a) + 6, Y(bb) - 6);
   } },
   { id: "calc", test: q => looksMath(q), run: (m, el) => {
-    el.innerHTML = card("calculadora", `<div class="row" style="margin-top:0"><input id="cx" value="${esc(m.s)}" style="flex:1;font:16px var(--mono)" spellcheck="false"></div><div class="big" id="cr" style="margin-top:14px">= ${fmt(m.v)}</div><div class="sm" id="ce"></div>`, `<button class="copy" id="cc">copiar</button>`);
-    const upd = () => { try { const v = calc($("#cx", el).value); $("#cr", el).textContent = "= " + fmt(v); $("#ce", el).textContent = ""; } catch { $("#ce", el).textContent = "Expresión incompleta"; } };
-    $("#cx", el).oninput = upd; $("#cc", el).onclick = () => copyText($("#cr", el).textContent.replace("= ", ""));
+    el.innerHTML = card("calculadora", `<div class="row" style="margin-top:0"><input id="cx" value="${esc(m.s)}" style="flex:1;font:16px var(--mono)" spellcheck="false"></div><div class="big" id="cr" style="margin-top:14px">= ${fmt(m.v)}</div><div class="sm cas" id="cxa" style="margin:6px 0 0;font-size:15px"></div><div class="sm" id="ce"></div>`, `<button class="copy" id="cc">copiar</button>`);
+    // trigonometría en grados (lo normal en clase) y fracción exacta cuando la hay
+    const TRIG = ["sin", "cos", "tan", "sen", "tg"], inDeg = s => { const keep = {}; TRIG.forEach(k => { keep[k] = FN[k]; const f0 = FN[k]; FN[k] = x => f0(x * Math.PI / 180); }); try { return calc(s); } finally { Object.assign(FN, keep); } };
+    const extra = s => {
+      let h = "";
+      if (/\b(sin|cos|tan|sen|tg)\b/i.test(s)) { try {
+        const d = inDeg(s), r = calc(s), radMode = /pi|π|rad/i.test(s);
+        if (isFinite(d) && !radMode) { $("#cr", el).textContent = "= " + fmt(Math.round(d * 1e10) / 1e10); h += `ángulos en grados · en radianes daría ${fmt(r)}`; }
+        else if (isFinite(r)) h += `ángulos en radianes · en grados daría ${fmt(Math.round(d * 1e10) / 1e10)}`;
+      } catch {} }
+      else if (/\//.test(s) && /^[\d\s.,+\-*/^()]+$/.test(s)) { try { const r = CAS.evR(CAS.parse(s.replace(/,/g, ".")), [0, 1]); if (r && r[1] !== 1 && r[1] < 1e7) h += `fracción exacta: ${CAS.rH(r)}`; } catch {} }
+      $("#cxa", el).innerHTML = h;
+    };
+    const upd = () => { const s = $("#cx", el).value; try { const v = calc(s); $("#cr", el).textContent = "= " + fmt(v); $("#ce", el).textContent = ""; extra(s); } catch { $("#ce", el).textContent = "Expresión incompleta"; } };
+    $("#cx", el).oninput = upd; $("#cc", el).onclick = () => copyText($("#cr", el).textContent.replace("= ", "")); extra(m.s);
   } },
 
   /* ---------- herramientas de estudio y del día a día (sin conexión) ---------- */
@@ -1233,12 +1248,12 @@ const ANSWERS = [
     if (/^(formulario|f[oó]rmulas)( de f[ií]sica)?$|^(physics )?formulas?( sheet)?$|^f[oó]rmulas f[ií]sica$/i.test(t)) return { f: null };
     const pre = t.match(/^(?:f[oó]rmula(?: de(?:l| la| los| las)?)?|calcular(?: el| la| los| las)?|calculadora(?: de(?:l| la)?)?|formula for|calculate(?: the)?)\s+(.+)$/i) || t.match(/^(.+?)\s+(?:f[oó]rmula|formula)$/i);
     if (pre) { const f = FS.find(pre[1]); return f ? { f } : null; }
-    const f = FS.find(t); if (f && /(ley|law|gases|boyle|charles|gay|pv|campo el[eé]ctrico|potencial el[eé]ctrico|electric|mru|mcu|movimiento|velocidad media|energ[ií]a mec[aá]nica|mechanical energy|difracci|diffraction|fotoel|photoelectric|broglie|divisor|divider|arrastre|drift|kepler|orbital|campo gravitatorio|gravitational field|progresi[oó]n|sequence|series|stokes|upthrust|empuje|arqu[ií]medes|archimedes|arco|arc length|sector|young|modulus|centr[ií]pet|cin[eé]tica|potencial|kinetic|potential|resistividad|resistivity|refracci|refractive|cr[ií]tico|critical|interna|internal|electromotriz|emf|gravitaci|=|momentum|momento lineal|fot[oó]n|photon|hooke|snell|coulomb|ohm)/i.test(t)) return { f };
+    const f = FS.find(t); if (f && /(ley|law|[aá]rea|volumen|volume|superficie|surface|pit[aá]goras|pythag|hipotenusa|circunferencia|circumference|gases|boyle|charles|gay|pv|campo el[eé]ctrico|potencial el[eé]ctrico|electric|mru|mcu|movimiento|velocidad media|energ[ií]a mec[aá]nica|mechanical energy|difracci|diffraction|fotoel|photoelectric|broglie|divisor|divider|arrastre|drift|kepler|orbital|campo gravitatorio|gravitational field|progresi[oó]n|sequence|series|stokes|upthrust|empuje|arqu[ií]medes|archimedes|arco|arc length|sector|young|modulus|centr[ií]pet|cin[eé]tica|potencial|kinetic|potential|resistividad|resistivity|refracci|refractive|cr[ií]tico|critical|interna|internal|electromotriz|emf|gravitaci|=|momentum|momento lineal|fot[oó]n|photon|hooke|snell|coulomb|ohm)/i.test(t)) return { f };
     return null;
   }, run: (m, el) => {
     const FS = window.FORMULAS, groups = [...new Set(FS.F.map(f => f.g))];
     let cur = m.f || null;
-    el.innerHTML = card("física · formulario", `<div class="fmc"></div>
+    el.innerHTML = card("formulario · física y matemáticas", `<div class="fmc"></div>
       <div class="fml"${cur ? ' style="display:none"' : ""}><input class="fms" placeholder="busca: densidad, Ohm, centrípeta, Young…" spellcheck="false" style="width:100%;margin:${cur ? 14 : 0}px 0 10px;border-radius:10px;border:1px solid var(--line2);background:var(--bg);color:var(--txt);padding:9px 12px;outline:0;font-size:14.5px"><div class="fmg"></div></div>
       ${cur ? `<div class="row"><button class="copy fmall">ver todas las fórmulas</button></div>` : ""}`);
     const box = $(".fmc", el), list = $(".fmg", el), srch = $(".fms", el);
