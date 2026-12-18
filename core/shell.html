@@ -598,7 +598,8 @@ function popMenu(items, x, y) {
   const m = document.createElement("div"); m.className = "menu";
   m.innerHTML = items.map((it, i) => it ? `<button data-i="${i}" ${it.off ? "disabled" : ""}>${esc(it[0])}${it[1] ? `<kbd>${it[1]}</kbd>` : ""}</button>` : "<hr>").join("");
   document.body.appendChild(m);
-  m.style.left = Math.min(x, innerWidth - m.offsetWidth - 8) + "px"; m.style.top = Math.min(y, innerHeight - m.offsetHeight - 8) + "px";
+  m.style.maxHeight = (innerHeight - 16) + "px"; m.style.overflowY = "auto";
+  m.style.left = Math.max(8, Math.min(x, innerWidth - m.offsetWidth - 8)) + "px"; m.style.top = Math.max(8, Math.min(y, innerHeight - m.offsetHeight - 8)) + "px";
   m.onclick = e => { const b = e.target.closest("[data-i]"); if (b) { m.remove(); items[+b.dataset.i][2](); } };
   setTimeout(() => document.addEventListener("mousedown", function h(e) { if (!e.target.closest(".menu")) { m.remove(); document.removeEventListener("mousedown", h); } }), 0);
   return m;
@@ -741,9 +742,9 @@ function mainMenu(x, y) {
   popMenu([
     ["Nueva pestaña", "Ctrl T", () => run("new-tab")], ["Nueva pestaña de incógnito", "Ctrl Mayús N", () => run("incognito")], ["Reabrir pestaña cerrada", "Ctrl Mayús T", () => run("reopen")],
     null,
-    ["Historial", "Ctrl H", () => run("history")], ["Marcadores", "Ctrl Mayús O", () => run("bookmarks")], ["Subrayados", "", () => run("marks")], ["Descargas", "Ctrl J", () => run("downloads")],
+    ["Historial", "Ctrl H", () => run("history")], ["Marcadores", "Ctrl Mayús O", () => run("bookmarks")], ["Subrayados", "", () => run("marks")], ["Páginas vigiladas", "", () => run("watches")], ["Descargas", "Ctrl J", () => run("downloads")],
     null,
-    ["Buscar en la página", "Ctrl F", () => run("find")], ["Modo lectura", "F9", () => run("reader")], ["Traducir página", "", () => run("translate")], ["Captura de pantalla", "Ctrl Mayús S", () => run("capture")], ["Guardar como PDF", "", () => run("pdf")], ["Imprimir", "Ctrl P", () => run("print")],
+    ["Buscar en la página", "Ctrl F", () => run("find")], ["Modo lectura", "F9", () => run("reader")], ["Traducir página", "", () => run("translate")], ["Recortar una captura", "Ctrl Mayús S", () => run("capture-area")], ["Guardar como PDF", "", () => run("pdf")], ["Imprimir", "Ctrl P", () => run("print")],
     [split ? "Salir de la vista dividida" : "Vista dividida", "", () => run("split")], ["Pantalla completa", "F11", () => run("fullscreen")],
     null,
     ["Paleta de comandos", "Ctrl K", () => run("palette")], ["Ajustes", "Ctrl ,", () => run("settings")], ["Acerca de Limbo", "", () => run("about")],
