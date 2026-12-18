@@ -1292,8 +1292,14 @@ function parseFeed(xml, feedUrl) {
 const FEED_CACHE = new Map();
 async function feedItems(feeds, maxAge = 20 * 60e3) {
   const all = await Promise.all(feeds.map(async f => {
-    const c = FEED_CACHE.get(f.feed); if (c && Date.now() - c.t < maxAge) return c.items;
-    try { const r = await API.fetch(f.feed, { any: true }); const items = (parseFeed(r.text, f.feed) || []).map(x => ({ ...x, src: f.title, site: f.site, feed: f.feed })); FEED_CACHE.set(f.feed, { t: Date.now(), items }); return items; } catch { return c ? c.items : []; }
+    let c = FEED_CACHE.get(f.feed);
+    if (!c) try { c = JSON.parse(localStorage.getItem("feed:" + f.feed) || "null"); } catch {}   // compartida entre pestañas nuevas
+    if (c && Date.now() - c.t < maxAge) return c.items;
+    try {
+      const r = await API.fetch(f.feed, { any: true }); const items = (parseFeed(r.text, f.feed) || []).slice(0, 30).map(x => ({ ...x, src: f.title, site: f.site, feed: f.feed }));
+      const e = { t: Date.now(), items }; FEED_CACHE.set(f.feed, e); try { localStorage.setItem("feed:" + f.feed, JSON.stringify(e)); } catch {}
+      return items;
+    } catch { return c ? c.items : []; }
   }));
   return all.flat().sort((a, b) => b.date - a.date);
 }
