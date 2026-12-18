@@ -961,6 +961,7 @@ $("#url").addEventListener("keydown", e => {
 });
 $("#addr").onsubmit = e => { e.preventDefault(); if (sIdx >= 0 && sItems[sIdx]) { const o = sItems[sIdx]; closeSugg(); o.act(); } else if (siteMode) { const site = siteMode, q = $("#url").value.trim(); exitSite(); closeSugg(); go(siteURL(site, q)); } else if (/^@\S+\s/.test($("#url").value) && sItems.length && sItems[0].k !== "scope") { const o = sItems[0]; closeSugg(); o.act(); } else go($("#url").value); };
 $("#url").addEventListener("focus", () => setTimeout(() => $("#url").select(), 0));
+$("#url").addEventListener("paste", e => { const it = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith("image/")); if (!it) return; e.preventDefault(); const r = new FileReader(); r.onload = () => { $("#url").blur(); ocrShow(r.result, active); }; r.readAsDataURL(it.getAsFile()); });
 $("#url").addEventListener("blur", () => setTimeout(() => { closeSugg(); if (siteMode && document.activeElement !== $("#url")) { exitSite(); $("#url").value = shown(active); } }, 150));
 $("#bBack").onclick = () => active.wv && active.wv.goBack();
 $("#bFwd").onclick = () => active.wv && active.wv.goForward();
