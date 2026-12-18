@@ -808,6 +808,7 @@ async function pageSettings() {
       ${sw("adblock", "Bloquear anuncios y rastreadores", "Usa una lista pública de más de 3.000 dominios de publicidad y rastreo.")}
       ${sw("darkWeb", "Webs en modo oscuro", "Pide a las webs que tengan modo oscuro que lo usen (YouTube, GitHub, Wikipedia…).")}
       ${sw("history", "Guardar historial", "Webs visitadas y búsquedas, solo en este ordenador. Las pestañas de incógnito nunca guardan nada.")}
+      ${sw("autoDark", "Oscurecer las webs claras", "Invierte los colores de las páginas con fondo blanco para que todo sea oscuro (las fotos se quedan como están). Cada web se puede cambiar con clic derecho → «Oscurecer / aclarar esta web».")}
       ${sw("resume", "Seguir leyendo donde lo dejaste", "Recuerda por dónde ibas en los artículos largos y te ofrece volver a ese punto. También aparecen en la página de inicio.")}
       ${sw("highlightQ", "Resaltar lo que buscaste", "Al abrir un resultado, marca tus palabras en la página. El botón del lápiz en la barra salta de una a otra.")}
       ${sw("memory", "Memoria de páginas", "Guarda el texto de las webs que visitas (solo en este ordenador) para encontrarlas después buscando lo que decían.")}

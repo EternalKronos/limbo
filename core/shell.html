@@ -257,17 +257,17 @@ function mount(t) {
   wv.setAttribute("allowpopups", "");
   wv.setAttribute("webpreferences", "contextIsolation=yes");
   wv.setAttribute("src", t.url);
-  wv.addEventListener("dom-ready", () => { if (!t.ready) { t.ready = true; t.wcid = wv.getWebContentsId(); if (t.zoom) wv.setZoomLevel(t.zoom); if (t.muted) wv.setAudioMuted(true); } if (t === active) syncNav(); });
+  wv.addEventListener("dom-ready", () => { t.darkKeys = []; if (t.ready) applyDark(t); if (!t.ready) { t.ready = true; t.wcid = wv.getWebContentsId(); if (t.zoom) wv.setZoomLevel(t.zoom); if (t.muted) wv.setAudioMuted(true); applyDark(t); } if (t === active) syncNav(); });
   wv.addEventListener("did-start-loading", () => { t.loading = true; t.failed = ""; paintTab(t); if (t === active) { syncNav(); bar(25); } });
   wv.addEventListener("did-stop-loading", () => {
     t.loading = false; paintTab(t); if (t === active) { syncNav(); bar(100); }
-    if (/^https?:/.test(t.url)) { const u = t.url; setTimeout(() => t.url === u && paintMarks(t), 250); setTimeout(() => t.url === u && paintMarks(t), 2500); offerResume(t); }
+    if (/^https?:/.test(t.url)) { const u = t.url; setTimeout(() => t.url === u && paintMarks(t), 250); setTimeout(() => t.url === u && paintMarks(t), 2500); offerResume(t); if (S.autoDark) applyDark(t); }
     if (!t.incog && S.memory !== false && /^https?:/.test(t.url) && !/(^|\.)(google|bing|yahoo|duckduckgo)\.[a-z.]+\/(search|html|\?)/.test(t.url.replace(/^https?:\/\//, ""))) {
       const u = t.url; clearTimeout(t.memT);
       t.memT = setTimeout(() => { if (!t.wv || t.url !== u) return; t.wv.executeJavaScript(`(document.body&&document.body.innerText||"").slice(0,20000)`).then(txt => L.remember(u, t.title, txt)).catch(() => {}); }, 2500);
     }
   });
-  wv.addEventListener("did-navigate", e => { if (t === active && document.activeElement === $("#url") && !urlDirty) $("#url").blur(); const prev = t.url; if (isHome(prev)) t.hlQ = serpQ(prev); else if (!t.hlKeep && normU(e.url) !== normU(prev)) t.hlQ = null; t.hlKeep = false; t.hlq = 0; t.hli = 0; t.url = e.url; t.fav = ""; t.blocked = 0; if (t === active) syncNav(); paintTab(t); record(t); saveSession(); });
+  wv.addEventListener("did-navigate", e => { if (t === active && document.activeElement === $("#url") && !urlDirty) $("#url").blur(); const prev = t.url; if (hostOf(prev) !== hostOf(e.url)) t.darkOff = false; if (isHome(prev)) t.hlQ = serpQ(prev); else if (!t.hlKeep && normU(e.url) !== normU(prev)) t.hlQ = null; t.hlKeep = false; t.hlq = 0; t.hli = 0; t.url = e.url; t.fav = ""; t.blocked = 0; if (t === active) syncNav(); paintTab(t); record(t); saveSession(); });
   wv.addEventListener("did-navigate-in-page", e => { if (e.isMainFrame) { t.url = e.url; if (t === active) syncNav(); saveSession(); } });
   wv.addEventListener("page-title-updated", e => { t.title = e.title; paintTab(t); if (t === active) L.title(t.title); record(t); });
   wv.addEventListener("page-favicon-updated", e => { t.fav = (e.favicons || [])[0] || ""; paintTab(t); });
@@ -448,6 +448,24 @@ async function offerResume(t) {
   toast(`Ibas por el ${Math.min(95, Math.round(100 * r.y / r.h))} % de esta página`, "Seguir leyendo", () => t.wv.executeJavaScript(`scrollTo({ top: ${r.y} * document.documentElement.scrollHeight / ${r.h}, behavior: "smooth" })`).catch(() => {}));
 }
 
+/* ---------- oscurecer webs claras ---------- */
+const DARK_CSS = `html{filter:invert(1) hue-rotate(180deg) contrast(.88) brightness(1.04)!important;background:#fff!important}
+img,video,picture,canvas,iframe,embed,object,svg image,[style*="background-image"],[style*="background:url"],.emoji,.wp-smiley{filter:invert(1) hue-rotate(180deg)!important}
+picture img,picture video{filter:none!important}`;
+const darkOn = t => !!(t.darkKeys && t.darkKeys.length);
+function applyDark(t) { if (!t) return; t.darkJob = (t.darkJob || Promise.resolve()).then(() => applyDarkNow(t)).catch(() => {}); return t.darkJob; }
+async function applyDarkNow(t) {
+  if (!t || !t.wv || !t.ready || !/^https?:/.test(t.url)) return;
+  const h = hostOf(t.url), want = (S.darkSites || []).includes(h) ? true : t.darkOff ? false : S.autoDark ? null : false;
+  try {
+    let dark = want;
+    if (dark === null) dark = await t.wv.executeJavaScript(`(()=>{const m=document.querySelector('meta[name="color-scheme"]');if(m&&/dark/.test(m.content)&&matchMedia("(prefers-color-scheme: dark)").matches)return false;const lum=c=>{const v=(c.match(/[\\d.]+/g)||[]).map(Number);if(v.length<3||v[3]===0)return null;return(.2126*v[0]+.7152*v[1]+.0722*v[2])/255};const b=lum(getComputedStyle(document.body||document.documentElement).backgroundColor),r=lum(getComputedStyle(document.documentElement).backgroundColor);const l=b??r??1;return l>.6})()`).catch(() => false);
+    t.darkKeys = t.darkKeys || [];
+    if (dark && !t.darkKeys.length) t.darkKeys.push(await t.wv.insertCSS(DARK_CSS));
+    else if (!dark && t.darkKeys.length) { const ks = t.darkKeys.splice(0); for (const k of ks) await t.wv.removeInsertedCSS(k).catch(() => {}); }
+  } catch {}
+}
+
 /* lo que suena en cualquier pestaña: pausar o ir a ella */
 function paintMedia() { const m = $("#media"); if (!m) return; const on = tabs.some(x => x.audible && x.wv); m.style.display = on ? "" : "none"; m.classList.toggle("on", on); }
 $("#media").onclick = e => {
@@ -606,7 +624,7 @@ $("#fClose").onclick = closeFind;
 /* ---------- paleta de comandos (Ctrl K) ---------- */
 const CMDS = [
   ["Nueva pestaña", "new-tab", "Ctrl T"], ["Nueva pestaña de incógnito", "incognito", "Ctrl Mayús N"], ["Reabrir pestaña cerrada", "reopen", "Ctrl Mayús T"], ["Cerrar pestaña", "close-tab", "Ctrl W"],
-  ["Historial", "history", "Ctrl H"], ["Marcadores", "bookmarks", ""], ["Subrayados", "marks", ""], ["Quitar subrayados de esta página", "unmark-page", ""], ["Siguiente coincidencia de mi búsqueda", "hl-next", ""], ["Guardar en marcadores", "bookmark", "Ctrl D"], ["Descargas", "downloads", "Ctrl J"], ["Ajustes", "settings", "Ctrl ,"],
+  ["Historial", "history", "Ctrl H"], ["Marcadores", "bookmarks", ""], ["Subrayados", "marks", ""], ["Oscurecer / aclarar esta web", "dark-site", ""], ["Oscurecer todas las webs claras (activar/desactivar)", "auto-dark", ""], ["Captura de la página entera", "capture-full", ""], ["Quitar subrayados de esta página", "unmark-page", ""], ["Siguiente coincidencia de mi búsqueda", "hl-next", ""], ["Guardar en marcadores", "bookmark", "Ctrl D"], ["Descargas", "downloads", "Ctrl J"], ["Ajustes", "settings", "Ctrl ,"],
   ["Modo lectura", "reader", "F9"], ["Leer la página en voz alta", "read-aloud", ""], ["Traducir página al español", "translate", ""], ["Captura de pantalla", "capture", "Ctrl Mayús S"], ["Imprimir", "print", "Ctrl P"], ["Guardar página como PDF", "pdf", ""], ["Vista dividida", "split", ""], ["Pantalla completa", "fullscreen", "F11"],
   ["Buscar en la página", "find", "Ctrl F"], ["Silenciar / activar sonido de la pestaña", "mute", ""], ["Fijar / desfijar pestaña", "pin", ""], ["Duplicar pestaña", "duplicate", ""],
   ["Ver copia archivada (archive.org)", "archive", ""], ["Copiar cita de la página (APA)", "cite", ""], ["Modo foco: 25 minutos", "focus-25", ""], ["Modo foco: 50 minutos", "focus-50", ""], ["Terminar el modo foco", "focus-stop", ""], ["Copiar dirección de la página", "copy-url", ""], ["Ver código fuente", "source", ""], ["Herramientas de desarrollo", "devtools", "F12"],
@@ -739,6 +757,22 @@ async function runCmd(c, arg) {
       toast("Captura guardada en Descargas", "Ver", () => run("downloads"));
       break;
     }
+    case "capture-full": {
+      if (!web || !t.wcid) { toast("Solo se pueden capturar páginas web"); break; }
+      toast("Capturando la página entera…");
+      const r = await L.captureFull(t.wcid, "Limbo " + new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-") + " completa.png");
+      toast(r.cut ? "Captura guardada (cortada a 20 000 px de alto)" : "Captura de la página entera guardada", "Ver", () => run("downloads"));
+      break;
+    }
+    case "dark-site": {
+      if (!web) break;
+      const h = hostOf(t.url), on = darkOn(t);
+      const list = new Set(S.darkSites || []);
+      if (on) { list.delete(h); t.darkOff = true; } else { list.add(h); t.darkOff = false; }
+      await L.set("settings", { darkSites: [...list] }); S = await L.get("settings");
+      applyDark(t, true); toast(on ? "Web sin oscurecer" : "Web oscurecida · Limbo lo recordará"); break;
+    }
+    case "auto-dark": await L.set("settings", { autoDark: !S.autoDark }); S = await L.get("settings"); tabs.forEach(x => applyDark(x, true)); toast("Oscurecer todas las webs claras: " + (S.autoDark ? "activado" : "desactivado")); break;
     case "split": {
       if (split) { split = null; layout(); break; }
       const other = tabs.filter(x => x !== t).slice(-1)[0] || newTab(HOME, false);

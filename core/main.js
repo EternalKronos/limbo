@@ -38,6 +38,8 @@ const DEFAULTS = {
     memory: true,             // recordar el texto de las páginas visitadas (solo en este ordenador)
     highlightQ: true,         // resaltar lo buscado al abrir un resultado
     resume: true,             // recordar por dónde ibas leyendo
+    autoDark: false,          // oscurecer todas las webs claras
+    darkSites: [],            // webs que el usuario ha pedido oscurecer
     focusSites: ["youtube.com", "tiktok.com", "instagram.com", "x.com", "twitter.com", "reddit.com", "twitch.tv", "netflix.com", "facebook.com", "9gag.com"],
   },
   history: [], bookmarks: [], blocked: [], raised: [], session: [], searches: [], focus: { until: 0 }, marks: [], reading: {},
@@ -179,6 +181,20 @@ ipcMain.on("limbo:copy", (e, text) => { if (isInternal(e)) clipboard.writeText(S
 ipcMain.on("limbo:open-tab", (e, url, focus = true) => { if (isInternal(e)) send("open-tab", url, focus); });
 ipcMain.on("limbo:navigate-shell", (e, cmd, arg) => { if (isInternal(e)) send("cmd", cmd, arg); });
 ipcMain.handle("limbo:open-external-folder", guard(() => shell.openPath(app.getPath("downloads"))));
+// Captura de la página entera (no solo lo visible), con el protocolo de las herramientas de desarrollo
+ipcMain.handle("limbo:capture-full", guard(async (_e, wcid, name) => {
+  const wc = require("electron").webContents.fromId(wcid); if (!wc) throw new Error("pestaña no encontrada");
+  const dbg = wc.debugger, mine = !dbg.isAttached();
+  if (mine) dbg.attach("1.3");
+  try {
+    const m = await dbg.sendCommand("Page.getLayoutMetrics");
+    const size = m.cssContentSize || m.contentSize, w = Math.ceil(size.width), h = Math.min(Math.ceil(size.height), 20000);
+    const shot = await dbg.sendCommand("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip: { x: 0, y: 0, width: w, height: h, scale: 1 } });
+    const file = path.join(app.getPath("downloads"), name);
+    fs.writeFileSync(file, Buffer.from(shot.data, "base64"));
+    return { file, w, h, cut: Math.ceil(size.height) > h };
+  } finally { if (mine) try { dbg.detach(); } catch {} }
+}));
 ipcMain.handle("limbo:save-capture", guard(async (_e, dataUrl, name) => {
   const file = path.join(app.getPath("downloads"), name);
   fs.writeFileSync(file, Buffer.from(dataUrl.split(",")[1], "base64"));
@@ -379,7 +395,9 @@ app.on("web-contents-created", (_e, contents) => {
       if (!internal) t.push({ type: "separator" },
         { label: "Modo lectura", click: () => send("cmd", "reader") },
         { label: "Traducir página", click: () => send("cmd", "translate") },
-        { label: "Captura de pantalla", click: () => send("cmd", "capture") });
+        { label: "Captura de pantalla", click: () => send("cmd", "capture") },
+        { label: "Captura de la página entera", click: () => send("cmd", "capture-full") },
+        { label: "Oscurecer / aclarar esta web", click: () => send("cmd", "dark-site") });
       t.push({ type: "separator" }, { label: "Inspeccionar", click: () => contents.inspectElement(p.x, p.y) });
     }
     Menu.buildFromTemplate(t).popup({ window: win });
