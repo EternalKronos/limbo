@@ -515,6 +515,69 @@ const ANSWERS = [
     $("#svg", el).onclick = () => { $$("input.calc", el).forEach(x => { x.value = ""; x.classList.remove("calc"); }); ins.a.value = "-9,81"; solve(); };
     $("#svc", el).onclick = () => { $$("input", el).forEach(i => { i.value = ""; i.classList.remove("calc"); }); $("#svo", el).innerHTML = ""; };
   } },
+  { id: "calculus", test: q => {
+    const t = q.trim().replace(/[¿?]/g, "").replace(/\s+/g, " ");
+    const clean = e => e.replace(/^(?:la\s+(?:curva|función)\s+)?(?:y|f\s*\(\s*x\s*\))\s*=\s*/i, "").replace(/\s*d\s*x$/i, "").trim();
+    let m;
+    if ((m = t.match(/^(?:recta\s+)?(tangente|normal)(?:\s+(?:a|de))?(?:\s+la\s+curva)?\s+(.+?)\s+(?:en|at|cuando|para)\s+(?:el\s+punto\s+)?x\s*=\s*(-?[\d.,/]+)$/i))) return { op: m[1].toLowerCase(), f: clean(m[2]), at: m[3] };
+    if ((m = t.match(/^(?:la\s+)?(segunda\s+|second\s+)?(?:derivada|derivar|deriva|derivative|differentiate|d\/dx)\s*(?:de|of)?\s*(.+?)(?:\s+(?:en|at|para|cuando)\s+x\s*=\s*(-?[\d.,/]+))?$/i))) return { op: m[1] ? "d2" : "d", f: clean(m[2]), at: m[3] };
+    if ((m = t.match(/^(?:la\s+)?(?:integral(?:\s+definida|\s+indefinida)?|integrar|integra|integrate|∫)\s*(?:de|of)?\s*(?:(-?[\d.,/]+|pi|π)\s+(?:a|hasta|to)\s+(-?[\d.,/]+|pi|π)\s+(?:de\s+)?)?(.+?)(?:\s+(?:de|from|entre)\s+(-?[\d.,/]+|pi|π)\s+(?:a|hasta|to|y)\s+(-?[\d.,/]+|pi|π))?$/i))) return { op: "int", f: clean(m[3]), a: m[1] || m[4], b: m[2] || m[5] };
+    return null;
+  }, run: (m, el) => {
+    const f = CAS.simp(CAS.parse(m.f)); if (!CAS.hasX(f)) throw new Error("sin x");
+    const H = n => CAS.H(n), line = (l, r, big) => `<div class="cl${big ? " cbig" : ""}"><span>${l}</span><b>${r}</b></div>`;
+    const pt = s => /^(pi|π)$/i.test(s) ? Math.PI : CAS.fromDec(s);
+    let body = "", lbl = "";
+    if (m.op === "int") {
+      lbl = "cálculo · integral";
+      let F = null; try { F = CAS.integ(f); } catch {}
+      if (m.a != null) {
+        const a = pt(m.a), b = pt(m.b), av = Array.isArray(a) ? CAS.rVal(a) : a, bv = Array.isArray(b) ? CAS.rVal(b) : b;
+        const ab = x => Array.isArray(x) ? CAS.rH(x) : "π";
+        body += line("", `∫<sub>${ab(a)}</sub><sup>${ab(b)}</sup> ${f.k === "+" ? "(" + H(f) + ")" : H(f)} d<i>x</i>`, false);
+        if (F) {
+          const Fb = Array.isArray(b) ? CAS.evR(F, b) : null, Fa = Array.isArray(a) ? CAS.evR(F, a) : null;
+          body += line("=", `[ ${H(F)} ]<sub>${ab(a)}</sub><sup>${ab(b)}</sup>`);
+          const fav = CAS.ev(F, av);
+          body += line("=", `${Fb ? CAS.rH(Fb) : CAS.numH(CAS.ev(F, bv))} − ${Fa ? (Fa[0] < 0 ? "(" + CAS.rH(Fa) + ")" : CAS.rH(Fa)) : fav < 0 ? "(" + CAS.numH(fav) + ")" : CAS.numH(fav)}`);
+          const ex = Fa && Fb ? CAS.rAdd(Fb, CAS.rNeg(Fa)) : null, v = CAS.ev(F, bv) - CAS.ev(F, av);
+          body += line("=", ex ? CAS.rH(ex) + (ex[1] !== 1 ? `<span class="ca"> ≈ ${CAS.numH(v)}</span>` : "") : CAS.numH(v), true);
+        } else {
+          let n = 2000, h = (bv - av) / n, s = CAS.ev(f, av) + CAS.ev(f, bv); for (let i = 1; i < n; i++) s += (i % 2 ? 4 : 2) * CAS.ev(f, av + i * h); const v = s * h / 3;
+          body += line("≈", CAS.numH(v) + `<span class="ca"> (calculada numéricamente)</span>`, true);
+        }
+      } else {
+        if (!F) throw new Error("no sé integrarla");
+        body += line("", `∫ ${f.k === "+" ? "(" + H(f) + ")" : H(f)} d<i>x</i>`) + line("=", H(F) + " + <i>C</i>", true);
+        if (f.k === "+") body += `<div class="cst"><div class="sm">término a término</div>${f.a.map(t => { let it = null; try { it = CAS.integ(t); } catch {} return it ? `<div>∫ ${H(t)} d<i>x</i> = ${H(it)}</div>` : ""; }).join("")}</div>`;
+      }
+    } else {
+      const d1 = CAS.d(f), d2 = m.op === "d2" ? CAS.d(d1) : null;
+      lbl = m.op === "tangente" ? "cálculo · recta tangente" : m.op === "normal" ? "cálculo · recta normal" : m.op === "d2" ? "cálculo · segunda derivada" : "cálculo · derivada";
+      body += line("<i>f</i>(<i>x</i>) =", H(f));
+      body += line("<i>f</i>′(<i>x</i>) =", H(d1), m.op === "d" && m.at == null);
+      if (d2) body += line("<i>f</i>″(<i>x</i>) =", H(d2), m.at == null);
+      if (m.op === "d" && f.k === "+" && m.at == null) body += `<div class="cst"><div class="sm">término a término</div>${f.a.map(t => `<div>d/d<i>x</i> [ ${H(t)} ] = ${H(CAS.d(t))}</div>`).join("")}</div>`;
+      if (m.at != null) {
+        const a = pt(m.at), ah = Array.isArray(a) ? CAS.rH(a) : "π", av = Array.isArray(a) ? CAS.rVal(a) : a;
+        const D = d2 || d1, Dex = Array.isArray(a) ? CAS.evR(D, a) : null, Dv = CAS.ev(D, av);
+        if (m.op === "d" || m.op === "d2") body += line(`<i>f</i>${d2 ? "″" : "′"}(${ah}) =`, Dex ? CAS.rH(Dex) : CAS.numH(Dv), true);
+        else {
+          const mex = Array.isArray(a) ? CAS.evR(d1, a) : null, mv = CAS.ev(d1, av), yex = Array.isArray(a) ? CAS.evR(f, a) : null, yv = CAS.ev(f, av);
+          if (!Number.isFinite(mv) || !Number.isFinite(yv)) throw new Error("no definida en ese punto");
+          const k = (x, xv) => x ? CAS.rH(x) : CAS.numH(xv), paren = (x, xv) => (x ? x[0] < 0 : xv < 0) ? "(" + k(x, xv) + ")" : k(x, xv);
+          body += line("<i>m</i> = <i>f</i>′(" + ah + ") =", k(mex, mv)) + line("<i>y</i>₀ = <i>f</i>(" + ah + ") =", k(yex, yv));
+          let sx = mex, sv = mv;
+          if (m.op === "normal") { if (mv === 0) throw new Error("normal vertical"); sx = mex ? CAS.R(-mex[1], mex[0]) : null; sv = -1 / mv; body += line("pendiente de la normal =", `−1 / ${paren(mex, mv)} = ${k(sx, sv)}`); }
+          body += line("", `<i>y</i> − ${paren(yex, yv)} = ${paren(sx, sv)}(<i>x</i> − ${Array.isArray(a) && a[0] < 0 ? "(" + ah + ")" : ah})`);
+          const cex = sx && yex && Array.isArray(a) ? CAS.rAdd(yex, CAS.rNeg(CAS.rMul(sx, a))) : null, cv = yv - sv * av;
+          const eq = cex ? CAS.simp(CAS.add(CAS.mul(CAS.N(sx), CAS.X), CAS.N(cex))) : null;
+          body += line("<i>y</i> =", eq ? H(eq) : `${CAS.numH(sv)}<i>x</i> ${cv < 0 ? "−" : "+"} ${CAS.numH(Math.abs(cv))}`, true);
+        }
+      }
+    }
+    el.innerHTML = card(lbl, `<div class="cas">${body}</div><div class="row">${m.op !== "int" && m.op !== "d2" ? `<a class="btn ghost" data-q="segunda derivada de ${esc(m.f)}">Segunda derivada</a>` : ""}<a class="btn ghost" data-q="graficar ${esc(m.f)}">Ver la gráfica</a><a class="btn ghost" href="https://www.wolframalpha.com/input?i=${encodeURIComponent((m.op === "int" ? "integrate " : "derivative of ") + m.f)}">Wolfram Alpha ↗</a></div>`);
+  } },
   { id: "irv", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?«»"]/g, "");
     if (/^((lista|tabla) de )?(los )?verbos irregulares( en| de(l)?)? ingl[eé]s$|^(english )?irregular verbs( list)?$/.test(t)) return { list: true };
