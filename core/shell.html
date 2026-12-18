@@ -90,6 +90,7 @@ body.incog #nav{background:#16141b}
 body.fs #views{top:0}
 webview{position:absolute;top:0;bottom:0;left:0;width:100%;border:0;background:var(--bg)}
 webview:not(.on){visibility:hidden;pointer-events:none}
+webview.web{background:#fff}
 webview.l{width:calc(50% - 1px)}webview.r{left:calc(50% + 1px);width:calc(50% - 1px)}
 webview.l.focus,webview.r.focus{box-shadow:none}
 #splitline{position:absolute;top:0;bottom:0;left:calc(50% - 1px);width:2px;background:var(--line);display:none;z-index:2}
@@ -123,6 +124,11 @@ body.split #splitline{display:block}
 #about .bt{display:flex;gap:8px}
 .bt button,.pbtn{height:34px;padding:0 14px;border-radius:8px;border:1px solid var(--line2);background:var(--surface);color:var(--txt);cursor:pointer}
 .bt button:hover{border-color:var(--acc)}
+
+/* tarjeta de pestaña */
+#hovercard{position:fixed;top:38px;z-index:65;width:280px;background:var(--raise);border:1px solid var(--line2);border-radius:10px;box-shadow:0 14px 40px #000b;overflow:hidden;pointer-events:none;opacity:0;transform:translateY(-4px);transition:opacity .12s,transform .12s}
+#hovercard.on{opacity:1;transform:none}#hovercard .ht{padding:9px 12px 0;font-size:13px;color:var(--txt);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}#hovercard .hu{padding:3px 12px 9px;font:11.5px var(--mono);color:var(--dim)}
+#hovercard img{display:block;width:100%;border-top:1px solid var(--line);background:#fff}
 
 /* recortar captura */
 #crop{position:fixed;inset:0;z-index:70;display:none;cursor:crosshair;background:rgba(0,0,0,.35)}#crop.on{display:block}
@@ -199,6 +205,7 @@ body.split #splitline{display:block}
   <div class="bt"><button id="aCheck">Buscar actualizaciones</button><button id="aRestart" style="display:none">Reiniciar y actualizar</button><button id="aClose" style="margin-left:auto">Cerrar</button></div>
 </div></div>
 <div id="perm"></div>
+<div id="hovercard"></div>
 <div id="crop"><div class="ch">Arrastra para recortar · <b>Enter</b> toda la parte visible · <b>Esc</b> cancelar</div><div class="cr" id="cropr"></div><div class="cb" id="cropb"><button class="pbtn" data-c="copy">Copiar</button><button class="pbtn" data-c="save">Guardar</button><button class="pbtn" data-c="no">Cancelar</button></div></div>
 <div class="modal" id="ask"><div class="box"><div class="aq" id="askt"></div><input id="aski" spellcheck="false"><div class="ab"><button class="pbtn" id="askn">Cancelar</button><button class="pbtn" id="asky">Aceptar</button></div></div></div>
 <div class="modal" id="pal"><div class="box"><input id="palq" placeholder="Escribe un comando, una pestaña o un marcador…" spellcheck="false"><div class="ls" id="pall"></div></div></div>
@@ -258,7 +265,8 @@ function newTab(url = HOME, focus = true, opts = {}) {
   idx = t.pinned ? Math.min(idx, pins) : Math.max(idx, pins);
   tabs.splice(idx, 0, t);
   const ref = tabs[idx + 1]; $("#tabs").insertBefore(el, ref ? ref.el : null);
-  el.addEventListener("mousedown", e => { if (e.button === 1) { e.preventDefault(); closeTab(t); } else if (e.button === 0 && !e.target.closest(".x,.snd")) select(t); });
+  el.addEventListener("mousedown", e => { hideHover(); if (e.button === 1) { e.preventDefault(); closeTab(t); } else if (e.button === 0 && !e.target.closest(".x,.snd")) select(t); });
+  el.addEventListener("mouseenter", () => showHover(t)); el.addEventListener("mouseleave", hideHover);
   el.addEventListener("contextmenu", e => { e.preventDefault(); tabMenu(t, e.clientX, e.clientY); });
   el.querySelector(".x").onclick = e => { e.stopPropagation(); closeTab(t); };
   el.querySelector(".snd").onclick = e => { e.stopPropagation(); mute(t); };
@@ -275,6 +283,7 @@ function mount(t) {
   if (t.wv) return;
   const wv = document.createElement("webview");
   t.wv = wv; t.loading = true;
+  wv.classList.toggle("web", !isHome(t.url) && /^(https?|file):/.test(t.url));
   wv.setAttribute("partition", t.incog ? "incognito" : "persist:limbo");
   wv.setAttribute("allowpopups", "");
   wv.setAttribute("webpreferences", "contextIsolation=yes");
@@ -283,13 +292,13 @@ function mount(t) {
   wv.addEventListener("did-start-loading", () => { t.loading = true; t.failed = ""; paintTab(t); if (t === active) { syncNav(); bar(25); } });
   wv.addEventListener("did-stop-loading", () => {
     t.loading = false; paintTab(t); if (t === active) { syncNav(); bar(100); }
-    if (/^https?:/.test(t.url)) { const u = t.url; setTimeout(() => t.url === u && paintMarks(t), 250); setTimeout(() => t.url === u && paintMarks(t), 2500); offerResume(t); checkPw(t); if (S.autoDark) applyDark(t); if (/\.json($|[?#])|\/api\/|[?&]format=json/i.test(t.url) || t.maybeJson) t.wv.executeJavaScript(JSON_VIEW).catch(() => {}); else t.wv.executeJavaScript(`/json/.test(document.contentType||"")`).then(j => j && t.wv.executeJavaScript(JSON_VIEW)).catch(() => {}); }
+    if (/^https?:/.test(t.url)) { const u = t.url; setTimeout(() => t.url === u && paintMarks(t), 250); setTimeout(() => t.url === u && paintMarks(t), 2500); offerResume(t); checkPw(t); setTimeout(() => snapThumb(t), 1500); if (S.autoDark) applyDark(t); if (/\.json($|[?#])|\/api\/|[?&]format=json/i.test(t.url) || t.maybeJson) t.wv.executeJavaScript(JSON_VIEW).catch(() => {}); else t.wv.executeJavaScript(`/json/.test(document.contentType||"")`).then(j => j && t.wv.executeJavaScript(JSON_VIEW)).catch(() => {}); }
     if (!t.incog && S.memory !== false && /^https?:/.test(t.url) && !/(^|\.)(google|bing|yahoo|duckduckgo)\.[a-z.]+\/(search|html|\?)/.test(t.url.replace(/^https?:\/\//, ""))) {
       const u = t.url; clearTimeout(t.memT);
       t.memT = setTimeout(() => { if (!t.wv || t.url !== u) return; t.wv.executeJavaScript(`(document.body&&document.body.innerText||"").slice(0,20000)`).then(txt => L.remember(u, t.title, txt)).catch(() => {}); }, 2500);
     }
   });
-  wv.addEventListener("did-navigate", e => { if (t === active && document.activeElement === $("#url") && !urlDirty) $("#url").blur(); const prev = t.url; if (hostOf(prev) !== hostOf(e.url)) t.darkOff = false; if (isHome(prev)) t.hlQ = serpQ(prev); else if (!t.hlKeep && normU(e.url) !== normU(prev)) t.hlQ = null; t.hlKeep = false; t.hlq = 0; t.hli = 0; t.url = e.url; t.fav = ""; t.blocked = 0; if (t === active) syncNav(); paintTab(t); record(t); saveSession(); });
+  wv.addEventListener("did-navigate", e => { wv.classList.toggle("web", !isHome(e.url) && /^(https?|file):/.test(e.url)); if (t === active && document.activeElement === $("#url") && !urlDirty) $("#url").blur(); const prev = t.url; if (hostOf(prev) !== hostOf(e.url)) t.darkOff = false; if (isHome(prev)) t.hlQ = serpQ(prev); else if (!t.hlKeep && normU(e.url) !== normU(prev)) t.hlQ = null; t.hlKeep = false; t.hlq = 0; t.hli = 0; t.url = e.url; t.fav = ""; t.blocked = 0; if (t === active) syncNav(); paintTab(t); record(t); saveSession(); });
   wv.addEventListener("did-navigate-in-page", e => { if (e.isMainFrame) { t.url = e.url; if (t === active) syncNav(); saveSession(); } });
   wv.addEventListener("page-title-updated", e => { t.title = /^(untitled|sin título)?$/i.test(e.title || "") && /\.pdf($|[?#])/i.test(t.url) ? decodeURIComponent(t.url.split(/[?#]/)[0].split("/").pop()) : e.title; paintTab(t); if (t === active) L.title(t.title); record(t); });
   wv.addEventListener("page-favicon-updated", e => { t.fav = (e.favicons || [])[0] || ""; paintTab(t); });
@@ -345,6 +354,7 @@ function paintTab(t) {
 function select(t, keepSplit) {
   if (!t) return;
   const prev = active;
+
   if (active) active.used = Date.now(); t.used = Date.now();
   if (S.autoPip && prev && prev !== t && prev.wv && prev.audible && !(split && (split.a === prev || split.b === prev) && (split.a === t || split.b === t)))
     prev.wv.executeJavaScript(`(()=>{const v=[...document.querySelectorAll("video")].find(v=>!v.paused&&!v.muted&&v.readyState>1&&v.videoWidth);if(v&&document.pictureInPictureElement!==v&&!v.disablePictureInPicture)return v.requestPictureInPicture().then(()=>1,()=>0);return 0})()`, true).then(r => { if (r) prev.pip = true; }).catch(() => {});
@@ -491,6 +501,23 @@ async function applyDarkNow(t) {
     else if (!dark && t.darkKeys.length) { const ks = t.darkKeys.splice(0); for (const k of ks) await t.wv.removeInsertedCSS(k).catch(() => {}); }
   } catch {}
 }
+
+/* ---------- tarjeta al pasar el ratón por una pestaña ---------- */
+let hoverT = 0;
+function showHover(t) {
+  clearTimeout(hoverT);
+  hoverT = setTimeout(() => {
+    if (t === active && !t.thumb) return;
+    const c = $("#hovercard"), r = t.el.getBoundingClientRect();
+    const state = [t.audible ? "suena" : "", t.muted ? "silenciada" : "", t.wv ? "" : "dormida", t.incog ? "incógnito" : "", t.pinned ? "fijada" : ""].filter(Boolean).join(" · ");
+    c.innerHTML = `<div class="ht">${esc(t.title || "Nueva pestaña")}</div><div class="hu">${esc(isHome(t.url) && !shown(t) ? "limbo" : hostOf(t.failed || t.url) || shown(t))}${state ? " · " + state : ""}</div>${t.thumb && t !== active ? `<img src="${t.thumb}">` : ""}`;
+    c.style.left = Math.min(r.left, innerWidth - 300) + "px"; c.classList.add("on");
+  }, hoverT && $("#hovercard").classList.contains("on") ? 60 : 450);
+}
+// miniatura de la pestaña visible (al terminar de cargar y cada 20 s), para la tarjeta
+function snapThumb(t) { if (!t || t !== active || !t.wv || !t.ready || t.incog || t.loading || document.hidden) return; t.wv.capturePage().then(img => { if (!img.isEmpty() && t === active) t.thumb = img.resize({ width: 280 }).toDataURL(); }).catch(() => {}); }
+setInterval(() => snapThumb(active), 20000);
+function hideHover() { clearTimeout(hoverT); hoverT = 0; $("#hovercard").classList.remove("on"); }
 
 /* ---------- zoom recordado por web ---------- */
 async function saveZoom(t) {
