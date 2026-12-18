@@ -1355,6 +1355,49 @@ const ANSWERS = [
     const all = $(".fgall", el); if (all) all.onclick = () => { list.style.display = ""; all.parentNode.remove(); paint(); };
     paint();
   } },
+  { id: "trigeq", test: q => {
+    let t = q.trim().toLowerCase().replace(/[¿?]/g, "").replace(/^(resolver|resuelve|solve)\s+/, "").replace(/sin|sen/g, "sen").replace(/\btg\b/g, "tan").replace(/θ/g, "x");
+    let iv = [0, 360], rad = false;
+    const ivm = t.match(/\s*(?:,|;)?\s*(?:en|entre|para|si|con|for|in)?\s*(?:el intervalo\s*)?(?:\[?\s*(-?[\d.]+|-?π|-?pi|-?2π|-?2pi)\s*(?:,|y|≤ ?x ?<|<= ?x ?<|≤ ?x ?≤|<= ?x ?<=|<)\s*(-?[\d.]+°?|-?2?π|-?2?pi)\s*\]?\)?°?)\s*$/);
+    if (ivm && ivm.index > 0) { const cv = s => /π|pi/.test(s) ? (s.startsWith("-") ? -1 : 1) * (parseFloat(s.replace(/-|π|pi/g, "")) || 1) * 180 : parseFloat(s); iv = [cv(ivm[1]), cv(ivm[2].replace("°", ""))]; rad = /π|pi/.test(ivm[0]); t = t.slice(0, ivm.index).trim(); }
+    const m = t.match(/^(-?[\d.,]*)\s*\*?\s*(sen|cos|tan)\s*\(?\s*(\d*)\s*x\s*\)?\s*(?:([+-])\s*([\d.,]+))?\s*=\s*(.+)$/);
+    if (!m || /x/.test(m[6])) return null;
+    let c; try { c = calc(m[6]); } catch { return null; } if (!isFinite(c)) return null;
+    const a = m[1] === "" ? 1 : m[1] === "-" ? -1 : +m[1].replace(",", "."), b0 = m[4] ? (m[4] === "-" ? -1 : 1) * +m[5].replace(",", ".") : 0;
+    if (!a || !(iv[1] > iv[0])) return null;
+    return { f: m[2], k: +(m[3] || 1), a, b0, rhs: m[6].trim(), c, iv, rad };
+  }, run: (m, el) => {
+    const D = Math.PI / 180, F = m.f, k = m.k, v = (m.c - m.b0) / m.a, f = x => fmt(Math.round(x * 1000) / 1000);
+    const line = (l, r, big) => `<div class="cl${big ? " cbig" : ""}"><span>${l}</span><b>${r}</b></div>`, hd = t => `<div class="cl" style="margin-top:12px"><span style="font:11.5px var(--mono);color:var(--dim)">${t}</span></div>`;
+    const fn = { sen: "sen", cos: "cos", tan: "tg" }[F], arg = k === 1 ? "<i>x</i>" : k + "<i>x</i>", T = `${fn}&#8196;${arg}`;
+    // ángulo en radianes como múltiplo de π si es «bonito»
+    const radH = deg => { const x = deg / 180; for (let q = 1; q <= 24; q++) { const p = Math.round(x * q); if (Math.abs(p / q - x) < 1e-9) { const g = CAS.gcd(p, q), P = p / g, Q = q / g; if (P === 0) return "0"; const top = (P < 0 ? "−" : "") + (Math.abs(P) === 1 ? "" : Math.abs(P)) + "π"; return Q === 1 ? top : CAS.frac(top, Q); } } return f(deg * D); };
+    const raw = m.a === 1 && !m.b0, vH = raw ? esc(m.rhs).replace(/-/g, "−").replace(/sqrt\(([^)]*)\)/g, "√$1") : f(v), vP = /^−/.test(vH) || (!raw && v < 0) ? "(" + vH + ")" : vH;
+    let H = "";
+    if (m.a !== 1 || m.b0) H += hd("despeja la razón trigonométrica") + line("", `${m.a !== 1 ? (m.a === -1 ? "−" : f(m.a) + " ") : ""}${T}${m.b0 ? (m.b0 > 0 ? " + " : " − ") + f(Math.abs(m.b0)) : ""} = ${esc(m.rhs)} → ${T} = ${f(v)}`, true);
+    if ((F !== "tan") && Math.abs(v) > 1 + 1e-12) { el.innerHTML = card("trigonometría · ecuación", `<div class="cas">${H}${line("", `no tiene solución: el ${F === "sen" ? "seno" : "coseno"} siempre está entre −1 y 1`, true)}</div>`); return; }
+    const vv = Math.max(-1, Math.min(1, v)), al = (F === "sen" ? Math.asin(vv) : F === "cos" ? Math.acos(vv) : Math.atan(v)) / D;
+    const inv = { sen: "arcsen", cos: "arccos", tan: "arctg" }[F];
+    H += hd("ángulo principal (lo que da la calculadora)") + line("", `${k === 1 ? "<i>x</i>" : k + "<i>x</i>"} = ${inv} ${vP} = ${f(al)}°`, true);
+    // familias de soluciones para kx
+    let fam, why;
+    if (F === "sen") { fam = [al, 180 - al]; why = `el seno vale lo mismo en α y en 180° − α`; }
+    else if (F === "cos") { fam = [al, 360 - al]; why = `el coseno vale lo mismo en α y en 360° − α (o −α)`; }
+    else { fam = [al]; why = `la tangente se repite cada 180°`; }
+    let per = F === "tan" ? 180 : 360;
+    fam = fam.map(x => ((x % per) + per) % per).filter((x, i, A) => A.findIndex(y => Math.abs(y - x) < 1e-9) === i);
+    if (fam.length === 2 && Math.abs(Math.abs(fam[0] - fam[1]) - 180) < 1e-9) { fam = [Math.min(...fam)]; per = 180; }
+    H += hd("segunda solución") + line("", fam.length > 1 ? `${why}: ${k === 1 ? "<i>x</i>" : k + "<i>x</i>"} = ${fam.map(x => f(x) + "°").join(" y ")}` : (F === "tan" ? why : `aquí las dos coinciden en una sola familia (cada ${per}°)`));
+    const kk = k === 1 ? "" : " (y se divide entre " + k + ")";
+    H += hd("solución general (<i>n</i> entero)" + kk) + fam.map(x => line("", `<i>x</i> = ${Math.abs(x) < 1e-9 ? "" : f(x / k) + "° + "}${f(per / k)}°<i>n</i> &nbsp;·&nbsp; <i>x</i> = ${Math.abs(x) < 1e-9 ? "" : radH(x / k) + " + "}${radH(per / k)}<i>n</i>`, true)).join("");
+    // soluciones en el intervalo
+    const sols = []; for (const x0 of fam) { const p = per / k, b = x0 / k; for (let n = Math.ceil((m.iv[0] - b) / p - 1e-9); b + n * p < m.iv[1] - 1e-9; n++) sols.push(b + n * p); }
+    sols.sort((x, y) => x - y);
+    const ivH = m.rad ? `${radH(m.iv[0])} ≤ <i>x</i> &lt; ${radH(m.iv[1])}` : `${f(m.iv[0])}° ≤ <i>x</i> &lt; ${f(m.iv[1])}°`;
+    H += hd("soluciones con " + ivH) + line("", sols.length ? sols.map(x => m.rad ? radH(x) : f(x) + "°").join(", ") : "ninguna", true) + (m.rad ? "" : line("en radianes:", sols.map(x => radH(x)).join(", ")));
+    const plotF = { sen: "sin", cos: "cos", tan: "tan" }[F] + "(" + (k === 1 ? "" : k) + "x)";
+    el.innerHTML = card("trigonometría · ecuación " + `${fn} ${k === 1 ? "x" : k + "x"} = ${raw ? esc(m.rhs) : f(v)}`, `<div class="cas">${H}</div><div class="row"><a class="copy" data-q="gráfica de y = ${plotF}; y = ${String(Math.round(v * 1e6) / 1e6)}">ver en una gráfica (en radianes)</a></div>`);
+  } },
   { id: "money", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
     if (/^(calculadora de )?(inter[eé]s compuesto|compound interest( calculator)?)$/.test(t)) return { k: "ci" };
