@@ -1325,6 +1325,7 @@ const NEWS = [
     ["Proyectiles con SUVAT", "«tiro parabólico» o «proyectil»: con la velocidad, el ángulo y la altura de salida, saca componentes, altura máxima, tiempo de vuelo, alcance y velocidad al llegar, todo con ecuaciones SUVAT y cada paso en su línea."],
   ]],
   ["Lengua e idiomas", [
+    ["Dependent prepositions (CPE)", "«dependent prepositions» o «what preposition after interested»: 122 palabras con su preposición (interested in, rely on, proud of…) y su traducción, con buscador y un test de cuatro opciones."],
     ["Idioms (CPE)", "«english idioms» o «what does hit the nail on the head mean»: 80 expresiones idiomáticas de nivel C1–C2 con su equivalente en español y un ejemplo, buscador en los dos idiomas y un test de repaso."],
     ["Word formation (CPE, Part 3)", "«word formation succeed», «rely word family» o «word formation» para verlas todas: 90 familias de palabras con verbo, sustantivo, adjetivo y adverbio, marcando las formas negativas (un-, in-, dis-…). Con modo «practicar»: te da la raíz y te pide, por ejemplo, un adjetivo negativo."],
     ["Phrasal verbs (CPE)", "«phrasal verbs», «phrasal verbs with get» o «what does put up with mean»: 194 phrasal verbs de nivel B2–C2 con su significado en español y un ejemplo con el verbo resaltado. Con buscador (también en español: «aguantar») y un modo «practicar» que te da el significado y la frase con huecos para que escribas el phrasal verb."],

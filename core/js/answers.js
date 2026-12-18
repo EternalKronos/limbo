@@ -2173,6 +2173,27 @@ const ANSWERS = [
     } else { if (!isFinite(v)) throw 0; H = line("", `${esc(m.s)} = ${sci(v)}`, true); }
     el.innerHTML = card("números · " + (m.mode === "sci" ? "notación científica" : "cifras significativas"), `<div class="cas">${H}</div>`);
   } },
+  { id: "preps", test: q => {
+    const P = window.PREPS; if (!P) return null; const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
+    if (/^(dependent prepositions|preposiciones dependientes|preposiciones en ingl[eé]s|prepositions after (verbs|adjectives|nouns)|verbos? con preposici[oó]n en ingl[eé]s|adjectives with prepositions)$/.test(t)) return { w: "" };
+    const m = t.match(/^(?:what preposition (?:goes )?(?:after|with)|qu[eé] preposici[oó]n (?:va )?(?:con|despu[eé]s de)|preposici[oó]n (?:de|con|para)|preposition (?:after|for|with))\s+(.+)$/);
+    if (!m) return null; const e = P.find(x => x.w === m[1].trim()); return e ? { w: e.w, one: e } : null;
+  }, run: (m, el) => {
+    const P = window.PREPS, row = x => `<div class="prr"><b>${esc(x.w)} <em>${esc(x.p)}</em></b><span>${esc(x.es)}</span></div>`;
+    el.innerHTML = card("inglés · dependent prepositions", `${m.one ? `<div style="font:500 26px var(--serif);margin-bottom:4px">${esc(m.one.w)} <span style="color:var(--acc)">${esc(m.one.p)}</span></div><div class="sm" style="margin:0 0 10px">${esc(m.one.es)}</div>` : ""}<div class="row" style="margin-top:0;gap:8px"><input class="prs" placeholder="busca: interested, depend, orgulloso…" spellcheck="false" style="flex:1;min-width:180px;border-radius:10px;border:1px solid var(--line2);background:var(--bg);color:var(--txt);padding:9px 12px;outline:0;font-size:14.5px"><button class="copy prq">repasar (test)</button></div><div class="prl" style="margin-top:6px${m.one ? ";display:none" : ""}"></div>`);
+    const list = $(".prl", el), s = $(".prs", el);
+    const paint = () => { const t = norm(s.value.trim()); const L = P.filter(x => !t || norm(x.w + " " + x.es).includes(t)); list.innerHTML = `<div class="sm" style="margin:6px 0">${L.length} de ${P.length}</div><div class="prg">${L.map(row).join("")}</div>`; };
+    s.oninput = () => { list.style.display = ""; paint(); }; paint();
+    $(".prq", el).onclick = () => {
+      list.style.display = ""; let ok = 0, n = 0;
+      const next = () => {
+        const ans = P[Math.floor(Math.random() * P.length)], opts = [...new Set([ans.p, ...["in", "on", "at", "of", "to", "for", "with", "about", "from"].sort(() => Math.random() - .5)])].slice(0, 4).sort(() => Math.random() - .5);
+        list.innerHTML = `<div style="padding:10px 0"><div class="sm" style="margin:0 0 6px">${esc(ans.es)}</div><div style="font:500 24px var(--serif);color:var(--txt)">${esc(ans.w)} ____</div></div><div class="egopts">${opts.map(o => `<button class="copy" data-t="${esc(o)}">${esc(o)}</button>`).join("")}</div><div class="sm prr2" style="min-height:20px;margin-top:8px"></div><div class="sm">llevas ${ok} de ${n}</div>`;
+        $$(".egopts button", list).forEach(bt => bt.onclick = () => { n++; const good = bt.dataset.t === ans.p; if (good) ok++; $$(".egopts button", list).forEach(x => { x.disabled = true; if (x.dataset.t === ans.p) x.classList.add("on"); }); $(".prr2", list).innerHTML = (good ? "✓ " : "✗ es ") + `<b>${esc(ans.w)} ${esc(ans.p)}</b>`; setTimeout(next, good ? 900 : 2000); });
+      };
+      next();
+    };
+  } },
   { id: "money", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
     if (/^(calculadora de )?(inter[eé]s compuesto|compound interest( calculator)?)$/.test(t)) return { k: "ci" };
