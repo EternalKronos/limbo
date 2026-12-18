@@ -1237,7 +1237,7 @@ const NEWS = [
     ["Historial por investigaciones", "El historial agrupa cada búsqueda con las páginas que abriste desde ella."],
   ]],
   ["Navegar", [
-    ["Todo oscuro", "Clic derecho → «Oscurecer / aclarar esta web» invierte las webs blancas (las fotos se quedan igual), y en Ajustes puedes hacerlo con todas."],
+    ["Todo oscuro", "Clic derecho → «Oscurecer / aclarar esta web» invierte las webs blancas (las fotos se quedan igual), y en Ajustes puedes hacerlo con todas. Con un PDF abierto, Ctrl K → «Oscurecer / aclarar esta web» pone las páginas en negro para leer de noche."],
     ["Fuera lo que molesta", "Clic derecho → «Ocultar este elemento» quita banners y avisos fijos, y Limbo lo recuerda en esa web."],
     ["Contraseñas", "Al iniciar sesión, Limbo ofrece guardar la contraseña cifrada en este ordenador. Para rellenarla, pulsa la llave que aparece en la barra."],
     ["Permisos y candado", "Las webs ya no usan la cámara, el micrófono ni la ubicación sin preguntarte. Pulsando el candado ves rastreadores bloqueados, cookies y permisos, y puedes borrar los datos de esa web."],

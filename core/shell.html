@@ -104,6 +104,7 @@ body.fs #views{top:0}
 webview{position:absolute;top:0;bottom:0;left:0;width:100%;border:0;background:var(--bg)}
 webview:not(.on){visibility:hidden;pointer-events:none}
 webview.web{background:#fff}
+webview.pdfdark{filter:invert(.9) hue-rotate(180deg)}
 webview.l{width:calc(50% - 1px)}webview.r{left:calc(50% + 1px);width:calc(50% - 1px)}
 webview.l.focus,webview.r.focus{box-shadow:none}
 #splitline{position:absolute;top:0;bottom:0;left:calc(50% - 1px);width:2px;background:var(--line);display:none;z-index:2}
@@ -545,7 +546,12 @@ picture img,picture video{filter:none!important}`;
 const darkOn = t => !!(t.darkKeys && t.darkKeys.length);
 function applyDark(t) { if (!t) return; t.darkJob = (t.darkJob || Promise.resolve()).then(() => applyDarkNow(t)).catch(() => {}); return t.darkJob; }
 async function applyDarkNow(t) {
-  if (!t || !t.wv || !t.ready || !/^https?:/.test(t.url)) return;
+  if (!t || !t.wv || !t.ready || !/^(https?|file):/.test(t.url)) return;
+  // PDF: el visor no admite estilos, así que se invierte la pestaña entera
+  t.pdf = /\.pdf($|[?#])/i.test(t.url) || (await t.wv.executeJavaScript("document.contentType").catch(() => "")) === "application/pdf";
+  if (t.pdf) { t.wv.classList.toggle("pdfdark", S.darkPdf === undefined ? !!S.autoDark : !!S.darkPdf); return; }
+  t.wv.classList.remove("pdfdark");
+  if (!/^https?:/.test(t.url)) return;
   const h = hostOf(t.url), want = (S.darkSites || []).includes(h) ? true : t.darkOff ? false : S.autoDark ? null : false;
   try {
     let dark = want;
@@ -1304,6 +1310,7 @@ async function runCmd(c, arg) {
       break;
     }
     case "dark-site": {
+      if (t && t.pdf) { const on = !t.wv.classList.contains("pdfdark"); await L.set("settings", { darkPdf: on }); S = await L.get("settings"); tabs.forEach(x => x.pdf && x.wv && x.wv.classList.toggle("pdfdark", on)); toast(on ? "PDF en modo oscuro · Limbo lo recordará para todos los PDF" : "PDF en claro"); break; }
       if (!web) break;
       const h = hostOf(t.url), on = darkOn(t);
       const list = new Set(S.darkSites || []);
