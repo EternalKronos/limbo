@@ -260,6 +260,15 @@ ipcMain.handle("limbo:pw-probe", guard((_e, wcid) => new Promise(ok => { const w
 const PANEL = new Set();
 ipcMain.on("limbo:panel-wc", (e, id) => { if (isInternal(e)) PANEL.add(id); });
 ipcMain.handle("limbo:clip-text", guard(() => clipboard.readText()));
+// Guardar la página entera en un solo archivo (.mhtml): se abre sin internet, con imágenes y estilos
+ipcMain.handle("limbo:save-page", guard(async (_e, wcid) => {
+  const wc = require("electron").webContents.fromId(wcid); if (!wc) return null;
+  const { dialog } = require("electron"), name = (wc.getTitle() || "página").replace(/[\\/:*?"<>|]+/g, "_").slice(0, 100);
+  const r = await dialog.showSaveDialog(win, { title: "Guardar página", defaultPath: path.join(app.getPath("downloads"), name + ".mhtml"), filters: [{ name: "Página web, un solo archivo", extensions: ["mhtml"] }, { name: "Página web completa", extensions: ["html"] }] });
+  if (r.canceled || !r.filePath) return null;
+  await wc.savePage(r.filePath, /\.html?$/i.test(r.filePath) ? "HTMLComplete" : "MHTML");
+  return r.filePath;
+}));
 ipcMain.on("limbo:mouse-nav", (e, dir) => { if (process.platform === "win32") return; const h = e.sender.navigationHistory; if (dir === "back" && h.canGoBack()) h.goBack(); if (dir === "forward" && h.canGoForward()) h.goForward(); });
 ipcMain.on("limbo:thesaurus", (_e, w) => { if (typeof w === "string" && /^[a-z][a-z' -]{0,40}$/i.test(w)) send("search-tab", "synonyms of " + w.toLowerCase()); });
 // Abrir un archivo del ordenador (PDF, imagen, página guardada…) en una pestaña
