@@ -728,13 +728,43 @@ async function renderReader(id, url) {
     const a = readable(html, url); if (!a) throw new Error("Esta página no tiene un texto principal que se pueda leer así");
     document.title = a.title;
     let size = +(localStorage.getItem("rsize") || 19);
-    document.body.innerHTML = `<div class="rtools"><button class="btn ghost" id="rv" title="Leer en voz alta">▶ Escuchar</button><select class="btn ghost" id="rr" title="Velocidad de lectura" style="padding:0 8px"><option value="0.85">0,85×</option><option value="1" selected>1×</option><option value="1.2">1,2×</option><option value="1.5">1,5×</option></select><button class="btn ghost" id="rm" title="Letra más pequeña">A−</button><button class="btn ghost" id="rp" title="Letra más grande">A+</button><a class="btn ghost" href="${esc(url)}">Ver original</a></div>
+    document.body.innerHTML = `<div class="rtools"><button class="btn ghost" id="rv" title="Leer en voz alta">▶ Escuchar</button><select class="btn ghost" id="rr" title="Velocidad de lectura" style="padding:0 8px"><option value="0.85">0,85×</option><option value="1" selected>1×</option><option value="1.2">1,2×</option><option value="1.5">1,5×</option></select><button class="btn ghost" id="rs" title="Marca las frases más importantes del texto">Resumir</button><button class="btn ghost" id="rm" title="Letra más pequeña">A−</button><button class="btn ghost" id="rp" title="Letra más grande">A+</button><a class="btn ghost" href="${esc(url)}">Ver original</a></div>
       <div class="reader"><div class="art" id="art"><h1>${esc(a.title)}</h1><div class="byline"><span>${esc(a.site)}</span>${a.byline ? `<span>${esc(a.byline)}</span>` : ""}${a.date && !isNaN(a.date) ? `<span>${esc(fmtDate(a.date))}</span>` : ""}<span>${Math.max(1, Math.round(a.len / 1100))} min de lectura</span></div>${a.html}</div></div>`;
     const setSize = () => { $("#art").style.fontSize = size + "px"; try { localStorage.setItem("rsize", size); } catch {} };
     $("#rm").onclick = () => { size = Math.max(14, size - 1); setSize(); }; $("#rp").onclick = () => { size = Math.min(28, size + 1); setSize(); }; setSize();
     readAloud($("#art"), $("#rv"), $("#rr"));
+    $("#rs").onclick = () => summarize($("#art"), $("#rs"));
     if (new URLSearchParams(location.hash.slice(1)).get("voz")) $("#rv").click();
+    if (new URLSearchParams(location.hash.slice(1)).get("resumen")) $("#rs").click();
   } catch (e) { document.body.innerHTML = `<div class="reader"><div class="note"><div class="t">// modo lectura</div>${esc(e.message)}.<div class="row">${url ? `<a class="btn" href="${esc(url)}">Volver a la página</a>` : ""}</div></div></div>`; }
+}
+
+/* Resumen extractivo (sin IA): se puntúa cada frase por las palabras importantes del texto, su posición y su longitud,
+   y se marcan las mejores en el propio artículo, más una caja con ellas en orden al principio */
+const SUM_STOP = new Set("a al algo algunas algunos ante antes como con contra cual cuando de del desde donde durante e el ella ellas ellos en entre era eran es esa esas ese eso esos esta estaba estado estan estar estas este esto estos fue fueron ha habia han hasta hay la las le les lo los mas me mi mientras muy nada ni no nos o otra otras otro otros para pero poco por porque que quien se sea segun ser si sin sobre son su sus tambien tanto te tiene tienen todo todos tu un una uno unos ya the of and to in is it that for on as with was are be by this an or from at which have has not but they their can its were been more also will one all would there".split(" "));
+function summarize(art, btn) {
+  const old = $(".sumbox", art); if (old) { old.remove(); $$(".sum-hl", art).forEach(e => e.replaceWith(...e.childNodes)); btn.textContent = "Resumir"; return; }
+  const paras = $$("p, li", art).filter(p => p.innerText.trim().length > 40 && !p.closest(".sumbox"));
+  const sents = [];
+  paras.forEach((p, pi) => (p.innerText.match(/[^.!?¿¡]+(?:[.!?]+["»”)]?|$)/g) || []).map(s => s.trim()).filter(s => s.split(/\s+/).length >= 6 && s.length < 420).forEach(s => sents.push({ s, p, pi })));
+  if (sents.length < 4) { toast("El texto es demasiado corto para resumirlo"); return; }
+  const words = s => norm(s).split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 2 && !SUM_STOP.has(w));
+  const tf = new Map(); sents.forEach(x => new Set(words(x.s)).forEach(w => tf.set(w, (tf.get(w) || 0) + 1)));
+  const title = new Set(words($("h1", art)?.innerText || ""));
+  const n = sents.length;
+  sents.forEach((x, i) => {
+    const ws = words(x.s); if (!ws.length) { x.score = 0; return; }
+    let sc = ws.reduce((a, w) => a + Math.log(1 + (tf.get(w) || 0)) * (title.has(w) ? 2 : 1), 0) / Math.pow(ws.length, .6);
+    if (x.pi === 0) sc *= 1.35; else if (i < n * .2) sc *= 1.12;
+    if (/^(pero|sin embargo|adem[aá]s|tambi[eé]n|por eso|y |o |as[ií] que|however|but|also)\b/i.test(x.s)) sc *= .8;
+    if (/\d/.test(x.s)) sc *= 1.08;
+    x.score = sc;
+  });
+  const k = Math.max(3, Math.min(7, Math.round(n / 9)));
+  const best = sents.slice().sort((a, b) => b.score - a.score).slice(0, k).sort((a, b) => sents.indexOf(a) - sents.indexOf(b));
+  best.forEach(x => { const html = x.p.innerHTML, at = html.indexOf(x.s.slice(0, 40)); if (at >= 0 && !x.p.querySelector(".sum-hl")) { const end = html.indexOf(x.s.slice(-25), at); if (end > at) { const stop = end + x.s.slice(-25).length; x.p.innerHTML = html.slice(0, at) + '<mark class="sum-hl">' + html.slice(at, stop) + "</mark>" + html.slice(stop); } } });
+  ($(".byline", art) || $("h1", art)).insertAdjacentHTML("afterend", `<div class="sumbox"><div class="sh">resumen · las ${k} frases más importantes de ${n}, marcadas también en el texto</div><ul>${best.map(x => `<li>${esc(x.s)}</li>`).join("")}</ul></div>`);
+  btn.textContent = "Quitar resumen";
 }
 
 /* Leer en voz alta (voces del sistema). Se lee párrafo a párrafo y se resalta el que suena. */

@@ -394,3 +394,8 @@ kbd{font:11px var(--mono);color:var(--dim);border:1px solid var(--line2);border-
 .hol .hr.nx{background:var(--hover)}.hol .hr.past{opacity:.45}.hol .hd{font:12.5px var(--mono);color:var(--mut)}.hol .hn em{font-style:normal;color:var(--dim);font-size:12.5px}
 .hb{font:11px var(--mono);color:var(--acc);border:1px solid #4a4536;border-radius:20px;padding:1px 8px}.hb.soft{color:var(--mut);border-color:var(--line2)}.hb.off{color:var(--dim);border-color:var(--line)}
 .r .vis{font:11.5px var(--mono);color:var(--dim);margin:-2px 0 4px}
+
+/* resumen en el lector */
+.sumbox{border:1px solid var(--line);border-radius:12px;padding:14px 18px 8px;margin:6px 0 26px;background:var(--surface)}
+.sumbox .sh{font:11.5px var(--mono);color:var(--dim);margin-bottom:8px}.sumbox ul{margin:0;padding-left:18px}.sumbox li{margin:0 0 8px;font-size:.92em;line-height:1.55}
+mark.sum-hl{background:rgba(226,196,92,.16);color:inherit;border-bottom:1px solid #6f6340;padding:0 1px}

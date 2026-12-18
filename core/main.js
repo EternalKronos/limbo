@@ -384,6 +384,7 @@ app.on("web-contents-created", (_e, contents) => {
       t.push({ role: "copy", label: "Copiar" },
         { label: `Buscar «${s.slice(0, 28)}${s.length > 28 ? "…" : ""}»`, click: () => send("search-tab", s) },
         { label: "Traducir al español", click: () => send("search-tab", "traducir " + s.slice(0, 450) + " al español") });
+      if (/^[\p{L}-]{2,30}$/u.test(s)) t.push({ label: `Definir «${s}»`, click: () => send("search-tab", "definir " + s) });
       if (/^https?:/.test(contents.getURL())) t.push({ label: "Subrayar", click: () => send("cmd", "mark", p.selectionText) });
     }
     if (!p.isEditable) {
@@ -394,6 +395,7 @@ app.on("web-contents-created", (_e, contents) => {
         { label: "Recargar", click: () => contents.reload() });
       if (!internal) t.push({ type: "separator" },
         { label: "Modo lectura", click: () => send("cmd", "reader") },
+        { label: "Resumir esta página", click: () => send("cmd", "summary") },
         { label: "Traducir página", click: () => send("cmd", "translate") },
         { label: "Captura de pantalla", click: () => send("cmd", "capture") },
         { label: "Captura de la página entera", click: () => send("cmd", "capture-full") },
