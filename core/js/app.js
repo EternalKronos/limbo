@@ -1352,6 +1352,7 @@ const NEWS = [
     ["Lente «Exámenes y ejercicios resueltos»", "En Herramientas → Lente: busca solo en webs de exámenes y ejercicios (Physics & Maths Tutor, Save My Exams, Pearson, Maths Genie, ExamSolutions, emestrada, Fisicalab, Matesfacil, Vitutor). Ideal para «moments past paper» o «ejercicios de trigonometría»."],
   ]],
   ["Leer y estudiar", [
+    ["Comparar dos textos", "«comparar textos»: pega la versión antigua y la nueva (de una redacción, un correo, unos apuntes) y verás en verde lo que se ha añadido y en rojo lo que se ha quitado, palabra por palabra."],
     ["Tus palabras, resaltadas", "Al abrir un resultado, lo que buscaste queda marcado en la página. El lápiz de la barra salta de una coincidencia a otra."],
     ["Subrayar y repasar", "Selecciona texto en cualquier web, clic derecho → «Subrayar». Se queda marcado al volver, sale al buscar y en Subrayados puedes repasarlos como tarjetas: Limbo oculta una palabra clave y te los vuelve a preguntar más espaciados cuanto mejor te los sabes."],
     ["Resumir y Ponme a prueba", "En el modo lectura (F9), «Resumir» marca las frases más importantes y «Ponme a prueba» te hace preguntas con huecos sobre ellas, con el texto difuminado."],

@@ -2194,6 +2194,27 @@ const ANSWERS = [
       next();
     };
   } },
+  { id: "diff", test: q => /^(comparar (dos )?textos|comparador de textos|diferencias entre (dos )?textos|diff|text diff|compare (two )?texts|diffchecker)$/i.test(q.trim()) ? {} : null, run: (m, el) => {
+    const ta = (c, ph) => `<textarea class="${c}" rows="7" spellcheck="false" placeholder="${ph}" style="width:100%;resize:vertical;border-radius:10px;border:1px solid var(--line2);background:var(--bg);color:var(--txt);padding:10px 12px;outline:0;font:14.5px/1.5 var(--serif)"></textarea>`;
+    el.innerHTML = card("texto · comparar dos versiones", `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${ta("dfa", "versión antigua")}${ta("dfb", "versión nueva")}</div><div class="sm dfs" style="margin:8px 0 4px"></div><div class="dfo" style="font:15.5px/1.7 var(--serif);white-space:pre-wrap"></div>`);
+    const A = $(".dfa", el), B = $(".dfb", el), o = $(".dfo", el), st = $(".dfs", el);
+    const run = () => {
+      const a = A.value.split(/(\s+)/).filter(x => x !== ""), b2 = B.value.split(/(\s+)/).filter(x => x !== "");
+      if (!a.length && !b2.length) { o.innerHTML = ""; st.textContent = "Pega las dos versiones y verás qué ha cambiado."; return; }
+      if (a.length > 3000 || b2.length > 3000) { st.textContent = "Textos demasiado largos (máx. unas 1.500 palabras cada uno)."; return; }
+      const n = a.length, mm = b2.length, L = Array.from({ length: n + 1 }, () => new Uint16Array(mm + 1));
+      for (let i = n - 1; i >= 0; i--) for (let j = mm - 1; j >= 0; j--) L[i][j] = a[i] === b2[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+      let i = 0, j = 0, out = "", add = 0, del = 0;
+      while (i < n || j < mm) {
+        if (i < n && j < mm && a[i] === b2[j]) { out += esc(a[i]); i++; j++; }
+        else if (j < mm && (i >= n || L[i][j + 1] >= L[i + 1][j])) { if (/\S/.test(b2[j])) add++; out += `<ins class="dfi">${esc(b2[j])}</ins>`; j++; }
+        else { if (/\S/.test(a[i])) del++; out += `<del class="dfd">${esc(a[i])}</del>`; i++; }
+      }
+      o.innerHTML = out.replace(/<\/ins><ins class="dfi">/g, "").replace(/<\/del><del class="dfd">/g, "");
+      st.textContent = add || del ? `${add} palabra${add === 1 ? "" : "s"} añadida${add === 1 ? "" : "s"} · ${del} quitada${del === 1 ? "" : "s"}` : "Son iguales.";
+    };
+    A.oninput = B.oninput = run; run();
+  } },
   { id: "money", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
     if (/^(calculadora de )?(inter[eé]s compuesto|compound interest( calculator)?)$/.test(t)) return { k: "ci" };
