@@ -1903,7 +1903,7 @@ const ANSWERS = [
       // signo en cada tramo
       const pts = [-Infinity, ...rs.map(r => r.v), Infinity], parts = [];
       for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b2 = pts[i + 1], t = a === -Infinity ? (b2 === Infinity ? 0 : b2 - 1) : b2 === Infinity ? a + 1 : (a + b2) / 2, pos = pv(m.P, t) > 0; parts.push({ a: i ? rs[i - 1] : null, b: i < rs.length ? rs[i] : null, pos }); }
-      H += hd("signo en cada tramo") + line("", parts.map(p => `${p.a ? p.a.h : "−∞"} … ${p.b ? p.b.h : "+∞"}: ${p.pos ? "+" : "−"}`).join(" &nbsp;|&nbsp; "));
+      H += hd("signo en cada tramo") + `<table class="fst sgt"><tr><th></th>${parts.map(p => `<th>(${p.a ? p.a.h : "−∞"}, ${p.b ? p.b.h : "+∞"})</th>`).join("")}</tr><tr><td>${pH(m.P)}</td>${parts.map(p => `<td>${p.pos ? "+" : "−"}</td>`).join("")}</tr></table>`;
       // tramos positivos, unidos si se tocan en una raíz incluida (√: ≥ 0)
       const segs = []; parts.forEach(p => { if (!p.pos) return; const last = segs[segs.length - 1]; if (last && last.b && p.a && last.b === p.a && !strict) last.b = p.b; else segs.push({ a: p.a, b: p.b }); });
       const iv = segs.map(sg => `${sg.a ? (strict ? "(" : "[") + sg.a.h : "(−∞"}, ${sg.b ? sg.b.h + (strict ? ")" : "]") : "+∞)"}`);
