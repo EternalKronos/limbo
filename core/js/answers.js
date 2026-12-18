@@ -1756,6 +1756,78 @@ const ANSWERS = [
     H += hd("solución") + line("", res, true) + (iv ? line("en intervalos:", iv) : "");
     el.innerHTML = card("álgebra · valor absoluto", `<div class="cas">${H}</div>`);
   } },
+  { id: "limit", test: q => {
+    const t = q.trim().replace(/[¿?]/g, "").replace(/−/g, "-").replace(/→/g, "->");
+    let m = t.match(/^(?:calcula(?:r)? (?:el )?)?l[ií]m(?:ite)?(?: de)?\s+(.+?)\s+(?:cuando|when|as)\s+x\s+(?:tiende a|->|approaches|tends to|se acerca a)\s+(.+)$/i), f, a;
+    if (m) { f = m[1]; a = m[2]; }
+    else if ((m = t.match(/^(?:calcula(?:r)? (?:el )?)?l[ií]m(?:ite)?\s*(?:_|\(|\[)?\s*x\s*->\s*([^\s)\]]+)\s*[)\]]?\s+(?:de\s+)?(.+)$/i))) { a = m[1]; f = m[2]; }
+    else return null;
+    a = a.trim().toLowerCase().replace(/^\+/, "").replace(/infinito|inf|infinity/g, "∞");
+    let side = 0; const sm = a.match(/^(.+?)(\+|-|⁺|⁻)$/); if (sm && sm[1] !== "∞" && sm[1] !== "-∞" && !/^-?∞$/.test(a)) { side = /\+|⁺/.test(sm[2]) ? 1 : -1; a = sm[1]; }
+    let av; if (a === "∞") av = Infinity; else if (a === "-∞") av = -Infinity; else { try { av = calc(a); } catch { return null; } if (!isFinite(av)) return null; }
+    try { const g = compile(f); g({ x: 1.2345 }); } catch { return null; }
+    return { f: f.trim(), a, av, side };
+  }, run: (m, el) => {
+    const g = compile(m.f), F = x => { try { return g({ x }); } catch { return NaN; } }, av = m.av, line = (l, x, big) => `<div class="cl${big ? " cbig" : ""}"><span>${l}</span><b>${x}</b></div>`, hd = t => `<div class="cl" style="margin-top:12px"><span style="font:11.5px var(--mono);color:var(--dim)">${t}</span></div>`;
+    const { R, rAdd, rMul, rH, frac } = CAS, n6 = v => !isFinite(v) ? (v > 0 ? "+∞" : "−∞") : fmt(Math.round(v * 1e6) / 1e6).replace("-", "−");
+    const nice = v => { if (!isFinite(v)) return v > 0 ? "+∞" : "−∞"; if (Math.abs(v - Math.round(v)) < 1e-5) return String(Math.round(v)).replace("-", "−"); for (let q = 2; q <= 12; q++) { const p = Math.round(v * q); if (Math.abs(p / q - v) < 1e-6) return rH(R(p, q)); } for (const [c, s] of [[Math.E, "<i>e</i>"], [Math.PI, "π"], [1 / Math.E, CAS.frac("1", "<i>e</i>")], [Math.LN2, "ln 2"], [Math.SQRT2, "√2"]]) if (Math.abs(v - c) < 1e-5) return s + " ≈ " + n6(v); if (Math.abs(v + Math.E) < 1e-5) return "−<i>e</i>"; return "≈ " + n6(v); };
+    const aH = !isFinite(av) ? (av > 0 ? "+∞" : "−∞") : (m.a.replace("-", "−")) + (m.side ? (m.side > 0 ? "⁺" : "⁻") : "");
+    const exH = s2 => esc(s2).replace(/\^\(([^()]*)\)/g, "<sup>$1</sup>").replace(/\^(-?[\w.]+)/g, "<sup>$1</sup>").replace(/\*/g, " · ").replace(/-/g, "−");
+    let H = "", res = null;
+    // ¿es un cociente de polinomios?
+    const split = s => { s = s.replace(/\s+/g, ""); let d = 0, at = -1; for (let i = 0; i < s.length; i++) { const c = s[i]; if (c === "(") d++; else if (c === ")") d--; else if (c === "/" && d === 0) { if (at >= 0) return null; at = i; } } if (at < 0) return null; const strip = x => x.startsWith("(") && x.endsWith(")") ? x.slice(1, -1) : x; return [strip(s.slice(0, at)), strip(s.slice(at + 1))]; };
+    const pp = s2 => polyParse(s2) || (/^-?[\d.]+$/.test(s2) ? [CAS.fromDec(s2)] : null);
+    const sp = split(m.f), P = sp && pp(sp[0]), Q = sp && pp(sp[1]);
+    const pv = (c, x) => c.reduce((s, k) => s * x + k[0] / k[1], 0);
+    const pH = c => { const d = c.length - 1; let s = ""; c.forEach((k, i) => { if (!k[0]) return; const e = d - i, ng = k[0] < 0, ab = [Math.abs(k[0]), k[1]], co = (ab[0] === ab[1] && e > 0) ? "" : rH(ab); s += (s ? (ng ? " − " : " + ") : (ng ? "−" : "")) + co + (e > 0 ? "<i>x</i>" + (e > 1 ? "<sup>" + e + "</sup>" : "") : ""); }); return s || "0"; };
+    H = line("", `lim<sub><i>x</i>→${aH}</sub> ${P && Q ? frac(pH(P), pH(Q)) : exH(m.f)}`);
+    const synth = (c, a) => { const out = [c[0]]; for (let i = 1; i < c.length; i++) out.push(rAdd(c[i], rMul(out[i - 1], a))); return { q: out.slice(0, -1), r: out[out.length - 1] }; };
+    if (isFinite(av)) {
+      const v = F(av);
+      if (isFinite(v) && !m.side) { H += hd("se sustituye directamente") + line("", `<i>f</i>(${n6(av)}) = ${nice(v)}`); res = nice(v); }
+      else if (P && Q) {
+        let p = P, q = Q, A; try { A = CAS.fromDec(String(av)); } catch { A = null; }
+        const pa = pv(p, av), qa = pv(q, av);
+        H += hd("sustituyendo") + line("", `${frac(n6(pa), n6(qa))}${Math.abs(pa) < 1e-12 && Math.abs(qa) < 1e-12 ? " → indeterminación 0/0" : Math.abs(qa) < 1e-12 ? " → número entre 0: tiende a infinito" : ""}`);
+        let guard = 0;
+        while (A && Math.abs(pv(p, av)) < 1e-12 && Math.abs(pv(q, av)) < 1e-12 && p.length > 1 && q.length > 1 && guard++ < 5) {
+          const s1 = synth(p, A), s2 = synth(q, A), fx = `(<i>x</i> ${A[0] < 0 ? "+" : "−"} ${rH([Math.abs(A[0]), A[1]])})`, wrap = c => c.length > 1 && c.filter(k => k[0]).length > 1 ? "(" + pH(c) + ")" : pH(c) === "1" ? "" : pH(c);
+          H += hd(`se factoriza con Ruffini (raíz ${rH(A)}) y se simplifica ${fx}`) + line("", `${frac(fx + wrap(s1.q), fx + wrap(s2.q))} = ${pH(s2.q) === "1" ? pH(s1.q) : frac(pH(s1.q), pH(s2.q))}`); p = s1.q; q = s2.q;
+        }
+        const pa2 = pv(p, av), qa2 = pv(q, av);
+        if (Math.abs(qa2) > 1e-12) { res = nice(pa2 / qa2); H += line("ahora se sustituye:", `${Math.abs(qa2 - 1) < 1e-12 ? n6(pa2) : frac(n6(pa2), n6(qa2)) + " = " + res}`); }
+        else { const l = F(av - 1e-7), r = F(av + 1e-7), sl = l > 0 ? "+∞" : "−∞", sr = r > 0 ? "+∞" : "−∞";
+          H += hd("límites laterales (el denominador se anula)") + line("por la izquierda:", sl) + line("por la derecha:", sr);
+          res = m.side ? (m.side > 0 ? sr : sl) : sl === sr ? sl : `no existe (${sl} por la izquierda, ${sr} por la derecha)`; }
+      }
+      if (res == null) { // numérico por los dos lados
+        const hs = [0.1, 0.01, 0.001, 0.0001, 0.00001], L = hs.map(h => F(av - h)), Rr = hs.map(h => F(av + h));
+        H += hd("se acerca con valores cada vez más próximos") + `<table class="fst ltb"><tr><th><i>x</i></th>${m.side >= 0 || !m.side ? "" : ""}<th>por la izquierda</th><th>por la derecha</th></tr>${hs.map((h, i) => `<tr><td>${n6(av)} ± ${fmt(h)}</td><td>${n6(L[i])}</td><td>${n6(Rr[i])}</td></tr>`).join("")}</table>`;
+        const l = L[4], r = Rr[4], close = (x, y) => Math.abs(x - y) <= 1e-3 * Math.max(1, Math.abs(x));
+        const inf = A => Math.abs(A[4]) > 1e4 && Math.abs(A[4]) > 5 * Math.abs(A[3]) ? (A[4] > 0 ? "+∞" : "−∞") : null, il = inf(L), ir = inf(Rr);
+        if (m.side) res = (m.side > 0 ? ir : il) || nice(m.side > 0 ? r : l);
+        else if (il && ir) res = il === ir ? il : `no existe (${il} por la izquierda, ${ir} por la derecha)`;
+        else if (isFinite(l) && isFinite(r) && close(l, r)) res = nice((l + r) / 2);
+        else if (Math.abs(l) > 1e4 && Math.abs(r) > 1e4 && Math.sign(l) === Math.sign(r)) res = l > 0 ? "+∞" : "−∞";
+        else res = `no existe (por la izquierda → ${n6(l)}, por la derecha → ${n6(r)})`;
+      }
+    } else {
+      if (P && Q) {
+        const dp = P.length - 1, dq = Q.length - 1, lp = P[0][0] / P[0][1], lq = Q[0][0] / Q[0][1];
+        H += hd("en el infinito manda el término de mayor grado") + line("", `grado del numerador ${dp}, del denominador ${dq}`);
+        if (dp < dq) { res = "0"; H += line("", "el denominador crece más deprisa → 0"); }
+        else if (dp === dq) { res = nice(lp / lq); H += line("", `mismo grado → cociente de los coeficientes principales: ${frac(rH(P[0]), rH(Q[0]))} = ${res}`); }
+        else { const sgn = Math.sign(lp / lq) * (av < 0 && (dp - dq) % 2 ? -1 : 1); res = sgn > 0 ? "+∞" : "−∞"; H += line("", `el numerador crece más deprisa → ${res}`); }
+      } else {
+        const xs = [10, 100, 1000, 1e4, 1e5, 1e6].map(x => av > 0 ? x : -x), V = xs.map(F);
+        H += hd("se prueba con valores cada vez más grandes") + `<table class="fst ltb"><tr><th><i>x</i></th><th><i>f</i>(<i>x</i>)</th></tr>${xs.map((x, i) => `<tr><td>${n6(x)}</td><td>${n6(V[i])}</td></tr>`).join("")}</table>`;
+        const a1 = V[4], a2 = V[5];
+        res = isFinite(a2) && Math.abs(a2 - a1) <= 1e-3 * Math.max(1, Math.abs(a2)) ? nice(a2) : Math.abs(a2) > Math.abs(a1) * 5 && Math.abs(a2) > 1e3 ? (a2 > 0 ? "+∞" : "−∞") : "no parece tener límite (oscila o crece despacio)";
+      }
+    }
+    H += hd("resultado") + line("", `lim<sub><i>x</i>→${aH}</sub> = ${res}`, true);
+    el.innerHTML = card("análisis · límite", `<div class="cas">${H}</div>`);
+  } },
   { id: "money", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
     if (/^(calculadora de )?(inter[eé]s compuesto|compound interest( calculator)?)$/.test(t)) return { k: "ci" };
