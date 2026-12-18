@@ -522,6 +522,14 @@ function addResults(list, st) {
     out.push(r);
   }
   out.sort((a, b) => (b.raised ? 1 : 0) - (a.raised ? 1 : 0));
+  // varios resultados de la misma web: el primero manda y los demás van debajo, más pequeños (como en Google)
+  const firstOf = new Map(), grouped = [];
+  for (const r of out) {
+    const h = host(r.url).replace(/^www\./, ""), f = firstOf.get(h);
+    if (f && !/(^|\.)youtube\.com$/.test(h) && (f.more || (f.more = [])).length < 2) { f.more.push(r); continue; }
+    if (!f) firstOf.set(h, r); grouped.push(r);
+  }
+  out.length = 0; out.push(...grouped);
   st.n += out.length;
   $("#list").insertAdjacentHTML("beforeend", out.map(resultHTML).join(""));
   if (st.hidden) $("#hidn").innerHTML = `<a href="#ajustes">${st.hidden} ocultos por tus sitios bloqueados</a>`;
@@ -537,6 +545,7 @@ function resultHTML(r) {
     <h3><a href="${esc(r.url)}"${tgt}>${esc(r.title)}</a></h3>${vis ? `<div class="vis">visitada ${esc(fmtDate(new Date(vis)))}</div>` : ""}
     ${r.snip || r.date ? `<p class="jump" title="Abrir la página justo en este fragmento">${r.date ? `<span class="date">${esc(fmtDate(r.date))}</span>` : ""}${r.snip}</p>` : ""}
     ${r.deep && r.deep.length ? `<div class="sub">${r.deep.map(d => `<a href="${esc(d.url)}"${tgt}>${esc(d.title)}</a>`).join("")}</div>` : ""}
+    ${r.more && r.more.length ? `<div class="more1">${r.more.map(x => `<div><a href="${esc(x.url)}"${tgt}>${esc(x.title)}</a>${x.snip ? `<p>${x.snip}</p>` : ""}</div>`).join("")}</div>` : ""}
     <div class="act"><button class="ib" data-act="pv" title="Vista previa (espacio)">${ICON.eye}</button><button class="ib" data-act="nt" title="Abrir en pestaña nueva">${ICON.ext}</button><button class="ib" data-act="menu" title="Más">${ICON.more}</button></div>
   </article>`;
 }
