@@ -116,7 +116,8 @@ async function webSearch(q, page = 1, f = {}) {
   let query = q;
   const lens = LENSES[f.lens];
   if (lens && lens.small) return smallWeb(q);
-  if (lens && lens.q) query = q + " " + lens.q;
+  if (f.exact && !/^".*"$/.test(q.trim())) query = '"' + q.trim().replace(/"/g, "") + '"';
+  if (lens && lens.q) query = query + " " + lens.q;
   const attempt = async (name, cloud, alt, ms) => {
     const src = WEB[name](query, page, f, alt);
     const t = await Promise.race([net(src.url, { cloud: !!cloud, noCloud: !cloud }), sleep(ms).then(() => { throw new Error("tiempo agotado"); })]);
@@ -149,6 +150,7 @@ async function imageSearch(q, page = 1, f = {}) {
   if (f.color) qft.push("+filterui:color2-" + f.color);
   if (f.itype) qft.push("+filterui:photo-" + f.itype);
   if (f.time) qft.push("+filterui:age-lt" + { d: 1440, w: 10080, m: 43200, y: 525600 }[f.time]);
+  if (f.license) qft.push("+filterui:license-" + f.license);
   const p = new URLSearchParams({ q, first: String((page - 1) * 35), count: "35", mmasync: "1", setlang: "es" });
   if (SET.region === "es") p.set("cc", "ES");
   p.set("adlt", SET.safe === "estricto" ? "strict" : SET.safe === "desactivado" ? "off" : "moderate");

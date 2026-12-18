@@ -1,5 +1,5 @@
 {
-  "version": "1.7.0",
+  "version": "1.8.0",
   "minEngine": "1.0.0",
   "engine": {
     "version": "1.0.0",
@@ -7,7 +7,7 @@
     "sha256": "6c16ca8bfb5964711ecf3c49e3bd0a73eb0c53e5d1a76db5bbd4d25fa50121b3"
   },
   "files": {
-    "css/limbo.css": "6e168c7e4eb78076dff3eb5900b2b60da3aafc012adf926c32f58a2f0bac28e9",
+    "css/limbo.css": "31b5c1e49f57ec657e48a4624cd938fca9cb9146a5727aa4c35e7065ff8c78fb",
     "fonts/ibm-plex-mono-latin-400-normal.woff2": "7ced53420784c93cecccb7c27237594f0e41e5a7990581565f0aef8eda9e9d2f",
     "fonts/ibm-plex-mono-latin-500-normal.woff2": "6e618344335cc436ffd25deba4f4cb5a60ca6c3a4832e67f236ca43922f74eea",
     "fonts/ibm-plex-sans-latin-400-normal.woff2": "3b646991d30055a93a4ecc499713d4347953a74a947ecab435ab72070cbdab0e",
@@ -19,9 +19,9 @@
     "fonts.css": "fbc432c5e9589bb049f8e671d75e4793cea7c2c1e83141bc45aa905e6cd97fab",
     "home.html": "c1ee0f03a8c5ac1eee8e5c9b1956bf15e4fda6c4d17c59fdf4c2ea5965886df9",
     "icon.png": "0962d9e002291f2ffd36d3e7a3d57e1e8b32123987c021d1af7ab107630f7a89",
-    "js/answers.js": "84b401f5b5309c6b06aeb98a0c76968eaede352bc2e99cd306326c85ff032eda",
-    "js/app.js": "1389932eb36af015397ace79026ebccba30cf8e6ee1dff5cef8a0c9c0ab5c4db",
-    "js/sources.js": "0cab05500f95f6506c4123e9fae85daf55eeb9d0c71bb94187e4c60b7280702b",
+    "js/answers.js": "5aec2f327315ffc87d73b42d4f2fa0968b9ae59a4b0aea5ffd2a16868d303e67",
+    "js/app.js": "72b1bdfabacf78dfef2e4bd5ec4c179329e12d8ed43fd5ddf3caf5fd8be47c0d",
+    "js/sources.js": "5d3838142174b0fd9eb6ae623dd20512fee19bcdd81685b2c76d2abd45df1a0c",
     "js/util.js": "b5c742a7777ca01f3a0ae2b02016ca4809a65f7e5658911b2d073caca0255766",
     "main.js": "027ab78b85406a1140dd62bdd0776b605f50dcb3c6b48ecfeacee0ca2426ed4b",
     "page-preload.js": "4e549ebe9f818bf54de9ba1e3de8a17826c9f29dce426a3945ec40c1870d6310",

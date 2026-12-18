@@ -57,7 +57,7 @@ function route() {
   if (!q) return renderStart();
   const bw = q.trim().split(/\s+/), bang = bw.find(w => EXT[w.toLowerCase()]);
   if (bang) { location.replace(EXT[bang.toLowerCase()] + encodeURIComponent(bw.filter(w => w !== bang).join(" "))); return; }
-  cur = { q, t: p.get("t") || "web", f: { lang: p.get("lang") || "", time: p.get("time") || "", lens: p.get("lens") || "", size: p.get("size") || "", color: p.get("color") || "", itype: p.get("itype") || "", dur: p.get("dur") || "", sort: p.get("sort") || "" } };
+  cur = { q, t: p.get("t") || "web", f: { exact: p.get("exact") || "", license: p.get("license") || "", lang: p.get("lang") || "", time: p.get("time") || "", lens: p.get("lens") || "", size: p.get("size") || "", color: p.get("color") || "", itype: p.get("itype") || "", dur: p.get("dur") || "", sort: p.get("sort") || "" } };
   renderSerp();
 }
 
@@ -151,11 +151,13 @@ async function startInfo() {
 const TABS = [["web", "Todo", ICON.web], ["images", "Imágenes", ICON.img], ["videos", "Vídeos", ICON.play], ["news", "Noticias", ICON.news], ["wiki", "Wikipedia", ICON.book]];
 const TOOLS = {
   web: [["time", "Fecha", [["", "Cualquier fecha"], ["d", "Último día"], ["w", "Última semana"], ["m", "Último mes"]]],
+    ["exact", "Literal", [["", "Todos los resultados"], ["1", "Literal: frase exacta"]]],
     ["lens", "Lente", [["", "Sin lente"], ...Object.entries(LENSES).map(([k, v]) => [k, v.name])]]],
   images: [["size", "Tamaño", [["", "Cualquier tamaño"], ["large", "Grande"], ["medium", "Mediano"], ["small", "Pequeño"], ["wallpaper", "Fondo de pantalla"]]],
     ["color", "Color", [["", "Cualquier color"], ["color", "En color"], ["bw", "Blanco y negro"]]],
     ["itype", "Tipo", [["", "Cualquier tipo"], ["photo", "Foto"], ["clipart", "Ilustración"], ["linedrawing", "Dibujo"], ["animatedgif", "GIF animado"], ["transparent", "Fondo transparente"]]],
-    ["time", "Fecha", [["", "Cualquier fecha"], ["d", "Último día"], ["w", "Última semana"], ["m", "Último mes"], ["y", "Último año"]]]],
+    ["time", "Fecha", [["", "Cualquier fecha"], ["d", "Último día"], ["w", "Última semana"], ["m", "Último mes"], ["y", "Último año"]]],
+    ["license", "Licencia", [["", "Cualquier licencia"], ["L2_L3_L4_L5_L6_L7", "Creative Commons"], ["L2_L3_L4", "Uso comercial permitido"], ["L1", "Dominio público"]]]],
   videos: [["dur", "Duración", [["", "Cualquier duración"], ["short", "Menos de 4 min"], ["medium", "4–20 min"], ["long", "Más de 20 min"]]],
     ["time", "Fecha", [["", "Cualquier fecha"], ["d", "Hoy"], ["w", "Esta semana"], ["m", "Este mes"], ["y", "Este año"]]]],
   news: [["time", "Fecha", [["", "Cualquier fecha"], ["d", "Últimas 24 h"], ["w", "Última semana"], ["m", "Último mes"]]],
@@ -313,6 +315,7 @@ function resultMenu(url, anchor) {
     [ICON.link, "Copiar enlace", () => copyText(url)],
     [ICON.book, "Leer más tarde", async () => { if (!API) return; const bm = await API.get("bookmarks"); if (!bm.some(b => b.url === url)) { const r = $$(".r").find(x => x.dataset.url === url); bm.unshift({ url, title: r ? $("h3", r).textContent : url, t: Date.now(), later: true }); await API.set("bookmarks", bm); } toast("Guardado en «Para leer»", "Ver", () => API.shell("bookmarks")); }],
     [ICON.site, "Buscar solo en " + h, () => search(cur.q + " site:" + h)],
+    [ICON.web, "Acerca de este sitio", () => aboutSite(url)],
     null,
     [ICON.up, "Priorizar " + h, async () => { if (!API) return; await API.set("raised", [...new Set([...RAISED, h])]); await loadSettings(); toast(h + " aparecerá primero"); route(); }],
     [ICON.ban, "No mostrar " + h, async () => { if (!API) return; await API.set("blocked", [...new Set([...BLOCKED, h])]); await loadSettings(); $$(`.r`).filter(x => host(x.dataset.url) === h || host(x.dataset.url).endsWith("." + h)).forEach(x => x.remove()); toast(h + " no volverá a salir", "Deshacer", async () => { await API.set("blocked", BLOCKED.filter(b => b !== h)); await loadSettings(); route(); }); }],
@@ -464,6 +467,31 @@ async function preview(url) {
     $(".pvb", pv).innerHTML = `<div class="art"><h1 style="font-size:30px">${esc(a.title)}</h1><div class="byline"><span>${esc(a.site)}</span>${a.byline ? `<span>${esc(a.byline)}</span>` : ""}${a.date && !isNaN(a.date) ? `<span>${esc(fmtDate(a.date))}</span>` : ""}<span>${Math.max(1, Math.round(a.len / 1100))} min de lectura</span></div>${a.html}</div>`;
   } catch (e) { $(".pvb", pv).innerHTML = `<div class="note"><div class="t">// sin vista previa</div>${esc(e.message)}.<div class="row"><a class="btn" href="${esc(url)}">Abrir la página</a></div></div>`; }
 }
+/* "Acerca de este sitio": qué es, desde cuándo existe y tus ajustes para él */
+async function aboutSite(url) {
+  const pv = $("#pv"); if (!pv) return;
+  const h = host(url), name = siteName(url);
+  pv.innerHTML = `<div class="pvh"><button class="ib" id="pvx" title="Cerrar (Esc)">${ICON.x}</button><div class="u">acerca de ${esc(h)}</div></div><div class="pvb" id="ab"><div class="sk" style="width:50%;height:26px;margin-bottom:16px"></div><div class="sk" style="width:90%;height:13px;margin-bottom:10px"></div><div class="sk" style="width:80%;height:13px"></div></div>`;
+  pv.classList.add("on"); $("#pvx").onclick = closeOverlays;
+  const [wk, arch] = await Promise.all([
+    (async () => { const s = await net("https://es.wikipedia.org/w/api.php?" + new URLSearchParams({ action: "query", list: "search", srsearch: name + " sitio web " + h, srlimit: "3", format: "json", origin: "*" }), { json: true }); const hit = (s.query?.search || []).find(x => similar(x.title.replace(/\s*\(.*\)$/, ""), name) >= 0.5); if (!hit) return null; return net("https://es.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(hit.title.replace(/ /g, "_")), { json: true }); })().catch(() => null),
+    net("https://archive.org/wayback/available?url=" + encodeURIComponent(h) + "&timestamp=19960101", { json: true }).catch(() => null),
+  ]);
+  const first = arch?.archived_snapshots?.closest?.timestamp, year = first ? first.slice(0, 4) : "";
+  const raised = RAISED.includes(h), blocked = BLOCKED.includes(h);
+  $("#ab").innerHTML = `<div style="display:flex;gap:12px;align-items:center;margin-bottom:18px">${favIMG(url)}<div><div style="font:600 24px var(--serif)">${esc(name)}</div><div class="dim mono" style="font-size:12px">${esc(h)}</div></div></div>
+    ${wk && wk.extract ? `<p style="font:16px/1.65 var(--serif);color:#c9c6bf;margin:0 0 8px">${esc(wk.extract.length > 600 ? wk.extract.slice(0, 597).replace(/\s\S*$/, "") + "…" : wk.extract)}</p><div class="dim" style="font-size:12px;margin-bottom:18px">según Wikipedia</div>` : `<p class="mut" style="margin:0 0 18px">Wikipedia no tiene información sobre este sitio.</p>`}
+    <div class="kv kv2" style="margin-bottom:20px">
+      <span>en internet desde</span><span>${year ? "al menos " + esc(year) + " (archive.org)" : "sin registros en archive.org"}</span>
+      <span>conexión</span><span>${/^https:/.test(url) ? "cifrada (https)" : "sin cifrar (http)"}</span>
+      <span>en tus búsquedas</span><span>${raised ? "priorizado" : blocked ? "bloqueado" : "normal"}</span></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" data-q="${esc(cur ? cur.q + " site:" + h : "site:" + h)}">Más resultados de ${esc(h)}</button>${wk && wk.content_urls ? `<a class="btn ghost" href="${esc(wk.content_urls.desktop.page)}">Wikipedia</a>` : ""}<a class="btn ghost" href="https://web.archive.org/web/*/${esc(h)}">Historial en archive.org</a>
+      ${API ? `<button class="btn ghost" id="abr">${raised ? "Quitar prioridad" : "Priorizar"}</button><button class="btn ghost" id="abb">${blocked ? "Desbloquear" : "No mostrar más"}</button>` : ""}</div>`;
+  if (API) {
+    $("#abr").onclick = async () => { await API.set("raised", raised ? RAISED.filter(x => x !== h) : [...new Set([...RAISED, h])]); await loadSettings(); aboutSite(url); };
+    $("#abb").onclick = async () => { await API.set("blocked", blocked ? BLOCKED.filter(x => x !== h) : [...new Set([...BLOCKED, h])]); await loadSettings(); aboutSite(url); };
+  }
+}
 function closeOverlays() {
   $("#pv")?.classList.remove("on");
   if ($("#lb")) { $("#lb").remove(); document.body.style.overflow = ""; }
@@ -608,7 +636,7 @@ async function pageSettings() {
       <div class="opt"><div class="l"><b>Importar</b><span>Carga un archivo exportado desde otro Limbo. Se suma a lo que ya tienes.</span></div><label class="btn" style="cursor:pointer">Importar<input type="file" id="imp" accept=".json,application/json" style="display:none"></label></div>
     </div>
     <div class="sec"><h2>Limbo</h2><div class="opt"><div class="l"><b>Versión ${esc(info.core || "—")} · motor ${esc(info.engine || "—")}</b><span>Se actualiza solo desde github.com/${esc(info.repo || "EternalKronos/limbo")}</span></div><button class="btn" id="upd">Buscar actualizaciones</button></div></div>
-    <div class="sec"><h2>Atajos de teclado</h2><div class="kv" style="font-size:12.5px;grid-template-columns:auto 1fr;gap:8px 20px">
+    <div class="sec"><h2>Atajos de teclado</h2><div class="kv kv2" style="font-size:12.5px;;gap:8px 20px">
       ${[["Ctrl T / Ctrl W", "nueva pestaña / cerrar"], ["Ctrl Mayús T", "reabrir pestaña cerrada"], ["Ctrl Mayús N", "pestaña de incógnito"], ["Ctrl K", "paleta de comandos"], ["Ctrl L", "ir a la barra"], ["Ctrl D", "guardar en marcadores"], ["Ctrl H / Ctrl J", "historial / descargas"], ["Ctrl F", "buscar en la página"], ["F9", "modo lectura"], ["Ctrl Mayús S", "captura de pantalla"], ["j / k", "moverse por los resultados"], ["Espacio", "vista previa del resultado"], ["/", "ir al buscador"]].map(([a, b]) => `<span>${a}</span><span style="color:var(--mut)">${b}</span>`).join("")}
     </div></div></div>`;
   $$(".sw").forEach(b => b.onclick = async () => { b.classList.toggle("on"); await API.set("settings", { [b.dataset.k]: b.classList.contains("on") }); toast("Guardado"); });

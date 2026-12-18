@@ -616,7 +616,7 @@ const ANSWERS = [
     el.innerHTML = card("elemento químico", `<div style="display:flex;gap:22px;align-items:center;flex-wrap:wrap">
       <div style="width:110px;height:110px;border-radius:12px;border:1px solid ${col}88;background:${col}1a;display:flex;flex-direction:column;justify-content:center;align-items:center;font-family:var(--mono)"><span style="font-size:12px;color:var(--mut)">${e.number}</span><span style="font-size:40px;line-height:1.1">${esc(e.symbol)}</span><span style="font-size:11px;color:var(--mut)">${fmt(e.atomic_mass, 6)}</span></div>
       <div><div class="big" style="font:600 30px var(--serif)">${esc(ELEM_ES[e.number - 1])}</div><div class="sm" style="margin:2px 0 0">${esc(cat)} · ${esc({ Gas: "gas", Solid: "sólido", Liquid: "líquido" }[e.phase] || e.phase || "")} a temperatura ambiente</div></div></div>
-      <div class="kv" style="margin-top:16px;grid-template-columns:auto 1fr">
+      <div class="kv kv2" style="margin-top:16px">
       <span>número atómico</span><span>${e.number}</span><span>masa atómica</span><span>${fmt(e.atomic_mass, 8)} u</span>
       <span>configuración</span><span>${esc(e.electron_configuration_semantic || e.electron_configuration || "—")}</span>
       <span>grupo · periodo</span><span>${e.group || e.xpos} · ${e.period}</span>
@@ -645,7 +645,7 @@ const ANSWERS = [
   { id: "moon", test: q => /^(fase (lunar|de la luna)|luna( hoy)?|c[oó]mo est[aá] la luna( hoy)?|moon phase|cu[aá]ndo (es|hay) luna llena|pr[oó]xima luna llena)$/i.test(q.trim().replace(/[¿?]/g, "")) ? {} : null, run: (_m, el) => {
     const mo = moon();
     el.innerHTML = card("la luna hoy", `<div style="display:flex;gap:24px;align-items:center;flex-wrap:wrap">${moonSVG(mo.p)}<div><div class="big" style="font:600 28px var(--serif)">${mo.name}</div><div class="sm">iluminada al ${Math.round(mo.ill * 100)}% · ${fmt(mo.age, 3)} días de edad</div>
-      <div class="kv" style="margin-top:12px;grid-template-columns:auto 1fr"><span>próxima llena</span><span>${esc(longDate(mo.full))}</span><span>próxima nueva</span><span>${esc(longDate(mo.new))}</span></div></div></div>`);
+      <div class="kv kv2" style="margin-top:12px"><span>próxima llena</span><span>${esc(longDate(mo.full))}</span><span>próxima nueva</span><span>${esc(longDate(mo.new))}</span></div></div></div>`);
   } },
 
   { id: "dates", test: q => {

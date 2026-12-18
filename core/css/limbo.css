@@ -324,3 +324,5 @@ kbd{font:11px var(--mono);color:var(--dim);border:1px solid var(--line2);border-
 .r .rthumb{grid-column:2;grid-row:1/span 4;position:relative;align-self:start;margin-top:30px;width:150px;aspect-ratio:16/9;border-radius:9px;overflow:hidden;border:1px solid var(--line);background:var(--surface)}
 .r .rthumb img{width:100%;height:100%;object-fit:cover;display:block;opacity:.92}
 .r .rthumb i{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;color:#fff;font-size:18px;text-shadow:0 1px 8px #000;opacity:.85}
+
+.kv.kv2{grid-template-columns:auto 1fr}.kv.kv2 span{color:var(--txt)}.kv.kv2 span:nth-child(odd){color:var(--dim)}
