@@ -623,12 +623,25 @@ function drawPalette() {
   const cmds = CMDS.map(([n, c, k]) => ({ g: "Comandos", t: n, k, ic: I.cmd, act: () => run(c), s: q ? fuzzy(n, q) : 1 })).filter(x => x.s);
   const tb = tabs.map(t => ({ g: "Pestañas abiertas", t: t.title || "Nueva pestaña", u: shown(t), img: isHome(t.url) ? "" : favURL(t.url), ic: I.tab, act: () => select(t), s: q ? Math.max(fuzzy(t.title || "", q), fuzzy(t.url, q)) : 1 })).filter(x => x.s);
   const bm = BM.map(b => ({ g: "Marcadores", t: b.title || b.url, u: b.url, img: favURL(b.url), ic: I.star, act: () => go(b.url), s: q ? Math.max(fuzzy(b.title || "", q), fuzzy(b.url, q)) : 1 })).filter(x => x.s);
-  pItems = [...(q ? [{ g: "", t: `Buscar «${q}»`, ic: I.search, act: () => go(q), s: 3 }] : []), ...cmds.sort((a, b) => b.s - a.s).slice(0, q ? 8 : 40), ...tb.slice(0, 8), ...bm.slice(0, 8)];
+  pItems = [...(q ? [{ g: "", t: `Buscar «${q}»`, ic: I.search, act: () => go(q), s: 3 }] : []), ...cmds.sort((a, b) => b.s - a.s).slice(0, q ? 8 : 40), ...tb.slice(0, 8), ...(palText.q === q ? palText.items : []), ...bm.slice(0, 8)];
   let g = null, html = "";
   pItems.forEach((it, i) => { if (it.g && it.g !== g) { g = it.g; html += `<div class="hd">${esc(g)}</div>`; } html += `<div class="it ${i === pIdx ? "on" : ""}" data-i="${i}"><span class="ic">${it.img ? `<img src="${esc(it.img)}" onerror="this.remove()">` : it.ic}</span><span class="t">${esc(it.t)}</span><span class="u">${esc(it.u || "")}</span>${it.k ? `<kbd>${esc(it.k)}</kbd>` : ""}</div>`; });
   $("#pall").innerHTML = html || `<div class="hd">sin coincidencias</div>`;
 }
-$("#palq").addEventListener("input", () => { pIdx = 0; drawPalette(); });
+$("#palq").addEventListener("input", () => { pIdx = 0; drawPalette(); clearTimeout(palText.t); palText.t = setTimeout(searchTabsText, 260); });
+// buscar dentro del texto de todas las pestañas abiertas
+const palText = { q: "", items: [], t: 0 };
+async function searchTabsText() {
+  const q = $("#palq").value.trim(); if (q.length < 3) { palText.q = ""; palText.items = []; return; }
+  const fold = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const want = fold(q);
+  const found = await Promise.all(tabs.filter(t => t.wv && t.ready && /^https?:/.test(t.url)).slice(0, 30).map(t =>
+    t.wv.executeJavaScript(`(()=>{const s=(document.body&&document.body.innerText||"").replace(/\\s+/g," ");const f=s.toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g,"");let i=f.indexOf(${JSON.stringify(want)}),n=0,at=i;while(i>=0&&n<200){n++;i=f.indexOf(${JSON.stringify(want)},i+1)}return at<0?null:[n,(at>28?"…":"")+s.slice(Math.max(0,at-28),at+${want.length}+80)+"…"]})()`).then(r => r && { t, n: r[0], snip: r[1] }).catch(() => null)));
+  if ($("#palq").value.trim() !== q) return;
+  palText.q = q;
+  palText.items = found.filter(Boolean).sort((a, b) => b.n - a.n).slice(0, 6).map(({ t, n, snip }) => ({ g: "Dentro de tus pestañas", t: t.title || hostOf(t.url), u: `${n} ${n === 1 ? "vez" : "veces"} · ${snip}`, img: favURL(t.url), ic: I.tab, act: () => { select(t); openFind(); $("#findq").value = q; t.wv.findInPage(q); } }));
+  if (palText.items.length && $("#pal").classList.contains("on")) drawPalette();
+}
 $("#palq").addEventListener("keydown", e => {
   if (e.key === "Escape") { closePalette(); return; }
   if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); pIdx = (pIdx + (e.key === "ArrowDown" ? 1 : -1) + pItems.length) % pItems.length; drawPalette(); $("#pall .it.on")?.scrollIntoView({ block: "nearest" }); }

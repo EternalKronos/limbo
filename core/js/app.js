@@ -50,7 +50,7 @@ function search(q, t) {
 function route() {
   const p = params(); closeOverlays();
   const page = [...p.keys()][0] || "";
-  if (["ajustes", "historial", "marcadores", "descargas", "subrayados"].includes(page)) return renderPage(page);
+  if (["ajustes", "historial", "marcadores", "descargas", "subrayados"].includes(page.split("/")[0])) return renderPage(page.split("/")[0]);
   if (p.get("lector") || p.get("id")) return renderReader(p.get("id"), p.get("u"));
   if (p.has("foco")) return renderFocus(p.get("foco"));
   const q = p.get("q");
@@ -128,6 +128,8 @@ async function renderStart() {
   // lo que dejaste a medias
   if (s.resume === false) return;
   const rd = Object.entries((await API.get("reading")) || {}).filter(([, r]) => Date.now() - r.t < 21 * 864e5).sort((a, b) => b[1].t - a[1].t).slice(0, 3);
+  const mk = (await API.get("marks")) || [], pend = mk.filter(m => m.box && m.due && m.due <= Date.now()).length;
+  if (pend) $("#start").insertAdjacentHTML("beforeend", `<a class="revlink" href="#subrayados/repasar">${pend} ${pend === 1 ? "subrayado" : "subrayados"} para repasar hoy →</a>`);
   if (rd.length) $("#start").insertAdjacentHTML("beforeend", `<div class="resume"><div class="rh">seguir leyendo</div>${rd.map(([u, r]) => `<a class="ri" href="${esc(u)}">${favIMG(u)}<div><b>${esc(r.title || u)}</b><span>${esc(host(u))} · ${esc(fmtDate(new Date(r.t)))}</span></div><i style="--p:${Math.min(95, Math.round(100 * r.y / r.h))}%"></i></a>`).join("")}</div>`);
 }
 
@@ -888,11 +890,54 @@ async function pageBookmarks() {
   };
   $("#bf").oninput = draw; draw();
 }
+/* Repaso de subrayados con tarjetas: se oculta una palabra clave y se espacian los repasos (cajas de Leitner) */
+const STOPW = new Set("porque aunque cuando donde entre sobre hasta desde durante mediante contra según sino también tampoco todavía siempre muchos muchas otros otras estos estas aquel aquella cual cuales quien quienes tiene tienen había habían puede pueden hacer hecho siendo están estaba estado sería además mientras through about which their there these those would could should because between other".split(" "));
+function clozeOf(text) {
+  const words = [...text.matchAll(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu)].map(m => ({ w: m[0], i: m.index }));
+  const cand = words.filter(x => (x.w.length >= 6 || /\d{2,}/.test(x.w)) && !STOPW.has(x.w.toLowerCase()));
+  if (!cand.length) return null;
+  const score = x => (/\d/.test(x.w) ? 12 : 0) + (/^[A-ZÁÉÍÓÚÑ]/.test(x.w) && x.i > 0 ? 4 : 0) + Math.min(x.w.length, 12);
+  const best = cand.sort((a, b) => score(b) - score(a))[0];
+  return { before: text.slice(0, best.i), word: best.w, after: text.slice(best.i + best.w.length) };
+}
+const BOX_DAYS = [0, 1, 3, 7, 16, 35, 90];
+function review(mk, done) {
+  const queue = mk.map((m, i) => i).filter(i => clozeOf(mk[i].text) && (!mk[i].due || mk[i].due <= Date.now())).sort(() => Math.random() - .5).slice(0, 20);
+  if (!queue.length) { toast("No hay nada pendiente de repasar hoy"); return; }
+  let ok = 0, total = queue.length;
+  const box = $("#ml");
+  const card = () => {
+    if (!queue.length) { box.innerHTML = `<div class="rev"><div class="rvh">repaso terminado</div><div class="rvq" style="text-align:center">${ok} de ${total} a la primera</div><div class="row" style="justify-content:center"><button class="btn" id="rvx">Volver a la lista</button></div></div>`; $("#rvx").onclick = done; return; }
+    const i = queue[0], m = mk[i], c = clozeOf(m.text);
+    box.innerHTML = `<div class="rev"><div class="rvh"><span>${total - queue.length + 1} / ${total}</span><span>${esc(m.title || host(m.url))}</span></div>
+      <div class="rvq">${esc(c.before)}<span class="gap" id="gap">${"_".repeat(Math.min(c.word.length, 12))}</span>${esc(c.after)}</div>
+      <div class="row" id="rvb" style="justify-content:center;gap:10px"><button class="btn" id="rvs">Mostrar <kbd>espacio</kbd></button></div>
+      <div class="rvf"><a href="${esc(m.url)}">ver en la página</a> · <a id="rvq">salir</a></div></div>`;
+    const reveal = () => {
+      $("#gap").textContent = c.word; $("#gap").classList.add("on");
+      $("#rvb").innerHTML = `<button class="btn ghost" id="rvn">No lo sabía <kbd>1</kbd></button><button class="btn" id="rvy">Lo sabía <kbd>2</kbd></button>`;
+      $("#rvn").onclick = () => grade(false); $("#rvy").onclick = () => grade(true);
+    };
+    const grade = async good => {
+      const first = !m._seen; m._seen = true;
+      if (good) { if (first) ok++; m.box = Math.min((m.box || 0) + 1, BOX_DAYS.length - 1); m.due = Date.now() + BOX_DAYS[m.box] * 864e5 - 3600e3; queue.shift(); }
+      else { m.box = 0; m.due = Date.now(); queue.push(queue.shift()); }
+      const clean = mk.map(({ _seen, ...x }) => x); await API.set("marks", clean);
+      card();
+    };
+    $("#rvs").onclick = reveal; $("#rvq").onclick = done;
+    document.onkeydown = e => { if (!$(".rev")) { document.onkeydown = null; return; } if (e.key === " " && $("#rvs")) { e.preventDefault(); reveal(); } else if (e.key === "1" && $("#rvn")) grade(false); else if (e.key === "2" && $("#rvy")) grade(true); else if (e.key === "Escape") done(); };
+  };
+  card();
+}
 async function pageMarks() {
   document.title = "Subrayados";
   let mk = (await API.get("marks")) || [];
   document.body.innerHTML = `<div class="page"><h1>subrayados</h1><p class="lead">Selecciona texto en cualquier web, clic derecho y «Subrayar». Se queda marcado cuando vuelves a la página y aparece al buscar algo que contenga.</p>
-    <div class="row" style="gap:8px;margin:0 0 14px"><input class="search-in" id="mf" placeholder="Buscar en tus subrayados" style="margin:0;flex:1"><button class="btn ghost" id="mcopy">Copiar todo</button></div><div id="ml"></div></div>`;
+    <div class="mkbar"><input class="search-in" id="mf" placeholder="Buscar en tus subrayados"><button class="btn" id="mrev"></button><button class="btn ghost" id="mcopy">Copiar todo</button></div><div id="ml"></div></div>`;
+  const due = () => mk.filter(m => clozeOf(m.text) && (!m.due || m.due <= Date.now())).length;
+  const paintRev = () => { const n = due(); $("#mrev").textContent = n ? `Repasar (${n})` : "Repasar"; $("#mrev").disabled = !mk.some(m => clozeOf(m.text)); };
+  $("#mrev").onclick = () => review(mk, () => { paintRev(); draw(); });
   const draw = () => {
     const f = norm($("#mf").value), groups = new Map();
     mk.forEach((m, i) => { if (f && !norm(m.text + " " + m.title + " " + m.url).includes(f)) return; if (!groups.has(m.url)) groups.set(m.url, []); groups.get(m.url).push(i); });
@@ -903,7 +948,8 @@ async function pageMarks() {
     $$("[data-del]").forEach(b => b.onclick = async () => { mk.splice(+b.dataset.del, 1); await API.set("marks", mk); draw(); });
     $$("[data-cp]").forEach(b => b.onclick = () => copyText(mk[+b.dataset.cp].text));
   };
-  $("#mf").oninput = draw; draw();
+  $("#mf").oninput = draw; draw(); paintRev();
+  if (location.hash === "#subrayados/repasar") $("#mrev").click();
   $("#mcopy").onclick = () => {
     const by = new Map(); mk.forEach(m => { if (!by.has(m.url)) by.set(m.url, { t: m.title, l: [] }); by.get(m.url).l.push(m.text); });
     const txt = [...by.entries()].map(([u, g]) => `${g.t}\n${u}\n${g.l.map(x => "  · " + x).join("\n")}`).join("\n\n");
