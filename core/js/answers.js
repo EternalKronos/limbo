@@ -920,6 +920,68 @@ const ANSWERS = [
     };
     el.oninput = calc; requestAnimationFrame(calc);
   } },
+  { id: "mom", test: q => /^(calculadora de )?(conservaci[oó]n del momento( lineal)?|conservaci[oó]n de la cantidad de movimiento|cantidad de movimiento|momento lineal|choques?|colisi[oó]n(es)?|choque (el[aá]stico|inel[aá]stico)|(conservation of )?(linear )?momentum|collisions?|impulse and momentum|impulso y (momento|cantidad de movimiento))$/i.test(q.trim()) ? {} : null, run: (m, el) => {
+    const V = [["m1", "masa de A", "kg", ""], ["u1", "velocidad de A antes", "m/s", ""], ["m2", "masa de B", "kg", ""], ["u2", "velocidad de B antes", "m/s", "0"], ["v1", "velocidad de A después", "m/s", ""], ["v2", "velocidad de B después", "m/s", ""]];
+    el.innerHTML = card("mecánica · conservación del momento", `<canvas style="width:100%;height:170px;display:block;margin-bottom:10px"></canvas><div class="sv" style="grid-template-columns:repeat(3,1fr)">${V.map(([k, n, u, d]) => `<label><b>${k[0]}<sub>${k === "m1" || k === "u1" || k === "v1" ? "A" : "B"}</sub></b><span>${n}</span><input data-k="${k}" inputmode="decimal" value="${d}" placeholder="?" spellcheck="false"><i>${u}</i></label>`).join("")}</div>
+      <div class="cas" id="mo2" style="margin-top:12px"></div><div class="sm" style="margin-top:6px">Velocidades con signo: positivas hacia la derecha, negativas hacia la izquierda. Deja vacía la que no sepas; si dejas vacías las dos de después, se supone que se quedan pegados.</div>`);
+    const v = k => { const s = $(`[data-k=${k}]`, el).value.trim().replace(",", "."); return s === "" || !isFinite(+s) ? null : +s; };
+    const f = x => fmt(Math.round(x * 1000) / 1000).replace(/^-/, "−"), fp = x => x < 0 ? "(" + f(x) + ")" : f(x), line = (l, r, big) => `<div class="cl${big ? " cbig" : ""}"><span>${l}</span><b>${r}</b></div>`,
+      hd = t => `<div class="cl" style="margin-top:12px"><span style="font:11.5px var(--mono);color:var(--dim)">${t}</span></div>`;
+    const cv = $("canvas", el);
+    const draw = (s) => {
+      const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext("2d"); g.scale(dpr, dpr);
+      g.font = "11.5px IBM Plex Mono, Consolas, monospace";
+      if (!s) { g.fillStyle = "#62626a"; g.fillText("escribe las masas y las velocidades", 14, H / 2); return; }
+      const maxV = Math.max(...[s.u1, s.u2, s.v1, s.v2].map(Math.abs), 1e-9), maxM = Math.max(s.m1, s.m2);
+      const row = (y, lbl, a1, a2) => {
+        g.fillStyle = "#62626a"; g.fillText(lbl, 14, y + 4); g.strokeStyle = "#2a2a30"; g.lineWidth = 1; g.beginPath(); g.moveTo(90, y + 24); g.lineTo(W - 14, y + 24); g.stroke();
+        const pos = s.join && lbl === "después" ? [W * 0.5 - 14, W * 0.5 + 14] : [W * 0.3, W * 0.7];
+        [[s.m1, a1, "A", pos[0]], [s.m2, a2, "B", pos[1]]].forEach(([mm, vv, n, x]) => {
+          const r = 9 + 11 * Math.sqrt(mm / maxM);
+          g.fillStyle = "#26262b"; g.strokeStyle = n === "A" ? "#c9bfa6" : "#8a8a92"; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y + 24 - r, r, 0, 7); g.fill(); g.stroke();
+          g.fillStyle = "#e6e4df"; g.fillText(n, x - 4, y + 28 - r);
+          if (Math.abs(vv) > 1e-9 && !(s.join && lbl === "después" && n === "A")) {
+            const len = 18 + 70 * Math.abs(vv) / maxV, d = Math.sign(vv), sx = x + d * (r + 4), yy = y + 24 - r, ex = sx + d * len;
+            g.strokeStyle = g.fillStyle = n === "A" ? "#c9bfa6" : "#8a8a92"; g.lineWidth = 2; g.beginPath(); g.moveTo(sx, yy); g.lineTo(ex, yy); g.stroke();
+            g.beginPath(); g.moveTo(ex, yy); g.lineTo(ex - d * 8, yy - 4.5); g.lineTo(ex - d * 8, yy + 4.5); g.closePath(); g.fill();
+            const tx = f(vv) + " m/s" + (s.join && lbl === "después" ? " (juntos)" : ""), tw = g.measureText(tx).width, mid = (sx + ex) / 2 - tw / 2; g.fillText(tx, d > 0 ? Math.max(mid, sx) : Math.min(mid, sx - tw), yy - 9);
+          }
+        });
+      };
+      row(16, "antes", s.u1, s.u2); row(H / 2 + 12, "después", s.v1, s.v2);
+    };
+    const calc = () => {
+      const m1 = v("m1"), m2 = v("m2"), u1 = v("u1"), u2 = v("u2") ?? 0; let v1 = v("v1"), v2 = v("v2"); const o = $("#mo2", el);
+      if (m1 == null || m2 == null || u1 == null) { o.innerHTML = `<div class="sm">Escribe las dos masas y la velocidad de A antes del choque.</div>`; draw(null); return; }
+      if (m1 <= 0 || m2 <= 0) { o.innerHTML = `<div class="sm">Las masas tienen que ser positivas.</div>`; draw(null); return; }
+      const P = m1 * u1 + m2 * u2; let H = hd("momento antes del choque") + line("<i>p</i> = <i>m</i><sub>A</sub><i>u</i><sub>A</sub> + <i>m</i><sub>B</sub><i>u</i><sub>B</sub> =", `${f(m1)} · ${fp(u1)} + ${f(m2)} · ${fp(u2)} = ${f(P)} N s`);
+      let join = false;
+      if (v1 == null && v2 == null) {
+        join = true; v1 = v2 = P / (m1 + m2);
+        H += hd("se quedan pegados: misma velocidad <i>v</i> después") + line("", `${f(P)} = (${f(m1)} + ${f(m2)}) · <i>v</i>`) + line("<i>v</i> =", `${CAS.frac(f(P), f(m1 + m2))} = ${f(v1)} m/s`, true);
+      } else if (v1 == null) {
+        v1 = (P - m2 * v2) / m1;
+        H += hd("conservación del momento (antes = después)") + line("", `${f(P)} = ${f(m1)} · <i>v</i><sub>A</sub> + ${f(m2)} · ${fp(v2)}`) + line("<i>v</i><sub>A</sub> =", `${CAS.frac(f(P) + " − " + fp(m2 * v2), f(m1))} = ${f(v1)} m/s`, true);
+      } else if (v2 == null) {
+        v2 = (P - m1 * v1) / m2;
+        H += hd("conservación del momento (antes = después)") + line("", `${f(P)} = ${f(m1)} · ${fp(v1)} + ${f(m2)} · <i>v</i><sub>B</sub>`) + line("<i>v</i><sub>B</sub> =", `${CAS.frac(f(P) + " − " + fp(m1 * v1), f(m2))} = ${f(v2)} m/s`, true);
+      } else {
+        const P2 = m1 * v1 + m2 * v2;
+        H += hd("momento después") + line("<i>p</i> =", `${f(m1)} · ${fp(v1)} + ${f(m2)} · ${fp(v2)} = ${f(P2)} N s`)
+          + line("", Math.abs(P2 - P) < 1e-6 * Math.max(1, Math.abs(P)) ? "coincide: se conserva el momento ✓" : `no coincide con ${f(P)} N s: con esos datos no se conserva el momento (¿hay una fuerza externa o algún dato mal?)`, true);
+      }
+      const I = m2 * (v2 - u2);
+      H += hd("impulso (cambio de momento)") + line("sobre B: <i>I</i> = <i>m</i><sub>B</sub>(<i>v</i><sub>B</sub> − <i>u</i><sub>B</sub>) =", `${f(m2)} · (${f(v2)} − ${fp(u2)}) = ${f(I)} N s`)
+        + line("sobre A:", `${f(m1)} · (${f(v1)} − ${fp(u1)}) = ${f(m1 * (v1 - u1))} N s (igual y de sentido contrario)`);
+      const E1 = 0.5 * m1 * u1 * u1 + 0.5 * m2 * u2 * u2, E2 = 0.5 * m1 * v1 * v1 + 0.5 * m2 * v2 * v2, dE = E1 - E2;
+      H += hd("energía cinética (½<i>mv</i><sup>2</sup>)") + line("antes:", `½ · ${f(m1)} · ${fp(u1)}<sup>2</sup> + ½ · ${f(m2)} · ${fp(u2)}<sup>2</sup> = ${f(E1)} J`) + line("después:", `½ · ${f(m1)} · ${fp(v1)}<sup>2</sup> + ½ · ${f(m2)} · ${fp(v2)}<sup>2</sup> = ${f(E2)} J`)
+        + line("", dE > 1e-6 * Math.max(1, E1) ? `se pierden ${f(dE)} J (choque inelástico${join ? ", el que más pierde" : ""})` : dE < -1e-6 * Math.max(1, E1) ? `aparecen ${f(-dE)} J de más: así no puede ser en un choque normal (¿una explosión o un dato mal?)` : "no se pierde energía: choque elástico");
+      if (!join && v1 - v2 > 1e-9 && u1 > u2) H += line("", "ojo: A sigue yendo más rápido que B por detrás de él, así que lo atravesaría; revisa las velocidades");
+      if (u1 * v1 < 0) H += line("", "A cambia de sentido en el choque");
+      o.innerHTML = H; draw({ m1, m2, u1, u2, v1, v2, join });
+    };
+    el.oninput = calc; requestAnimationFrame(calc);
+  } },
   { id: "money", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
     if (/^(calculadora de )?(inter[eé]s compuesto|compound interest( calculator)?)$/.test(t)) return { k: "ci" };
