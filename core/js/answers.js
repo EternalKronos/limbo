@@ -503,7 +503,7 @@ const ANSWERS = [
     try { const r = SURD.run(ex); return { ex, r }; } catch { return null; }
   }, run: (m, el) => {
     const r = m.r, line = (l, x, big) => `<div class="cl${big ? " cbig" : ""}"><span>${l}</span><b>${x}</b></div>`, hd = t => `<div class="cl" style="margin-top:12px"><span style="font:11.5px var(--mono);color:var(--dim)">${t}</span></div>`;
-    el.innerHTML = card("matemáticas · raíces exactas", `<div class="cas">${r.steps.map(([h, x]) => hd(h) + line("", x)).join("")}${hd("resultado")}${line("", r.html + (r.v.size && ![...r.v.keys()].every(n => n === 1) ? ` <span style="color:var(--dim);font-size:.75em">≈ ${fmt(Math.round(r.val * 1e6) / 1e6)}</span>` : ""), true)}</div>`);
+    el.innerHTML = card("matemáticas · raíces y potencias exactas", `<div class="cas">${r.steps.map(([h, x]) => hd(h) + line("", x)).join("")}${hd("resultado")}${line("", r.html + (r.v.size && ![...r.v.keys()].every(n => n === 1) ? ` <span style="color:var(--dim);font-size:.75em">≈ ${fmt(Math.round(r.val * 1e6) / 1e6)}</span>` : ""), true)}</div>`);
   } },
   { id: "calc", test: q => looksMath(q), run: (m, el) => {
     el.innerHTML = card("calculadora", `<div class="row" style="margin-top:0"><input id="cx" value="${esc(m.s)}" style="flex:1;font:16px var(--mono)" spellcheck="false"></div><div class="big" id="cr" style="margin-top:14px">= ${fmt(m.v)}</div><div class="sm" id="ce"></div>`, `<button class="copy" id="cc">copiar</button>`);
@@ -1323,6 +1323,24 @@ const ANSWERS = [
       draw([r.s, ...(r.alt && !r.alt.err ? [r.alt.s] : [])]);
     };
     el.oninput = calc; requestAnimationFrame(calc);
+  } },
+  { id: "figuras", test: q => {
+    const F = window.FIGURAS; if (!F) return null; const t = norm(q.trim().replace(/[¿?¡!]/g, "")).replace(/\s+/g, " ");
+    if (/^(figuras? (retoricas?|literarias?|de estilo|de diccion|del lenguaje|de pensamiento)|recursos (literarios|estilisticos|retoricos|expresivos|poeticos)|tropos|lista de (figuras|recursos) (retoricas|literarias|literarios))$/.test(t)) return { i: -1 };
+    const m = t.match(/^(?:que es (?:una? |el |la )?|ejemplos? de (?:una? )?|(?:la |el |una? ))?(.+?)(?: (?:figura literaria|figura retorica|recurso literario|recurso estilistico|ejemplos?|ejemplo|definicion|que es))?$/);
+    if (!m) return null; const w = m[1];
+    const i = F.findIndex(f => norm(f[0]).split(/ o | y /).some(n => n === w || n + "s" === w));
+    return i >= 0 ? { i } : null;
+  }, run: (m, el) => {
+    const F = window.FIGURAS, groups = ["fónicas", "de repetición", "de significado", "de construcción", "de diálogo"];
+    const one = (f, big) => `<div class="fig${big ? " big1" : ""}"><div><b>${esc(f[0])}</b>${big ? ` <span class="sm" style="margin:0">· figura ${esc(f[1])}</span>` : ""}</div><div>${esc(f[2])}</div><div class="fex">«${esc(f[3]).replace(/ \/ /g, " / ")}»${f[4] ? ` <span>— ${esc(f[4])}</span>` : ""}</div></div>`;
+    const sel = m.i >= 0 ? F[m.i] : null;
+    el.innerHTML = card("lengua · figuras retóricas", `${sel ? one(sel, true) : ""}<input class="fgs" placeholder="busca una figura: anáfora, hipérbaton, sinestesia…" spellcheck="false" style="width:100%;margin:${sel ? 14 : 0}px 0 6px;border-radius:10px;border:1px solid var(--line2);background:var(--bg);color:var(--txt);padding:9px 12px;outline:0;font-size:14.5px"><div class="fgl"${sel ? ' style="display:none"' : ""}></div>${sel ? `<div class="row"><button class="copy fgall">ver las ${F.length} figuras</button></div>` : ""}`);
+    const list = $(".fgl", el), s = $(".fgs", el);
+    const paint = () => { const t = norm(s.value.trim()); list.innerHTML = groups.map(g => { const fs = F.filter(f => f[1] === g && (!t || norm(f.join(" ")).includes(t))); return fs.length ? `<div style="font:11.5px var(--mono);color:var(--dim);margin:14px 0 2px">figuras ${esc(g)}</div>` + fs.map(f => one(f)).join("") : ""; }).join("") || `<div class="sm">No encuentro esa figura.</div>`; };
+    s.oninput = () => { list.style.display = ""; const b2 = $(".fgall", el); if (b2) b2.parentNode.remove(); paint(); };
+    const all = $(".fgall", el); if (all) all.onclick = () => { list.style.display = ""; all.parentNode.remove(); paint(); };
+    paint();
   } },
   { id: "money", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
