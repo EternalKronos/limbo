@@ -5,6 +5,7 @@ const LENSES = {
   foros: { name: "Foros", q: "(site:reddit.com OR site:forocoches.com OR site:stackexchange.com OR site:quora.com OR site:mediavida.com OR site:news.ycombinator.com)" },
   code: { name: "Programación", q: "(site:stackoverflow.com OR site:github.com OR site:developer.mozilla.org OR site:docs.python.org OR site:learn.microsoft.com OR site:dev.to OR site:geeksforgeeks.org)" },
   acad: { name: "Académico", q: "(site:arxiv.org OR site:scholar.archive.org OR site:researchgate.net OR site:dialnet.unirioja.es OR site:scielo.org OR site:nature.com OR site:ncbi.nlm.nih.gov OR site:.edu)" },
+  exam: { name: "Exámenes y ejercicios resueltos", q: "(site:physicsandmathstutor.com OR site:savemyexams.com OR site:qualifications.pearson.com OR site:mathsgenie.co.uk OR site:examsolutions.net OR site:emestrada.org OR site:fisicalab.com OR site:matesfacil.com OR site:vitutor.com)" },
   pdf: { name: "Documentos PDF", q: "filetype:pdf" },
   noai: { name: "Sin granjas de contenido", q: "-site:pinterest.com -site:pinterest.es -site:quora.com -site:medium.com" },
   small: { name: "Web pequeña", small: true },
