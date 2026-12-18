@@ -108,9 +108,10 @@ const looksMath = q => {
   const tw = s.toLowerCase().match(/^(seno|coseno|tangente|sine|cosine|tangent)\s+(?:de\s+|of\s+)?(-?[\d.,]+)\s*(?:°|º|grados|degrees)?$/);
   if (tw) s = { seno: "sin", sine: "sin", coseno: "cos", cosine: "cos", tangente: "tan", tangent: "tan" }[tw[1]] + "(" + tw[2] + ")";
   if (/^(pi|π)$/i.test(s)) return { s: "π", v: Math.PI };
+  s = s.replace(/ra[ií]z\s+c[uú]bica\s+(?:de\s+)?(-?[\d.,]+)/gi, "cbrt($1)").replace(/ra[ií]z\s+(cuarta|quinta|sexta)\s+(?:de\s+)?([\d.,]+)/gi, (a, k, n) => `${n}^(1/${{ cuarta: 4, quinta: 5, sexta: 6 }[k.toLowerCase()]})`);
   if (!/\d/.test(s) && !/^(pi|π)$/i.test(s)) return null;
-  if (!/^[\d\s.,+\-*/^%()×÷π√!e²³]+$|^.*\b(sqrt|raiz|sin|cos|tan|sen|log\d*|log_\d+|logaritmo|ln|abs|pi)\b.*$|^[\d.,]+\s*(%|por ?ciento)\s+de(l)?\s+[\d.,]+$/i.test(s)) return null;
-  if (!/[+\-*/^%×÷√!²³]|\b(sqrt|raiz|sin|cos|tan|sen|log\d*|log_\d+|logaritmo|ln|abs)\b|por ?ciento/i.test(s.replace(/^-/, ""))) return null;
+  if (!/^[\d\s.,+\-*/^%()×÷π√!e²³]+$|^.*\b(sqrt|cbrt|raiz|sin|cos|tan|sen|log\d*|log_\d+|logaritmo|ln|abs|pi)\b.*$|^[\d.,]+\s*(%|por ?ciento)\s+de(l)?\s+[\d.,]+$/i.test(s)) return null;
+  if (!/[+\-*/^%×÷√!²³]|\b(sqrt|cbrt|raiz|sin|cos|tan|sen|log\d*|log_\d+|logaritmo|ln|abs)\b|por ?ciento/i.test(s.replace(/^-/, ""))) return null;
   if (/^\d{1,2}[\/\-]\d{1,2}([\/\-]\d{2,4})?$/.test(s)) return null; // fechas
   try { const v = calc(s); return isFinite(v) ? { s, v } : null; } catch { return null; }
 };
@@ -602,6 +603,7 @@ const ANSWERS = [
         if (isFinite(d) && !radMode) { $("#cr", el).textContent = "= " + fmt(Math.round(d * 1e10) / 1e10); h += `ángulos en grados · en radianes daría ${fmt(r)}`; }
         else if (isFinite(r)) h += `ángulos en radianes · en grados daría ${fmt(Math.round(d * 1e10) / 1e10)}`;
       } catch {} }
+      else if (/^\s*\d+\s*\^\s*\d+\s*$/.test(s) && Math.abs(calc(s)) >= 1e15) { const [bb, ee] = s.split("^").map(x => BigInt(x.trim())); if (ee <= 2000n) { const big = (bb ** ee).toString(); h += `exacto: <span style="font-family:var(--mono);word-break:break-all">${big.replace(/\B(?=(\d{3})+(?!\d))/g, ".")}</span> (${big.length} cifras)`; } }
       else if (/\//.test(s) && /^[\d\s.,+\-*/^()]+$/.test(s)) { try { const r = CAS.evR(CAS.parse(s.replace(/,/g, ".")), [0, 1]); if (r && r[1] !== 1 && r[1] < 1e7) h += `fracción exacta: ${CAS.rH(r)}`; } catch {} }
       $("#cxa", el).innerHTML = h;
     };
@@ -672,8 +674,8 @@ const ANSWERS = [
   } },
   { id: "stats", test: q => {
     const s = q.trim().replace(/[¿?]/g, ""); let m;
-    if ((m = s.match(/^(media(?: aritm[eé]tica)?|promedio|nota media|mediana|moda|desviaci[oó]n(?: t[ií]pica| est[aá]ndar)?|varianza|estad[ií]sticas?|average|mean|median)\s+(?:de\s+)?(?:las notas\s+|los n[uú]meros\s+)?(-?[\d.,;\s]+?)$/i))) {
-      const xs = numList(m[2]); return xs.length >= 2 ? { xs, what: m[1].toLowerCase() } : null;
+    if ((m = s.match(/^(media(?: aritm[eé]tica)?|promedio|nota media|mediana|moda|desviaci[oó]n(?: t[ií]pica| est[aá]ndar)?|varianza|estad[ií]sticas?|average|mean|median)\s+(?:de\s+)?(?:las notas\s+|los n[uú]meros\s+)?(-?[\d.,;\s]+?(?:\s+(?:y|and)\s+-?[\d.,]+)?)$/i))) {
+      const xs = numList(m[2].replace(/\s+(?:y|and)\s+/i, ", ")); return xs.length >= 2 ? { xs, what: m[1].toLowerCase() } : null;
     }
     return null;
   }, run: (m, el) => {
@@ -738,6 +740,7 @@ const ANSWERS = [
   } },
   { id: "rule3", test: q => {
     const s = q.trim().toLowerCase().replace(/[¿?]/g, "");
+    const pr = s.match(/^(-?[\d.,]+)\s+es a\s+(-?[\d.,]+)\s+como\s+(-?[\d.,]+)\s+es a\s+x$/); if (pr) return { a: numES(pr[1]), b: numES(pr[2]), c: numES(pr[3]), inv: false };
     if (!/^regla de tres|^si\s+[\d.,]+\s/.test(s)) return null;
     const nums = (s.match(/-?\d+(?:[.,]\d+)?/g) || []).map(numES);
     if (nums.length !== 3 || /^si/.test(s) && !/(son|es|cuesta|cuestan|vale|valen|equivale|hacen|tardan?|recorre|pesa|pesan|gana|ganan|consume|consumen|=)/.test(s)) return null;
@@ -2249,6 +2252,46 @@ const ANSWERS = [
         + (rep.length ? `<div class="sm" style="margin-top:8px">palabras que más repites: ${rep.map(([w, n]) => `<b style="color:var(--txt)">${esc(w)}</b> ×${n}`).join(" · ")}</div>` : "");
     };
     ta.oninput = g.onchange = cu.oninput = run; run(); setTimeout(() => ta.focus(), 50);
+  } },
+  { id: "decfrac", test: q => {
+    const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
+    const m = t.match(/^(?:fracci[oó]n generatriz(?: de)?|(?:pasar|convertir)\s+)?\s*(-?\d+[.,]\d+(?:\(\d+\))?|-?\d+[.,]\(\d+\))\s*(peri[oó]dico(?: puro| mixto)?)?\s*(?:a fracci[oó]n|en fracci[oó]n|como fracci[oó]n|to fraction|as a fraction)?$/);
+    if (!m || !/(fracci|fraction|generatriz|peri[oó]dico)/.test(t)) return null;
+    let s = m[1].replace(",", "."), per = "", ant = "", ip = s.split(".")[0];
+    const par = s.match(/\.(\d*)\((\d+)\)$/);
+    if (par) { ant = par[1]; per = par[2]; }
+    else { const dec = s.split(".")[1];
+      if (m[2] || /generatriz/.test(t)) { // periodo: el bloque que se repite al final (0,333 → 3; 0,1666 → 6; 0,2727 → 27)
+        let found = false; for (let L = 1; L <= 3 && !found; L++) for (let st = 0; st + 2 * L <= dec.length && !found; st++) { const blk = dec.slice(st, st + L), rest = dec.slice(st); if (rest === blk.repeat(Math.ceil(rest.length / L)).slice(0, rest.length) && rest.length >= 2 * L) { ant = dec.slice(0, st); per = blk; found = true; } }
+        if (!found) { ant = dec; per = ""; }
+      } else { ant = dec; per = ""; } }
+    return { ip, ant, per, neg: s.startsWith("-") };
+  }, run: (m, el) => {
+    const { R, rH, frac } = CAS, ip = Math.abs(+m.ip), line = (l, x, big) => `<div class="cl${big ? " cbig" : ""}"><span>${l}</span><b>${x}</b></div>`;
+    const shown = `${m.neg ? "−" : ""}${ip},${m.ant}${m.per ? `<span style="text-decoration:overline">${m.per}</span>` : ""}`;
+    let H = "", r;
+    if (!m.per) { const den = 10 ** m.ant.length, num = ip * den + +m.ant; r = R(num, den); H = line("decimal exacto:", `${shown} = ${frac(num, den)} = ${rH(r)}`, true); }
+    else {
+      const all = String(+(String(ip) + m.ant + m.per)), noP = String(+(String(ip) + m.ant)), num = +all - +noP, den = +("9".repeat(m.per.length) + "0".repeat(m.ant.length)); r = R(num, den);
+      H = line(m.ant ? "periódico mixto:" : "periódico puro:", `${shown}`) + line("fracción generatriz:", `${frac(all + " − " + noP, "9".repeat(m.per.length) + "0".repeat(m.ant.length))} = ${frac(num, den)} = ${rH(r)}`, true)
+        + `<div class="sm">Arriba: el número entero sin la coma menos lo que hay antes del periodo. Abajo: tantos 9 como cifras tiene el periodo y tantos 0 como cifras hay entre la coma y el periodo.</div>`;
+    }
+    if (m.neg) r = [-r[0], r[1]];
+    el.innerHTML = card("números · decimal a fracción", `<div class="cas">${H}</div>`);
+  } },
+  { id: "multtable", test: q => { const m = q.trim().toLowerCase().match(/^(?:la\s+)?tabla\s+(?:de\s+multiplicar\s+)?del?\s+(-?\d{1,4})$|^(\d{1,4})\s+times table$|^multiplication table (?:of|for)\s+(\d{1,4})$/); return m ? { n: +(m[1] || m[2] || m[3]) } : null; }, run: (m, el) => {
+    el.innerHTML = card("tabla de multiplicar del " + m.n, `<div class="mtg">${[...Array(10)].map((_, i) => `<div><span>${m.n} × ${i + 1} =</span><b>${fmt(m.n * (i + 1))}</b></div>`).join("")}</div>`);
+  } },
+  { id: "quadform", test: q => /^(ecuaci[oó]n(es)? de segundo grado|f[oó]rmula (de la ecuaci[oó]n de segundo grado|cuadr[aá]tica|general)|quadratic formula|calculadora de ecuaciones de segundo grado|resolver ecuaci[oó]n de segundo grado)$/i.test(q.trim()) ? {} : null, run: (m, el) => {
+    el.innerHTML = card("ecuación de segundo grado · ax² + bx + c = 0", `<div class="sv" style="grid-template-columns:repeat(3,1fr)">${["a", "b", "c"].map(k => `<label><b>${k}</b><span>coeficiente</span><input data-k="${k}" inputmode="decimal" placeholder="?" value="${{ a: 1, b: -5, c: 6 }[k]}" spellcheck="false"></label>`).join("")}</div><div class="row"><a class="copy qfgo">resolver paso a paso</a></div><div class="cas qfo" style="margin-top:8px"></div>`);
+    const v = k => { const s = $(`[data-k=${k}]`, el).value.trim().replace(",", "."); return s === "" || !isFinite(+s) ? null : +s; }, o = $(".qfo", el);
+    const calcQ = () => { const a = v("a"), b2 = v("b"), c = v("c"); if (a == null || b2 == null || c == null || !a) { o.innerHTML = `<div class="sm">Escribe a, b y c (a distinto de 0).</div>`; return; }
+      const D = b2 * b2 - 4 * a * c, f = x => fmt(Math.round(x * 1e6) / 1e6).replace("-", "−"), P = x => x < 0 ? "(" + f(x) + ")" : f(x), line = (l, x, big) => `<div class="cl${big ? " cbig" : ""}"><span>${l}</span><b>${x}</b></div>`;
+      let H = line("<i>x</i> = " + CAS.frac("−<i>b</i> ± √(<i>b</i><sup>2</sup> − 4<i>ac</i>)", "2<i>a</i>"), "") + line("Δ = <i>b</i><sup>2</sup> − 4<i>ac</i> =", `${P(b2)}<sup>2</sup> − 4 · ${P(a)} · ${P(c)} = ${f(D)}`);
+      if (D < 0) H += line("", "Δ < 0: no tiene soluciones reales", true);
+      else { const s = Math.sqrt(D), x1 = (-b2 + s) / (2 * a), x2 = (-b2 - s) / (2 * a); H += line("<i>x</i> =", `${CAS.frac(f(-b2) + " ± √" + f(D), f(2 * a))} = ${CAS.frac(f(-b2) + " ± " + f(s), f(2 * a))}`) + line("", D === 0 ? `una solución doble: <i>x</i> = ${f(x1)}` : `<i>x</i><sub>1</sub> = ${f(x1)} &nbsp; <i>x</i><sub>2</sub> = ${f(x2)}`, true); }
+      o.innerHTML = H; };
+    el.oninput = calcQ; $(".qfgo", el).dataset.q = ""; $(".qfgo", el).onclick = e => { e.preventDefault(); const a = v("a"), b2 = v("b"), c = v("c"); if (a != null && b2 != null && c != null) search(`${a}x^2${b2 < 0 ? "" : "+"}${b2}x${c < 0 ? "" : "+"}${c}=0`); }; calcQ();
   } },
   { id: "money", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");

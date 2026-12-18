@@ -1291,6 +1291,8 @@ const NEWS = [
   ["Matemáticas", [
     ["Calculadora con grados y fracciones", "«cos(60)» da 0,5 porque los ángulos van en grados (si escribes π, en radianes, y siempre te dice el otro valor), «seno de 30» también vale, y «1/3 + 1/4» te da además la fracción exacta 7/12."],
     ["Cifras significativas y notación científica", "«redondear 0,004567 a 2 cifras significativas», «cuántas cifras significativas tiene 0,0405», «0,00045 en notación científica»."],
+    ["Decimal a fracción y fracción generatriz", "«0,75 a fracción», «fracción generatriz de 0,333» o «0,(27) a fracción»: detecta el periodo (puro o mixto) y aplica la regla, con la fracción simplificada."],
+    ["Tablas de multiplicar y potencias exactas", "«tabla de multiplicar del 7»; «2^100» te da también el número exacto con todas sus cifras; «raíz cúbica de 27» y «raíz cuarta de 16» en la calculadora; «ecuación de segundo grado» abre la fórmula con a, b y c para rellenar."],
     ["Raíces exactas", "Escribe una expresión con raíces («√72», «√50 + √18», «racionalizar 1/(√3 − 1)», «(1 + √2)^2») y la deja exacta: simplifica cada raíz, opera y racionaliza el denominador con el conjugado, enseñando cada paso. También vale «raíz de 45» o «sqrt(48)»."],
     ["Logaritmos en cualquier base", "La calculadora entiende «log2(8)», «log_3(81)» y «logaritmo en base 2 de 32». «log» solo es en base 10 y «ln» es el neperiano."],
     ["Ecuaciones paso a paso", "Las de primer y segundo grado se resuelven de forma exacta: a, b y c, el discriminante, la fórmula con los números puestos y las soluciones como fracciones o raíces simplificadas (por ejemplo (3 ± √5)/2), además del valor aproximado."],
