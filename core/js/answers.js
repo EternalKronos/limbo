@@ -1594,6 +1594,26 @@ const ANSWERS = [
     }
     el.innerHTML = card(`electricidad · ${m.cap ? "condensadores" : "resistencias"} en ${m.par ? "paralelo" : "serie"}`, `<div class="cas">${H}</div>`);
   } },
+  { id: "food", test: q => {
+    const FD = window.FOODS; if (!FD) return null; const t = norm(q.trim().replace(/[¿?]/g, ""));
+    const K = "(?:calorias|kcal|proteinas?|hidratos(?: de carbono)?|carbohidratos|grasas?|macros|valor(?:es)? nutricional(?:es)?|informacion nutricional|nutrientes|calories|protein|nutrition(?: facts)?)";
+    const m = t.match(new RegExp("^(?:cuant[ao]s )?" + K + "(?: (?:de|del|de la|de los|de las|en|in|of|tiene|tienen|hay en|en un|en una))*\\s+(?:un |una |el |la |los |las |a |an |100 ?g de |100 gramos de )?(.+?)(?: tiene| tienen)?$")) || t.match(new RegExp("^(.+?) " + K + "$"));
+    if (!m) return null; const w = m[1].trim();
+    const f = FD.find(x => [x.n, ...x.al].some(a => { const n = norm(a); return n === w || n === w.replace(/s$/, "") || n + "s" === w || n === w.replace(/es$/, ""); }));
+    return f ? { f, por: new RegExp("\\b(un|una|a|an)\\s+" + w.split(" ")[0]).test(t) } : null;
+  }, run: (m, el) => {
+    const x = m.f, ml = /\(ml\)/.test(x.gn), u = ml ? "ml" : "g", f1 = v => fmt(Math.round(v * 10) / 10);
+    el.innerHTML = card("nutrición · valores medios aproximados", `<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px"><div style="font:500 22px var(--serif)">${esc(x.n.charAt(0).toUpperCase() + x.n.slice(1))}</div><div class="row" style="margin:0;gap:6px"><input class="fdg" inputmode="decimal" value="${m.por ? x.g : 100}" style="width:80px;font-family:var(--mono)"><span class="sm" style="margin:0">${u}</span><button class="copy fdp">${esc(x.gn.replace(/ \(ml\)/, ""))} (${x.g} ${u})</button></div></div><div class="fdo"></div>
+      <div class="sm" style="margin-top:8px">Valores medios de tablas públicas (USDA); cada marca o receta puede variar. Los hidratos incluyen la fibra.</div>`);
+    const o = $(".fdo", el), inp = $(".fdg", el);
+    const draw = () => {
+      const g = Math.max(0, +inp.value.replace(",", ".") || 0), k = g / 100, P = x.p * k, C = x.c * k, F = x.f * k, kc = x.k * k, tot = x.p * 4 + x.c * 4 + x.f * 9 || 1;
+      o.innerHTML = `<div style="display:flex;align-items:baseline;gap:10px;margin:10px 0 6px"><span style="font:600 40px var(--serif)">${fmt(Math.round(kc))}</span><span class="sm" style="margin:0">kcal en ${fmt(g)} ${u}</span></div>
+        <div class="fdbar"><i style="width:${x.p * 4 / tot * 100}%;background:#c9bfa6"></i><i style="width:${x.c * 4 / tot * 100}%;background:#7f8a9a"></i><i style="width:${x.f * 9 / tot * 100}%;background:#a9787d"></i></div>
+        <div class="fdm"><div><b>${f1(P)} g</b><span><i style="background:#c9bfa6"></i>proteínas</span></div><div><b>${f1(C)} g</b><span><i style="background:#7f8a9a"></i>hidratos</span></div><div><b>${f1(F)} g</b><span><i style="background:#a9787d"></i>grasas</span></div></div>`;
+    };
+    inp.oninput = draw; $(".fdp", el).onclick = () => { inp.value = x.g; draw(); }; draw();
+  } },
   { id: "money", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
     if (/^(calculadora de )?(inter[eé]s compuesto|compound interest( calculator)?)$/.test(t)) return { k: "ci" };
