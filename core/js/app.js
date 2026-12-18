@@ -1196,6 +1196,7 @@ const NEWS = [
     ["Subrayar y repasar", "Selecciona texto en cualquier web, clic derecho → «Subrayar». Se queda marcado al volver, sale al buscar y en Subrayados puedes repasarlos como tarjetas: Limbo oculta una palabra clave y te los vuelve a preguntar más espaciados cuanto mejor te los sabes."],
     ["Resumir y Ponme a prueba", "En el modo lectura (F9), «Resumir» marca las frases más importantes y «Ponme a prueba» te hace preguntas con huecos sobre ellas, con el texto difuminado."],
     ["Diccionario de inglés", "En webs en inglés, doble clic en una palabra → «Definir»: significado, pronunciación con audio, ejemplos y traducción."],
+    ["Calculadora SUVAT", "Busca «suvat» o «ecuaciones de cinemática»: rellenas tres de s, u, v, a y t y te calcula las otras dos con las ecuaciones SUVAT, paso a paso y con la sustitución de cada una. El botón «a = −9,81» sirve para caídas y lanzamientos."],
     ["Seguir leyendo", "Limbo recuerda por dónde ibas en los artículos largos y te ofrece volver a ese punto. Lo que dejaste a medias aparece en la página de inicio."],
     ["Leer sin conexión", "«Leer más tarde» guarda una copia limpia del artículo para leerlo aunque no haya internet."],
     ["Buscar en todas las pestañas", "Ctrl K y escribe una frase: te dice en qué pestaña abierta aparece y te lleva a ella."],

@@ -416,6 +416,44 @@ const ANSWERS = [
     el.innerHTML = card(`regla de tres ${m.inv ? "inversa" : "directa"}`, `<div class="big">x = ${r(x)}</div><div class="kv kv2" style="margin-top:12px"><span>${fmt(m.a)}</span><span>→ ${fmt(m.b)}</span><span>${fmt(m.c)}</span><span>→ x</span></div>
       <div class="sm">${m.inv ? `x = (${fmt(m.a)} × ${fmt(m.b)}) ÷ ${fmt(m.c)}` : `x = (${fmt(m.b)} × ${fmt(m.c)}) ÷ ${fmt(m.a)}`}${m.inv ? "" : " · si es inversa, escribe «regla de tres inversa»"}</div>`);
   } },
+  { id: "suvat", test: q => /^(suvat|ecuaciones? (de )?(la )?cinem[aá]tica|f[oó]rmulas? (de )?(la )?cinem[aá]tica|mrua|m\.r\.u\.a\.?|movimiento rectil[ií]neo uniformemente acelerado|calculadora (de )?cinem[aá]tica|kinematics equations)$/i.test(q.trim()) ? {} : null, run: (m, el) => {
+    const V = [["s", "desplazamiento", "m"], ["u", "velocidad inicial", "m/s"], ["v", "velocidad final", "m/s"], ["a", "aceleración", "m/s²"], ["t", "tiempo", "s"]];
+    el.innerHTML = card("SUVAT · cinemática con aceleración constante", `<div class="sv">${V.map(([k, n, u]) => `<label><b>${k}</b><span>${n}</span><input data-k="${k}" inputmode="decimal" placeholder="?" spellcheck="false"><i>${u}</i></label>`).join("")}</div>
+      <div class="row" style="gap:6px;margin-top:10px"><button class="btn ghost" id="svg">a = −9,81 (caída)</button><button class="btn ghost" id="svc">Borrar</button><span class="sm" style="margin:0 0 0 auto">rellena 3 y calcula las otras 2</span></div>
+      <div id="svo" class="svo"></div>
+      <div class="sm svf">v = u + at · s = ut + ½at² · s = vt − ½at² · v² = u² + 2as · s = ½(u + v)t</div>`);
+    const ins = Object.fromEntries($$("input", el).map(i => [i.dataset.k, i]));
+    const f = x => fmt(Math.round(x * 1e4) / 1e4);
+    const solve = () => {
+      const k = {}; for (const [n, i] of Object.entries(ins)) { const t = i.value.trim().replace(",", "."); if (t !== "" && isFinite(+t)) k[n] = +t; }
+      const known = Object.keys(k), out = $("#svo", el);
+      $$("input", el).forEach(i => i.classList.remove("calc"));
+      if (known.length < 3) { out.innerHTML = known.length ? `<div class="sm">Faltan ${3 - known.length} ${3 - known.length === 1 ? "dato" : "datos"}.</div>` : ""; return; }
+      if (known.length > 3) { out.innerHTML = `<div class="sm">Con 3 datos basta: borra alguno.</div>`; return; }
+      let { s, u, v, a, t } = k; const L = []; const miss = ["s", "u", "v", "a", "t"].filter(x => !(x in k)).join("");
+      const step = (eq, sub, res) => L.push(`<div class="st"><span>${eq}</span><span>${sub}</span><b>${res}</b></div>`);
+      try {
+        switch (miss) {
+          case "sv": v = u + a * t; step("v = u + at", `v = ${f(u)} + (${f(a)})(${f(t)})`, `v = ${f(v)} m/s`); s = u * t + .5 * a * t * t; step("s = ut + ½at²", `s = (${f(u)})(${f(t)}) + ½(${f(a)})(${f(t)})²`, `s = ${f(s)} m`); break;
+          case "sa": a = (v - u) / t; step("v = u + at → a = (v − u) / t", `a = (${f(v)} − ${f(u)}) / ${f(t)}`, `a = ${f(a)} m/s²`); s = (u + v) / 2 * t; step("s = ½(u + v)t", `s = ½(${f(u)} + ${f(v)})(${f(t)})`, `s = ${f(s)} m`); break;
+          case "st": if (a === 0) throw "Con a = 0 no se puede despejar t de v = u + at"; t = (v - u) / a; step("v = u + at → t = (v − u) / a", `t = (${f(v)} − ${f(u)}) / ${f(a)}`, `t = ${f(t)} s`); s = (v * v - u * u) / (2 * a); step("v² = u² + 2as → s = (v² − u²) / 2a", `s = (${f(v)}² − ${f(u)}²) / (2 · ${f(a)})`, `s = ${f(s)} m`); break;
+          case "su": u = v - a * t; step("v = u + at → u = v − at", `u = ${f(v)} − (${f(a)})(${f(t)})`, `u = ${f(u)} m/s`); s = v * t - .5 * a * t * t; step("s = vt − ½at²", `s = (${f(v)})(${f(t)}) − ½(${f(a)})(${f(t)})²`, `s = ${f(s)} m`); break;
+          case "va": if (t === 0) throw "t no puede ser 0"; a = 2 * (s - u * t) / (t * t); step("s = ut + ½at² → a = 2(s − ut) / t²", `a = 2(${f(s)} − (${f(u)})(${f(t)})) / ${f(t)}²`, `a = ${f(a)} m/s²`); v = u + a * t; step("v = u + at", `v = ${f(u)} + (${f(a)})(${f(t)})`, `v = ${f(v)} m/s`); break;
+          case "vt": { const d = u * u + 2 * a * s; if (d < 0) throw "No hay solución real: u² + 2as es negativo"; v = Math.sqrt(d); step("v² = u² + 2as", `v² = ${f(u)}² + 2(${f(a)})(${f(s)}) = ${f(d)}`, `v = ±${f(v)} m/s`); if (s < 0 || (u < 0 && a < 0)) v = -v; if (a === 0) { t = s / u; step("con a = 0: t = s / u", `t = ${f(s)} / ${f(u)}`, `t = ${f(t)} s`); } else { t = (v - u) / a; step("v = u + at → t = (v − u) / a", `t = (${f(v)} − ${f(u)}) / ${f(a)}`, `t = ${f(t)} s`); } L.push(`<div class="sm">Se toma v ${v >= 0 ? "positiva" : "negativa"}; si el sentido es el otro, cambia el signo.</div>`); break; }
+          case "uv": if (t === 0) throw "t no puede ser 0"; u = (s - .5 * a * t * t) / t; step("s = ut + ½at² → u = (s − ½at²) / t", `u = (${f(s)} − ½(${f(a)})(${f(t)})²) / ${f(t)}`, `u = ${f(u)} m/s`); v = u + a * t; step("v = u + at", `v = ${f(u)} + (${f(a)})(${f(t)})`, `v = ${f(v)} m/s`); break;
+          case "at": if (u + v === 0) throw "u + v = 0: no se puede despejar t"; t = 2 * s / (u + v); step("s = ½(u + v)t → t = 2s / (u + v)", `t = 2(${f(s)}) / (${f(u)} + ${f(v)})`, `t = ${f(t)} s`); a = (v - u) / t; step("v = u + at → a = (v − u) / t", `a = (${f(v)} − ${f(u)}) / ${f(t)}`, `a = ${f(a)} m/s²`); break;
+          case "au": if (t === 0) throw "t no puede ser 0"; u = 2 * s / t - v; step("s = ½(u + v)t → u = 2s / t − v", `u = 2(${f(s)}) / ${f(t)} − ${f(v)}`, `u = ${f(u)} m/s`); a = (v - u) / t; step("v = u + at → a = (v − u) / t", `a = (${f(v)} − ${f(u)}) / ${f(t)}`, `a = ${f(a)} m/s²`); break;
+          case "tu": { const d = v * v - 2 * a * s; if (d < 0) throw "No hay solución real: v² − 2as es negativo"; u = Math.sqrt(d); step("v² = u² + 2as → u² = v² − 2as", `u² = ${f(v)}² − 2(${f(a)})(${f(s)}) = ${f(d)}`, `u = ±${f(u)} m/s`); if (v < 0) u = -u; if (a === 0) { t = s / v; step("con a = 0: t = s / v", `t = ${f(s)} / ${f(v)}`, `t = ${f(t)} s`); } else { t = (v - u) / a; step("v = u + at → t = (v − u) / a", `t = (${f(v)} − ${f(u)}) / ${f(a)}`, `t = ${f(t)} s`); } break; }
+        }
+        const res = { s, u, v, a, t };
+        for (const x of miss) { ins[x].value = String(Math.round(res[x] * 1e4) / 1e4).replace(".", ","); ins[x].classList.add("calc"); }
+        out.innerHTML = L.join("");
+      } catch (e) { out.innerHTML = `<div class="sm">${esc(String(e))}</div>`; }
+    };
+    let typing; $$("input", el).forEach(i => i.oninput = () => { if (i.classList.contains("calc")) return; $$("input.calc", el).forEach(x => { x.value = ""; x.classList.remove("calc"); }); clearTimeout(typing); typing = setTimeout(solve, 250); });
+    $("#svg", el).onclick = () => { $$("input.calc", el).forEach(x => { x.value = ""; x.classList.remove("calc"); }); ins.a.value = "-9,81"; solve(); };
+    $("#svc", el).onclick = () => { $$("input", el).forEach(i => { i.value = ""; i.classList.remove("calc"); }); $("#svo", el).innerHTML = ""; };
+  } },
   { id: "units", test: q => {
     const m = q.trim().match(unitRe); if (!m) return null;
     const a = unitKey(m[2]), b = unitKey(m[3]); if (!a || !b || a.dim !== b.dim) return null;
