@@ -1,5 +1,5 @@
 {
-  "version": "1.2.0",
+  "version": "1.3.0",
   "minEngine": "1.0.0",
   "engine": {
     "version": "1.0.0",
@@ -7,7 +7,7 @@
     "sha256": "6c16ca8bfb5964711ecf3c49e3bd0a73eb0c53e5d1a76db5bbd4d25fa50121b3"
   },
   "files": {
-    "css/limbo.css": "eaff4f89a6ffdef607f9093ab9b46dfa5c4993ea48cede211de84e8181a38b1a",
+    "css/limbo.css": "3f7063ef6d1c34b950237b0030a67db7dd76071f65bb96f3cb916db7e876bf6c",
     "fonts/ibm-plex-mono-latin-400-normal.woff2": "7ced53420784c93cecccb7c27237594f0e41e5a7990581565f0aef8eda9e9d2f",
     "fonts/ibm-plex-mono-latin-500-normal.woff2": "6e618344335cc436ffd25deba4f4cb5a60ca6c3a4832e67f236ca43922f74eea",
     "fonts/ibm-plex-sans-latin-400-normal.woff2": "3b646991d30055a93a4ecc499713d4347953a74a947ecab435ab72070cbdab0e",
@@ -20,13 +20,13 @@
     "home.html": "c1ee0f03a8c5ac1eee8e5c9b1956bf15e4fda6c4d17c59fdf4c2ea5965886df9",
     "icon.png": "0962d9e002291f2ffd36d3e7a3d57e1e8b32123987c021d1af7ab107630f7a89",
     "js/answers.js": "50300e846869c5fc3f35b28b344c393dc596f1d674c3156f1a4b9a2af0a13b07",
-    "js/app.js": "56376c2278756bdd8168678a6bd9aedbb5f35705e73162656a03e83e10dadf9a",
-    "js/sources.js": "a3439d1f127cdf7d8f31f9c5ab509cf4d8963da1aad9c780617e1e09e7f411e0",
+    "js/app.js": "87ac65cd9d3d373c405487d6f074d4698d777ab422e0e441e93635f051e45f67",
+    "js/sources.js": "7406933de0aef3d90a5cd52dbdd3bce45450919435a27ac7f30c09224e0ecd57",
     "js/util.js": "b5c742a7777ca01f3a0ae2b02016ca4809a65f7e5658911b2d073caca0255766",
     "main.js": "6edcbf010d654acf62dd213efb66f039581176bd7c8450caddb4ca59b4aecc63",
     "page-preload.js": "859813db961ca718abe7bc30be70bb8ff5b59862796ea08dae54c8355bfb15a8",
     "preload.js": "f6d87567fab7d2037c703da7053d13a30866e4de2d8d80479e786be427eac2e3",
-    "shell.html": "1942612bf22ad47e9afa8f0f0529d4d0835794c7e0a9a7da208517850eed5fe0",
+    "shell.html": "b2ecce1199e8879f4ff2feadc44ca517065cf2b3d691b7180332e10aed0cdf04",
     "vendor/Readability.js": "34dcab3d0832d0019f02990eed6b6124e029e8c32b9f0c6f2550544ff8dff174",
     "vendor/qrcode.js": "79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c"
   }

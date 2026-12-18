@@ -12,7 +12,7 @@ const LENSES = {
 
 function terms(q) {
   return norm(q.replace(/\b(site|filetype|intitle|inurl):\S+/g, " ").replace(/[()"]/g, " ").replace(/\bOR\b/g, " "))
-    .split(" ").filter(w => w.length > 2 && !/^(los|las|del|que|por|para|con|una|uno|the|and|for|como|qué|cómo)$/.test(w))
+    .split(" ").filter(w => (w.length > 2 || /\d/.test(w)) && !/^(los|las|del|que|por|para|con|una|uno|the|and|for|como|qué|cómo)$/.test(w))
     .map(w => w.replace(/(es|s)$/, ""));
 }
 // ¿Los resultados tienen que ver con lo buscado? (Bing a veces devuelve cosas sin relación a programas automáticos)
@@ -115,16 +115,21 @@ async function webSearch(q, page = 1, f = {}) {
   const lens = LENSES[f.lens];
   if (lens && lens.small) return smallWeb(q);
   if (lens && lens.q) query = q + " " + lens.q;
-  const order = SET.source === "nube" ? [["yahoo", true], ["bing", true]] : [["yahoo"], ["ddg"], ["yahoo", false, true], ["bing"], ["yahoo", true]];
-  let lastErr;
-  for (const [name, cloud, alt] of order) {
-    try {
-      const src = WEB[name](query, page, f, alt);
-      const t = await Promise.race([net(src.url, { cloud: !!cloud }), sleep(cloud ? 20000 : 7000).then(() => { throw new Error("tiempo agotado"); })]);
-      const r = src.parse(t);
-      if (r.list.length && relevant(r.list, query)) return { ...r, via: name + (cloud ? " · nube" : "") };
-      lastErr = new Error("sin resultados útiles de " + name);
-    } catch (e) { lastErr = e; }
+  const attempt = async (name, cloud, alt, ms) => {
+    const src = WEB[name](query, page, f, alt);
+    const t = await Promise.race([net(src.url, { cloud: !!cloud, noCloud: !cloud }), sleep(ms).then(() => { throw new Error("tiempo agotado"); })]);
+    const r = src.parse(t);
+    if (r.list.length && relevant(r.list, query)) return { ...r, via: name + (cloud ? " · nube" : "") };
+    throw new Error("sin resultados útiles de " + name);
+  };
+  if (SET.source === "nube") {
+    try { return await attempt("yahoo", true, false, 20000); } catch {}
+    return attempt("bing", true, false, 20000);
+  }
+  // Yahoo y DuckDuckGo a la vez: gana el primero que dé resultados con sentido
+  try { return await Promise.any([attempt("yahoo", false, false, 7000), sleep(250).then(() => attempt("ddg", false, false, 7000))]); } catch {}
+  for (const [name, cloud, alt, ms] of [["yahoo", false, true, 6000], ["bing", false, false, 6000], ["yahoo", true, false, 20000]]) {
+    try { return await attempt(name, cloud, alt, ms); } catch (e) { var lastErr = e; }
   }
   throw lastErr || new Error("sin resultados");
 }
@@ -166,8 +171,10 @@ const YT_SP = { short: "EgIYAQ%3D%3D", medium: "EgIYAw%3D%3D", long: "EgIYAg%3D%
 async function videoSearch(q, f = {}) {
   let url = "https://www.youtube.com/results?search_query=" + encodeURIComponent(q) + "&hl=es&gl=" + (SET.region === "es" ? "ES" : "US");
   const sp = YT_SP[f.dur] || YT_SP[f.time]; if (sp) url += "&sp=" + sp;
-  const t = await net(url, { cloud: false });
-  const m = t.match(/var ytInitialData\s*=\s*(\{.*?\});\s*<\/script>/s) || t.match(/ytInitialData"\]\s*=\s*(\{.*?\});/s);
+  const grab = t => t.match(/var ytInitialData\s*=\s*(\{.*?\});\s*<\/script>/s) || t.match(/ytInitialData"\]\s*=\s*(\{.*?\});/s);
+  let m = grab(await net(url, { cloud: false }));
+  // si YouTube pide aceptar cookies (Europa) se intenta por la nube
+  if (!m) m = grab(await net(url, { cloud: true }).catch(() => ""));
   if (!m) throw new Error("YouTube no ha devuelto vídeos");
   const data = JSON.parse(m[1]), out = [];
   (function walk(o) {

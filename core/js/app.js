@@ -54,6 +54,8 @@ function route() {
   if (p.get("lector") || p.get("id")) return renderReader(p.get("id"), p.get("u"));
   const q = p.get("q");
   if (!q) return renderStart();
+  const bw = q.trim().split(/\s+/), bang = bw.find(w => EXT[w.toLowerCase()]);
+  if (bang) { location.replace(EXT[bang.toLowerCase()] + encodeURIComponent(bw.filter(w => w !== bang).join(" "))); return; }
   cur = { q, t: p.get("t") || "web", f: { time: p.get("time") || "", lens: p.get("lens") || "", size: p.get("size") || "", color: p.get("color") || "", itype: p.get("itype") || "", dur: p.get("dur") || "", sort: p.get("sort") || "" } };
   renderSerp();
 }
@@ -251,12 +253,20 @@ function resultHTML(r) {
   return `<article class="r" data-url="${esc(r.url)}">
     <div class="src">${favIMG(r.url)}<div style="min-width:0"><div class="nm">${esc(siteName(r.url))}${r.raised ? `<span class="pin">priorizado</span>` : ""}</div><div class="pt">${esc(crumbs(r.url))}</div></div></div>
     <h3><a href="${esc(r.url)}"${tgt}>${esc(r.title)}</a></h3>
-    ${r.snip || r.date ? `<p>${r.date ? `<span class="date">${esc(fmtDate(r.date))}</span>` : ""}${r.snip}</p>` : ""}
+    ${r.snip || r.date ? `<p class="jump" title="Abrir la página justo en este fragmento">${r.date ? `<span class="date">${esc(fmtDate(r.date))}</span>` : ""}${r.snip}</p>` : ""}
     ${r.deep && r.deep.length ? `<div class="sub">${r.deep.map(d => `<a href="${esc(d.url)}"${tgt}>${esc(d.title)}</a>`).join("")}</div>` : ""}
     <div class="act"><button class="ib" data-act="pv" title="Vista previa (espacio)">${ICON.eye}</button><button class="ib" data-act="nt" title="Abrir en pestaña nueva">${ICON.ext}</button><button class="ib" data-act="menu" title="Más">${ICON.more}</button></div>
   </article>`;
 }
 document.addEventListener("click", e => {
+  const pj = e.target.closest(".r p.jump");
+  if (pj && !getSelection().toString()) {
+    const url = pj.closest("[data-url]").dataset.url, words = pj.textContent.replace(/^\s*(hace \d+ \w+|\d+ \w{3}( \d{4})?)\s*/, "").replace(/[…|·]/g, " ").trim().split(/\s+/);
+    const frag = words.length > 6 ? `#:~:text=${encodeURIComponent(words.slice(0, 4).join(" "))},${encodeURIComponent(words.slice(-4).join(" ").replace(/[.,;:]$/, ""))}` : `#:~:text=${encodeURIComponent(words.join(" "))}`;
+    const target = url.split("#")[0] + frag;
+    if (e.ctrlKey || e.button === 1) API ? API.openTab(target, false) : window.open(target); else location.href = target;
+    return;
+  }
   const b = e.target.closest("[data-act]"); if (!b) return;
   const r = b.closest("[data-url]"); if (!r) return;
   e.preventDefault(); const url = r.dataset.url;
@@ -272,6 +282,7 @@ function resultMenu(url, anchor) {
     [ICON.eye, "Vista previa", () => preview(url)],
     [ICON.archive, "Ver copia archivada", () => location.href = "https://web.archive.org/web/2/" + url],
     [ICON.link, "Copiar enlace", () => copyText(url)],
+    [ICON.book, "Leer más tarde", async () => { if (!API) return; const bm = await API.get("bookmarks"); if (!bm.some(b => b.url === url)) { const r = $$(".r").find(x => x.dataset.url === url); bm.unshift({ url, title: r ? $("h3", r).textContent : url, t: Date.now(), later: true }); await API.set("bookmarks", bm); } toast("Guardado en «Para leer»", "Ver", () => API.shell("bookmarks")); }],
     [ICON.site, "Buscar solo en " + h, () => search(cur.q + " site:" + h)],
     null,
     [ICON.up, "Priorizar " + h, async () => { if (!API) return; await API.set("raised", [...new Set([...RAISED, h])]); await loadSettings(); toast(h + " aparecerá primero"); route(); }],
@@ -437,6 +448,9 @@ function keys(e) {
   if ($("#lb")) { const i = +$("#lb").dataset.i; if (e.key === "ArrowLeft" && i > 0) lightbox(i - 1); if (e.key === "ArrowRight") lightbox(i + 1); return; }
   if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === "/") { const i = $("#hq") || $("#sq"); if (i) { e.preventDefault(); i.focus(); i.select(); } return; }
+  if (e.key === "?") { e.preventDefault(); if ($("#keys")) { $("#keys").remove(); return; } const k = document.createElement("div"); k.id = "keys";
+    k.innerHTML = `<div class="card"><h3>atajos</h3><div class="kv">${[["/", "ir al buscador"], ["j · k", "bajar · subir por los resultados"], ["Intro", "abrir el resultado elegido"], ["Mayús Intro", "abrirlo en pestaña nueva"], ["Espacio", "vista previa del resultado"], ["Esc", "cerrar vista previa o visor"], ["← →", "moverse por las imágenes del visor"], ["Ctrl K", "paleta de comandos"], ["Ctrl L", "barra de direcciones"], ["Ctrl Mayús N", "pestaña de incógnito"], ["F9", "modo lectura"], ["?", "mostrar u ocultar esta ayuda"]].map(([x, y]) => `<span>${x}</span><span>${y}</span>`).join("")}</div></div>`;
+    k.onclick = () => k.remove(); document.body.appendChild(k); return; }
   const rs = $$("#list .r, #main > .r");
   if (!rs.length) return;
   if (e.key === "j" || e.key === "ArrowDown" && sel >= 0 || e.key === "k" || e.key === "ArrowUp" && sel >= 0) {
@@ -534,10 +548,13 @@ async function pageHistory() {
 async function pageBookmarks() {
   document.title = "Marcadores";
   const bm = await API.get("bookmarks");
-  document.body.innerHTML = `<div class="page"><h1>marcadores</h1><p class="lead">Guarda cualquier página con Ctrl D o la estrella de la barra.</p><input class="search-in" id="bf" placeholder="Buscar en marcadores"><div class="list" id="bl"></div></div>`;
+  document.body.innerHTML = `<div class="page"><h1>marcadores</h1><p class="lead">Guarda cualquier página con Ctrl D o la estrella de la barra. Lo que guardes con «Leer más tarde» aparece en su propia lista.</p><input class="search-in" id="bf" placeholder="Buscar en marcadores"><div class="list" id="bl"></div></div>`;
   const draw = () => {
     const f = norm($("#bf").value);
-    $("#bl").innerHTML = bm.map((b, i) => f && !norm(b.title + " " + b.url).includes(f) ? "" : `<div class="it">${favIMG(b.url)}<a class="tt" href="${esc(b.url)}"><b>${esc(b.title || b.url)}</b><span>${esc(crumbs(b.url))}</span></a><button class="ib" data-ren="${i}" title="Renombrar">✎</button><button class="ib" data-del="${i}" title="Quitar">${ICON.x}</button></div>`).join("") || `<div class="dim" style="padding:20px 10px">Aún no hay marcadores.</div>`;
+    const row = (b, i) => f && !norm(b.title + " " + b.url).includes(f) ? "" : `<div class="it">${favIMG(b.url)}<a class="tt" href="${esc(b.url)}"><b>${esc(b.title || b.url)}</b><span>${esc(crumbs(b.url))}</span></a>${b.later ? `<button class="ib" data-done="${i}" title="Marcar como leído">✓</button>` : `<button class="ib" data-ren="${i}" title="Renombrar">✎</button>`}<button class="ib" data-del="${i}" title="Quitar">${ICON.x}</button></div>`;
+    const later = bm.map((b, i) => b.later ? row(b, i) : "").join(""), rest = bm.map((b, i) => b.later ? "" : row(b, i)).join("");
+    $("#bl").innerHTML = (later ? `<div class="day">para leer</div>${later}<div class="day">marcadores</div>` : "") + (rest || `<div class="dim" style="padding:20px 10px">Aún no hay marcadores.</div>`);
+    $$("[data-done]").forEach(b => b.onclick = async () => { bm.splice(+b.dataset.done, 1); await API.set("bookmarks", bm); draw(); });
     $$("[data-del]").forEach(b => b.onclick = async () => { bm.splice(+b.dataset.del, 1); await API.set("bookmarks", bm); draw(); });
     $$("[data-ren]").forEach(b => b.onclick = async () => { const x = bm[+b.dataset.ren]; const t = prompt("Nombre del marcador", x.title); if (t != null) { x.title = t; await API.set("bookmarks", bm); draw(); } });
   };
