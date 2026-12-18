@@ -718,6 +718,7 @@ const ANSWERS = [
       el.innerHTML = card("dinero · interés compuesto", `<div class="sv" style="grid-template-columns:repeat(4,1fr)">${inp("P", "Capital inicial", "€", "1000")}${inp("A", "Aportación al mes", "€", "100")}${inp("r", "Interés al año", "%", "7")}${inp("y", "Años", "años", "20")}</div>
         <div class="mo"></div><canvas style="width:100%;height:150px;display:block;margin-top:10px"></canvas><div class="sm" style="display:flex;gap:14px;margin:6px 0 0"><span><i style="display:inline-block;width:9px;height:9px;background:#3a3a42;border-radius:2px;margin-right:5px"></i>lo que pones</span><span><i style="display:inline-block;width:9px;height:9px;background:#c9bfa6;border-radius:2px;margin-right:5px"></i>intereses</span></div>`);
       const calc = () => {
+        if (!document.body.contains(el)) { removeEventListener("resize", calc); return; }
         const P = v("P") || 0, A = v("A") || 0, r = (v("r") || 0) / 100, y = Math.min(Math.round(v("y") || 0), 80), o = $(".mo", el);
         if (!y) { o.innerHTML = `<div class="sm">Indica los años.</div>`; return; }
         const i = Math.pow(1 + r, 1 / 12) - 1, rows = []; let bal = P, put = P;
