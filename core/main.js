@@ -41,6 +41,7 @@ const DEFAULTS = {
     autoDark: false,          // oscurecer todas las webs claras
     autoPip: false,           // al cambiar de pestaña, el vídeo que suena sigue en una ventanita
     lookup: true,             // diccionario al hacer doble clic en webs en inglés
+    askDownload: false,       // preguntar dónde guardar cada descarga
     darkSites: [],            // webs que el usuario ha pedido oscurecer
     customBangs: "",          // atajos propios: una línea por atajo, «!clave dirección-con-%s»
     hideRules: {},            // elementos ocultados por el usuario: { "web.com": ["selector", …] }
@@ -442,6 +443,17 @@ app.on("web-contents-created", (_e, contents) => {
     return { action: "deny" };
   });
 
+  // Enlaces a aplicaciones (correo, teléfono, Spotify, Zoom, Teams…): se pregunta antes de abrir el programa
+  const external = (e, url) => {
+    if (!/^[a-z][\w+.-]*:/i.test(url) || /^(https?|file|about|data|blob|javascript|chrome|devtools|view-source):/i.test(url)) return;
+    e.preventDefault();
+    const scheme = url.split(":")[0].toLowerCase();
+    if (/^(ms-msdt|search-ms|ms-officecmd|ms-word|ms-excel|ms-powerpoint|ms-cxh|ms-settings)$/.test(scheme)) return;   // protocolos de Windows peligrosos
+    send("ext-ask", { url: url.slice(0, 500), scheme, wcid: contents.id });
+  };
+  contents.on("will-navigate", external);
+  contents.on("will-frame-navigate", e => { if (e.isMainFrame === false) external(e, e.url); });
+
   // Menú del botón derecho
   contents.on("context-menu", (_e, p) => {
     const internal = contents.getURL().startsWith(CORE_URL);
@@ -572,6 +584,13 @@ app.whenReady().then(() => {
     });
     try { ses.setSpellCheckerLanguages(["es", "en-US"]); ses.setSpellCheckerEnabled(DB.settings.spell !== false); } catch {}
     ses.on("will-download", (_e, item) => {
+      // como Chrome: directo a Descargas con nombre único (salvo que se pida preguntar)
+      if (!DB.settings.askDownload) {
+        const dir = app.getPath("downloads"), name = item.getFilename().replace(/[\\/:*?"<>|]+/g, "_") || "descarga";
+        const ext = path.extname(name), base = name.slice(0, name.length - ext.length); let p = path.join(dir, name), i = 1;
+        while (fs.existsSync(p) && i < 500) p = path.join(dir, `${base} (${i++})${ext}`);
+        try { fs.mkdirSync(dir, { recursive: true }); item.setSavePath(p); } catch {}
+      }
       const d = { name: item.getFilename(), state: "progressing", path: "", total: item.getTotalBytes(), got: 0, t: Date.now() };
       downloads.unshift(d); if (downloads.length > 50) downloads.length = 50;
       send("download", { ...d, state: "start" });
@@ -583,6 +602,19 @@ app.whenReady().then(() => {
   loadAdList();
   createWindow();
 });
+
+ipcMain.on("limbo:open-external", (e, url) => { if (isInternal(e) && /^[a-z][\w+.-]*:/i.test(url) && !/^(https?|file|javascript|data):/i.test(url)) shell.openExternal(url).catch(() => {}); });
+
+// Webs que piden usuario y contraseña al navegador (autenticación HTTP)
+const pendingAuth = new Map(); let authSeq = 0;
+app.on("login", (event, wc, details, authInfo, callback) => {
+  if (!wc || wc.getType() !== "webview") return;
+  event.preventDefault();
+  const id = ++authSeq; pendingAuth.set(id, callback);
+  send("auth-ask", { id, host: authInfo.host + (authInfo.port && ![80, 443].includes(authInfo.port) ? ":" + authInfo.port : ""), realm: authInfo.realm || "", proxy: !!authInfo.isProxy });
+  setTimeout(() => { const cb = pendingAuth.get(id); if (cb) { pendingAuth.delete(id); cb(); } }, 120e3);
+});
+ipcMain.on("limbo:auth-answer", (e, id, user, pass) => { if (!isInternal(e)) return; const cb = pendingAuth.get(id); if (!cb) return; pendingAuth.delete(id); user == null ? cb() : cb(String(user), String(pass || "")); });
 
 // Si se vuelve a abrir Limbo, se usa la ventana que ya está abierta
 app.on("second-instance", () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); send("cmd", "new-tab"); } });

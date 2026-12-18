@@ -944,6 +944,7 @@ async function pageSettings() {
       ${sw("restore", "Reabrir las pestañas al arrancar", "Limbo vuelve a abrir lo que tenías abierto.")}
       ${sw("history", "Guardar historial", "Webs visitadas y búsquedas, solo en este ordenador. Las pestañas de incógnito nunca guardan nada.")}
       ${sw("spell", "Corrector ortográfico", "Subraya las faltas al escribir (español e inglés); clic derecho para ver sugerencias.")}
+      ${sw("askDownload", "Preguntar dónde guardar cada descarga", "Si está apagado, las descargas van directas a tu carpeta Descargas, como en Chrome.")}
       ${sw("autoPip", "Vídeo flotante al cambiar de pestaña", "Si estás viendo un vídeo y te vas a otra pestaña, sigue en una ventanita encima de todo. Al volver, regresa a su sitio.")}
     </div>
     <div class="sec"><h2>Aspecto de las webs</h2>
