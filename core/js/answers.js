@@ -924,6 +924,18 @@ const ANSWERS = [
       ask();
     };
   } },
+  { id: "f1", test: q => /^(f1|formula 1|formula uno|clasificacion (de la )?(f1|formula 1)|mundial de (f1|formula 1)|calendario (de la )?(f1|formula 1)|f1 (clasificacion|standings|calendario))$/.test(norm(q)) ? {} : null, run: async (_m, el) => {
+    const [st, sb] = await Promise.all([espn("v2/sports/racing/f1/standings", 30 * 60e3), espn("site/v2/sports/racing/f1/scoreboard", 10 * 60e3).catch(() => null)]);
+    const [drv, con] = st.children; const val = (e, k) => (e.stats.find(s => s.name === k) || {}).displayValue;
+    const cal = (sb && sb.leagues && sb.leagues[0].calendar) || [], now = Date.now(), nxt = cal.find(c => new Date(c.endDate) > now), last = [...cal].reverse().find(c => new Date(c.endDate) <= now);
+    const ES = { Australian: "Australia", Chinese: "China", Japanese: "Japón", Bahrain: "Baréin", "Saudi Arabian": "Arabia Saudí", Miami: "Miami", "Emilia Romagna": "Emilia-Romaña", Monaco: "Mónaco", Spanish: "España", "Barcelona-Catalunya": "Barcelona", Canadian: "Canadá", Austrian: "Austria", British: "Gran Bretaña", Belgian: "Bélgica", Hungarian: "Hungría", Dutch: "Países Bajos", Italian: "Italia", Azerbaijan: "Azerbaiyán", Singapore: "Singapur", "United States": "Estados Unidos", "Mexico City": "México", Mexican: "México", "São Paulo": "Brasil", "Sao Paulo": "Brasil", Brazilian: "Brasil", "Las Vegas": "Las Vegas", Qatar: "Catar", "Abu Dhabi": "Abu Dabi", Madrid: "Madrid" };
+    const gp = s => { const m2 = s.match(/(Abu Dhabi|Las Vegas|São Paulo|Sao Paulo|Mexico City|United States|Saudi Arabian|Emilia Romagna|Barcelona-Catalunya|[A-Z][\wé-]+) Grand Prix$/); return m2 ? "GP de " + (ES[m2[1]] || m2[1]) : s; };
+    const tbl = (rows, isDrv) => `<div class="irt" style="max-height:340px"><table class="fst"><tr><th>#</th><th>${isDrv ? "piloto" : "equipo"}</th><th>Pts</th></tr>${rows.map(e => `<tr><td>${esc(val(e, "rank"))}</td><td><span class="fteam">${isDrv && e.athlete && e.athlete.flag ? `<img src="${esc(e.athlete.flag.href)}" alt="" width="18" height="12" style="object-fit:cover;border-radius:2px">` : ""}${esc(isDrv ? e.athlete.displayName : e.team.displayName)}</span></td><td><b>${esc(val(e, isDrv ? "championshipPts" : "points"))}</b></td></tr>`).join("")}</table></div>`;
+    el.innerHTML = card("fórmula 1 · " + esc(String(new Date(cal.length ? cal[0].startDate : now).getFullYear())), `
+      <div class="sm" style="margin:0 0 10px">${nxt ? `Próxima carrera: <b style="color:var(--txt);font-weight:500">${esc(gp(nxt.label))}</b> · ${esc(kickoff(nxt.endDate))}` : last ? `Temporada terminada · última carrera: ${esc(gp(last.label))}` : ""}</div>
+      <div class="seg conj" style="display:flex;gap:6px;margin-bottom:10px"><button class="btn ghost on" data-f="d" style="height:30px">Pilotos</button><button class="btn ghost" data-f="c" style="height:30px">Constructores</button></div><div class="f1t">${tbl(drv.standings.entries, true)}</div>`, `<span>datos de ESPN</span>`);
+    $$("[data-f]", el).forEach(b => b.onclick = () => { $$("[data-f]", el).forEach(x => x.classList.toggle("on", x === b)); $(".f1t", el).innerHTML = b.dataset.f === "d" ? tbl(drv.standings.entries, true) : tbl(con.standings.entries, false); });
+  } },
   { id: "football", test: q => footballQuery(q), run: async (m, el) => {
     if (m.league) {
       const lg = m.league, [st, sb] = await Promise.all([espn(`v2/sports/soccer/${lg}/standings`, 10 * 60e3), espn(`site/v2/sports/soccer/${lg}/scoreboard`, 60e3).catch(() => null)]);
