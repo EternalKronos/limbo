@@ -475,3 +475,14 @@ mark.sum-hl{background:rgba(226,196,92,.16);color:inherit;border-bottom:1px soli
 .conj .tn{font:11.5px var(--mono);color:var(--dim);margin-bottom:6px}
 .conj .tf{display:flex;gap:8px;font-size:14px;line-height:1.75}.conj .tf span{width:64px;flex:none;color:var(--dim);font-size:12.5px}.conj .tf i{font-style:normal;color:var(--txt)}
 .conj b:not(:first-child),.conj .tf b,.conj .cv i b,.conj b.irr{color:var(--acc);font-weight:600}
+
+/* verbos irregulares */
+.irv1{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.irv1>div{background:var(--raise);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.irv1 span{display:block;font:11px var(--mono);color:var(--dim);margin-bottom:4px}.irv1 b{font:600 22px var(--serif);color:var(--txt)}
+.irf{flex:1;min-width:0;height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--line2);background:var(--surface);color:var(--txt);outline:0;font:14px var(--sans)}.irf:focus{border-color:#4a4536}
+.irf.good{border-color:#4f6b4f}.irf.bad{border-color:#7a4545}
+.irt{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:10px}.irt table{width:100%;border-collapse:collapse;font-size:13.5px}
+.irt th{position:sticky;top:0;background:var(--raise);text-align:left;font:11px var(--mono);color:var(--dim);padding:8px 12px;font-weight:400}
+.irt td{padding:6px 12px;border-top:1px solid var(--line);color:var(--mut)}.irt td b{color:var(--txt);font-weight:500}.irt tr[data-b]{cursor:pointer}.irt tr[data-b]:hover td{background:var(--hover)}
+.irqv{display:flex;align-items:baseline;gap:12px;margin:12px 0}.irqv b{font:600 26px var(--serif);color:var(--txt)}.irqv span{color:var(--dim);font-size:13.5px}
+.irr{margin-top:10px;font-size:14px;color:var(--mut)}.irr b{color:var(--txt);font-weight:500}

@@ -1187,6 +1187,7 @@ const NEWS = [
     ["Mapas", "Pestaña nueva con lugares de OpenStreetMap sobre un mapa oscuro: abierto o cerrado ahora, teléfono, web y cómo llegar. Busca «farmacias en Murcia» o «farmacias cerca de mí»."],
     ["Académico y Libros", "Artículos científicos con número de citas, PDF gratis cuando existe y botón para copiar la cita en APA. Y libros de Open Library, con préstamo digital o lectura gratis."],
     ["Noticias agrupadas", "La misma noticia contada por varios medios aparece junta en «Cobertura completa»."],
+    ["Verbos irregulares en inglés", "«pasado de buy», «past of go» o «verbos irregulares en inglés»: la tabla de los 155 más usados, con pronunciación y un modo «Ponme a prueba» para practicarlos. Funciona sin internet."],
     ["Conjugación de verbos", "Busca «conjugar tener» o «conjugación de ir»: todos los tiempos en indicativo, subjuntivo e imperativo, con las letras irregulares en color."],
     ["Más respuestas al momento", "Bolsa («acciones santander», «ibex 35»), amanecer y atardecer, festivos con los de tu comunidad y los puentes, IVA, letra del DNI, porcentajes («qué porcentaje es 30 de 120»), media y mediana de tus notas, mcd y mcm, factores primos, regla de tres, números romanos y binario."],
     ["Buscar dentro de una web desde la barra", "Escribe «youtube», «wiki», «rae», «amazon», «github»… y pulsa Tab: la barra pasa a buscar directamente en esa web. También vale con los atajos que crees en Ajustes. Retroceso o Esc para salir."],

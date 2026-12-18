@@ -114,6 +114,10 @@ async function translate(text, to, from) {
 }
 
 /* ---------- diccionario (Wikcionario en español) ---------- */
+// Verbos irregulares en inglés (los 155 más usados), sin internet
+const IRV = "arise|arose|arisen|surgir;awake|awoke|awoken|despertar(se);be|was/were|been|ser, estar;bear|bore|borne|soportar, dar a luz;beat|beat|beaten|golpear, vencer;become|became|become|llegar a ser, volverse;begin|began|begun|empezar;bend|bent|bent|doblar;bet|bet|bet|apostar;bind|bound|bound|atar, encuadernar;bite|bit|bitten|morder;bleed|bled|bled|sangrar;blow|blew|blown|soplar;break|broke|broken|romper;breed|bred|bred|criar;bring|brought|brought|traer;broadcast|broadcast|broadcast|emitir, retransmitir;build|built|built|construir;burn|burnt/burned|burnt/burned|quemar;burst|burst|burst|estallar, reventar;buy|bought|bought|comprar;cast|cast|cast|lanzar, repartir papeles;catch|caught|caught|coger, atrapar;choose|chose|chosen|elegir;cling|clung|clung|aferrarse;come|came|come|venir;cost|cost|cost|costar;creep|crept|crept|arrastrarse, deslizarse;cut|cut|cut|cortar;deal|dealt|dealt|tratar, repartir;dig|dug|dug|cavar;do|did|done|hacer;draw|drew|drawn|dibujar, sacar;dream|dreamt/dreamed|dreamt/dreamed|soñar;drink|drank|drunk|beber;drive|drove|driven|conducir;eat|ate|eaten|comer;fall|fell|fallen|caer;feed|fed|fed|alimentar;feel|felt|felt|sentir;fight|fought|fought|luchar, pelear;find|found|found|encontrar;flee|fled|fled|huir;fly|flew|flown|volar;forbid|forbade|forbidden|prohibir;forecast|forecast|forecast|pronosticar;forget|forgot|forgotten|olvidar;forgive|forgave|forgiven|perdonar;freeze|froze|frozen|congelar;get|got|got/gotten|conseguir, obtener, llegar;give|gave|given|dar;go|went|gone|ir;grind|ground|ground|moler;grow|grew|grown|crecer, cultivar;hang|hung|hung|colgar;have|had|had|tener, haber;hear|heard|heard|oír;hide|hid|hidden|esconder;hit|hit|hit|golpear;hold|held|held|sostener, celebrar;hurt|hurt|hurt|herir, doler;keep|kept|kept|guardar, mantener;kneel|knelt|knelt|arrodillarse;know|knew|known|saber, conocer;lay|laid|laid|poner, colocar;lead|led|led|guiar, dirigir;lean|leant/leaned|leant/leaned|apoyarse, inclinarse;leap|leapt/leaped|leapt/leaped|saltar;learn|learnt/learned|learnt/learned|aprender;leave|left|left|dejar, irse;lend|lent|lent|prestar;let|let|let|dejar, permitir;lie|lay|lain|tumbarse, yacer;light|lit|lit|encender, iluminar;lose|lost|lost|perder;make|made|made|hacer, fabricar;mean|meant|meant|significar, querer decir;meet|met|met|conocer, quedar con;mislead|misled|misled|engañar, despistar;mistake|mistook|mistaken|confundir;misunderstand|misunderstood|misunderstood|malinterpretar;overcome|overcame|overcome|superar;oversleep|overslept|overslept|quedarse dormido;overtake|overtook|overtaken|adelantar;pay|paid|paid|pagar;prove|proved|proven/proved|demostrar;put|put|put|poner;quit|quit|quit|dejar, abandonar;read|read|read|leer;ride|rode|ridden|montar;ring|rang|rung|sonar, llamar por teléfono;rise|rose|risen|subir, elevarse;run|ran|run|correr;say|said|said|decir;see|saw|seen|ver;seek|sought|sought|buscar;sell|sold|sold|vender;send|sent|sent|enviar;set|set|set|poner, fijar;sew|sewed|sewn|coser;shake|shook|shaken|agitar, temblar;shine|shone|shone|brillar;shoot|shot|shot|disparar;show|showed|shown|mostrar;shrink|shrank|shrunk|encoger;shut|shut|shut|cerrar;sing|sang|sung|cantar;sink|sank|sunk|hundir(se);sit|sat|sat|sentarse;sleep|slept|slept|dormir;slide|slid|slid|deslizar(se);smell|smelt/smelled|smelt/smelled|oler;speak|spoke|spoken|hablar;speed|sped|sped|ir a toda velocidad;spell|spelt/spelled|spelt/spelled|deletrear;spend|spent|spent|gastar, pasar (tiempo);spill|spilt/spilled|spilt/spilled|derramar;spin|spun|spun|girar, hilar;spit|spat|spat|escupir;split|split|split|partir, dividir;spoil|spoilt/spoiled|spoilt/spoiled|estropear, mimar;spread|spread|spread|extender, propagar;spring|sprang|sprung|saltar, brotar;stand|stood|stood|estar de pie;steal|stole|stolen|robar;stick|stuck|stuck|pegar, clavar;sting|stung|stung|picar;stink|stank|stunk|apestar;strike|struck|struck|golpear, hacer huelga;strive|strove|striven|esforzarse;swear|swore|sworn|jurar, decir palabrotas;sweep|swept|swept|barrer;swell|swelled|swollen|hincharse;swim|swam|swum|nadar;swing|swung|swung|balancear(se);take|took|taken|tomar, coger, llevar;teach|taught|taught|enseñar;tear|tore|torn|rasgar, romper;tell|told|told|decir, contar;think|thought|thought|pensar;throw|threw|thrown|lanzar, tirar;tread|trod|trodden|pisar;understand|understood|understood|entender;undertake|undertook|undertaken|emprender;undo|undid|undone|deshacer;upset|upset|upset|disgustar, alterar;wake|woke|woken|despertar(se);wear|wore|worn|llevar puesto;weave|wove|woven|tejer;weep|wept|wept|llorar;win|won|won|ganar;wind|wound|wound|enrollar, dar cuerda;withdraw|withdrew|withdrawn|retirar(se);wring|wrung|wrung|escurrir, retorcer;write|wrote|written|escribir".split(";").map(l => { const [b, p, pp, es] = l.split("|"); return { b, p, pp, es }; });
+const irvFind = w => { w = w.toLowerCase(); return IRV.find(v => v.b === w) || IRV.find(v => v.p.split("/").includes(w) || v.pp.split("/").includes(w)); };
+function sayEN(text) { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = "en-GB"; const v = speechSynthesis.getVoices().find(x => /^en-GB/i.test(x.lang)) || speechSynthesis.getVoices().find(x => /^en/i.test(x.lang)); if (v) u.voice = v; u.rate = 0.9; speechSynthesis.speak(u); } catch {} }
 // Conjugación completa de un verbo (tablas de Wikcionario), con las letras irregulares marcadas
 async function conjugate(verb) {
   for (const page of [...new Set([verb, verb.replace(/se$/, "")])]) {
@@ -478,6 +482,48 @@ const ANSWERS = [
     let typing; $$("input", el).forEach(i => i.oninput = () => { if (i.classList.contains("calc")) return; $$("input.calc", el).forEach(x => { x.value = ""; x.classList.remove("calc"); }); clearTimeout(typing); typing = setTimeout(solve, 250); });
     $("#svg", el).onclick = () => { $$("input.calc", el).forEach(x => { x.value = ""; x.classList.remove("calc"); }); ins.a.value = "-9,81"; solve(); };
     $("#svc", el).onclick = () => { $$("input", el).forEach(i => { i.value = ""; i.classList.remove("calc"); }); $("#svo", el).innerHTML = ""; };
+  } },
+  { id: "irv", test: q => {
+    const t = q.trim().toLowerCase().replace(/[¿?«»"]/g, "");
+    if (/^((lista|tabla) de )?(los )?verbos irregulares( en| de(l)?)? ingl[eé]s$|^(english )?irregular verbs( list)?$/.test(t)) return { list: true };
+    const m = t.match(/^(?:pasado|past(?: tense)?|participio(?: pasado)?|past participle|verbo irregular|irregular verb|formas?(?: verbales)?|forms?)\s+(?:de\s+|of\s+)?(?:to\s+)?([a-z]+)(?:\s+en ingl[eé]s)?$/) || t.match(/^(?:to\s+)?([a-z]+)\s+(?:pasado|past(?: tense)?|participio|past participle|verbo irregular|irregular verb)$/);
+    if (!m) return null; const v = irvFind(m[1]); return v ? { v } : null;
+  }, run: async (m, el) => {
+    if (m.v) {
+      const v = m.v;
+      el.innerHTML = card("verbo irregular · inglés", `<div class="irv1"><div><span>infinitivo</span><b>${esc(v.b)}</b></div><div><span>pasado</span><b>${esc(v.p.replace("/", " / "))}</b></div><div><span>participio</span><b>${esc(v.pp.replace("/", " / "))}</b></div></div>
+        <div class="sm" style="margin:12px 0 0">${esc(v.es)}</div><div class="row"><button class="btn ghost" id="irsay">▶ Pronunciar</button><a class="btn ghost" data-q="verbos irregulares en inglés">Todos los verbos irregulares</a></div>`);
+      $("#irsay", el).onclick = () => sayEN([v.b, v.p.split("/")[0], v.pp.split("/")[0]].join(", "));
+      return;
+    }
+    el.innerHTML = card("verbos irregulares · inglés", `<div class="row" style="margin:0 0 12px"><input class="irf" id="irfl" placeholder="Filtrar: «buy», «comprar»…" spellcheck="false"><button class="btn" id="irq">Ponme a prueba</button></div>
+      <div class="irt"></div><div class="irquiz" style="display:none"></div>`, `<span>${IRV.length} verbos</span>`);
+    const tbl = $(".irt", el), quiz = $(".irquiz", el);
+    const paint = f => { const n = f.trim().toLowerCase(); const rows = IRV.filter(v => !n || [v.b, v.p, v.pp, v.es].some(x => x.toLowerCase().includes(n)));
+      tbl.innerHTML = `<table><tr><th>infinitivo</th><th>pasado</th><th>participio</th><th>español</th></tr>${rows.map(v => `<tr data-b="${esc(v.b)}"><td><b>${esc(v.b)}</b></td><td>${esc(v.p.replace("/", " / "))}</td><td>${esc(v.pp.replace("/", " / "))}</td><td>${esc(v.es)}</td></tr>`).join("") || `<tr><td colspan="4" class="sm">Ninguno coincide</td></tr>`}</table>`; };
+    $("#irfl", el).oninput = e => paint(e.target.value); paint("");
+    tbl.onclick = e => { const r = e.target.closest("tr[data-b]"); if (r) { const v = IRV.find(x => x.b === r.dataset.b); sayEN([v.b, v.p.split("/")[0], v.pp.split("/")[0]].join(", ")); } };
+    $("#irq", el).onclick = () => {
+      if (quiz.style.display !== "none") { quiz.style.display = "none"; tbl.style.display = ""; $("#irfl", el).style.visibility = ""; $("#irq", el).textContent = "Ponme a prueba"; return; }
+      tbl.style.display = "none"; quiz.style.display = ""; $("#irfl", el).style.visibility = "hidden"; $("#irq", el).textContent = "Ver la tabla";
+      const deck = IRV.slice().sort(() => Math.random() - .5); let i = 0, ok = 0, done = 0;
+      const ask = () => {
+        const v = deck[i % deck.length];
+        quiz.innerHTML = `<div class="irqq"><div class="sm" style="margin:0">${done ? `${ok} de ${done} bien` : "Escribe el pasado y el participio"}</div><div class="irqv"><b>${esc(v.b)}</b><span>${esc(v.es)}</span></div>
+          <div class="row" style="margin:0"><input class="irf" id="irp" placeholder="pasado" spellcheck="false" autocomplete="off"><input class="irf" id="irpp" placeholder="participio" spellcheck="false" autocomplete="off"><button class="btn" id="irok">Comprobar</button></div><div class="irr"></div></div>`;
+        const p = $("#irp", quiz), pp = $("#irpp", quiz); p.focus();
+        const check = () => {
+          if ($("#irok", quiz).dataset.next) { i++; ask(); return; }
+          const good = (a, b) => b.split("/").includes(a.trim().toLowerCase());
+          const g1 = good(p.value, v.p), g2 = good(pp.value, v.pp); done++; if (g1 && g2) ok++;
+          p.classList.add(g1 ? "good" : "bad"); pp.classList.add(g2 ? "good" : "bad");
+          $(".irr", quiz).innerHTML = g1 && g2 ? "Bien." : `Es <b>${esc(v.b)} · ${esc(v.p.replace("/", " / "))} · ${esc(v.pp.replace("/", " / "))}</b>`;
+          $("#irok", quiz).textContent = "Siguiente"; $("#irok", quiz).dataset.next = "1"; $("#irok", quiz).focus(); sayEN([v.b, v.p.split("/")[0], v.pp.split("/")[0]].join(", "));
+        };
+        $("#irok", quiz).onclick = check; p.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); pp.focus(); } }; pp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); check(); } };
+      };
+      ask();
+    };
   } },
   { id: "units", test: q => {
     const m = q.trim().match(unitRe); if (!m) return null;
