@@ -795,12 +795,13 @@ async function renderReader(id, url) {
     if (!a) a = readable(html, url); if (!a) throw new Error("Esta página no tiene un texto principal que se pueda leer así");
     document.title = a.title;
     let size = +(localStorage.getItem("rsize") || 19);
-    document.body.innerHTML = `<div class="rtools"><button class="btn ghost" id="rv" title="Leer en voz alta">▶ Escuchar</button><select class="btn ghost" id="rr" title="Velocidad de lectura" style="padding:0 8px"><option value="0.85">0,85×</option><option value="1" selected>1×</option><option value="1.2">1,2×</option><option value="1.5">1,5×</option></select><button class="btn ghost" id="rs" title="Marca las frases más importantes del texto">Resumir</button><button class="btn ghost" id="rm" title="Letra más pequeña">A−</button><button class="btn ghost" id="rp" title="Letra más grande">A+</button><a class="btn ghost" href="${esc(url)}">Ver original</a></div>
+    document.body.innerHTML = `<div class="rtools"><button class="btn ghost" id="rv" title="Leer en voz alta">▶ Escuchar</button><select class="btn ghost" id="rr" title="Velocidad de lectura" style="padding:0 8px"><option value="0.85">0,85×</option><option value="1" selected>1×</option><option value="1.2">1,2×</option><option value="1.5">1,5×</option></select><button class="btn ghost" id="rs" title="Marca las frases más importantes del texto">Resumir</button><button class="btn ghost" id="rq" title="Preguntas para comprobar si te has enterado">Ponme a prueba</button><button class="btn ghost" id="rm" title="Letra más pequeña">A−</button><button class="btn ghost" id="rp" title="Letra más grande">A+</button><a class="btn ghost" href="${esc(url)}">Ver original</a></div>
       <div class="reader"><div class="art" id="art"><h1>${esc(a.title)}</h1><div class="byline"><span>${esc(a.site)}</span>${a.byline ? `<span>${esc(a.byline)}</span>` : ""}${a.date && !isNaN(a.date) ? `<span>${esc(fmtDate(a.date))}</span>` : ""}<span>${Math.max(1, Math.round(a.len / 1100))} min de lectura</span>${typeof offline !== "undefined" && offline ? `<span>copia guardada</span>` : ""}</div>${a.html}</div></div>`;
     const setSize = () => { $("#art").style.fontSize = size + "px"; try { localStorage.setItem("rsize", size); } catch {} };
     $("#rm").onclick = () => { size = Math.max(14, size - 1); setSize(); }; $("#rp").onclick = () => { size = Math.min(28, size + 1); setSize(); }; setSize();
     readAloud($("#art"), $("#rv"), $("#rr"));
     $("#rs").onclick = () => summarize($("#art"), $("#rs"));
+    $("#rq").onclick = () => quizMe($("#art"), url, a.title);
     if (new URLSearchParams(location.hash.slice(1)).get("voz")) $("#rv").click();
     if (new URLSearchParams(location.hash.slice(1)).get("resumen")) $("#rs").click();
   } catch (e) { document.body.innerHTML = `<div class="reader"><div class="note"><div class="t">// modo lectura</div>${esc(e.message)}.<div class="row">${url ? `<a class="btn" href="${esc(url)}">Volver a la página</a>` : ""}</div></div></div>`; }
@@ -809,12 +810,11 @@ async function renderReader(id, url) {
 /* Resumen extractivo (sin IA): se puntúa cada frase por las palabras importantes del texto, su posición y su longitud,
    y se marcan las mejores en el propio artículo, más una caja con ellas en orden al principio */
 const SUM_STOP = new Set("a al algo algunas algunos ante antes como con contra cual cuando de del desde donde durante e el ella ellas ellos en entre era eran es esa esas ese eso esos esta estaba estado estan estar estas este esto estos fue fueron ha habia han hasta hay la las le les lo los mas me mi mientras muy nada ni no nos o otra otras otro otros para pero poco por porque que quien se sea segun ser si sin sobre son su sus tambien tanto te tiene tienen todo todos tu un una uno unos ya the of and to in is it that for on as with was are be by this an or from at which have has not but they their can its were been more also will one all would there".split(" "));
-function summarize(art, btn) {
-  const old = $(".sumbox", art); if (old) { old.remove(); $$(".sum-hl", art).forEach(e => e.replaceWith(...e.childNodes)); btn.textContent = "Resumir"; return; }
-  const paras = $$("p, li", art).filter(p => p.innerText.trim().length > 40 && !p.closest(".sumbox"));
+function keySentences(art) {
+  const paras = $$("p, li", art).filter(p => p.innerText.trim().length > 40 && !p.closest(".sumbox") && !p.closest(".quiz"));
   const sents = [];
   paras.forEach((p, pi) => (p.innerText.match(/[^.!?¿¡]+(?:[.!?]+["»”)]?|$)/g) || []).map(s => s.trim()).filter(s => s.split(/\s+/).length >= 6 && s.length < 420).forEach(s => sents.push({ s, p, pi })));
-  if (sents.length < 4) { toast("El texto es demasiado corto para resumirlo"); return; }
+  if (sents.length < 4) return null;
   const words = s => norm(s).split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 2 && !SUM_STOP.has(w));
   const tf = new Map(); sents.forEach(x => new Set(words(x.s)).forEach(w => tf.set(w, (tf.get(w) || 0) + 1)));
   const title = new Set(words($("h1", art)?.innerText || ""));
@@ -827,11 +827,50 @@ function summarize(art, btn) {
     if (/\d/.test(x.s)) sc *= 1.08;
     x.score = sc;
   });
-  const k = Math.max(3, Math.min(7, Math.round(n / 9)));
+  return sents;
+}
+function summarize(art, btn) {
+  const old = $(".sumbox", art); if (old) { old.remove(); $$(".sum-hl", art).forEach(e => e.replaceWith(...e.childNodes)); btn.textContent = "Resumir"; return; }
+  const sents = keySentences(art); if (!sents) { toast("El texto es demasiado corto para resumirlo"); return; }
+  const n = sents.length, k = Math.max(3, Math.min(7, Math.round(n / 9)));
   const best = sents.slice().sort((a, b) => b.score - a.score).slice(0, k).sort((a, b) => sents.indexOf(a) - sents.indexOf(b));
   best.forEach(x => { const html = x.p.innerHTML, at = html.indexOf(x.s.slice(0, 40)); if (at >= 0 && !x.p.querySelector(".sum-hl")) { const end = html.indexOf(x.s.slice(-25), at); if (end > at) { const stop = end + x.s.slice(-25).length; x.p.innerHTML = html.slice(0, at) + '<mark class="sum-hl">' + html.slice(at, stop) + "</mark>" + html.slice(stop); } } });
   ($(".byline", art) || $("h1", art)).insertAdjacentHTML("afterend", `<div class="sumbox"><div class="sh">resumen · las ${k} frases más importantes de ${n}, marcadas también en el texto</div><ul>${best.map(x => `<li>${esc(x.s)}</li>`).join("")}</ul></div>`);
   btn.textContent = "Quitar resumen";
+}
+
+/* «Ponme a prueba»: de las frases clave del artículo se oculta una palabra importante y hay que escribirla */
+function quizMe(art, url, title) {
+  const old = $(".quiz", art); if (old) { old.remove(); return; }
+  const sents = keySentences(art); if (!sents) { toast("El texto es demasiado corto para hacer preguntas"); return; }
+  const qs = sents.slice().sort((a, b) => b.score - a.score).map(x => ({ s: x.s, c: clozeOf(x.s) })).filter(x => x.c).slice(0, 6);
+  if (qs.length < 2) { toast("No he encontrado frases buenas para preguntar"); return; }
+  let i = 0, ok = 0; const fails = [];
+  const box = document.createElement("div"); box.className = "quiz"; ($(".byline", art) || $("h1", art)).after(box);
+  art.classList.add("quizzing"); new MutationObserver((_, o) => { if (!box.isConnected) { art.classList.remove("quizzing"); o.disconnect(); } }).observe(art, { childList: true });
+  box.scrollIntoView({ block: "center", behavior: "smooth" });
+  const same = (a, b) => { const f = s => norm(s).replace(/[^\p{L}\p{N}]/gu, ""); a = f(a); b = f(b); if (a === b) return true; if (b.length >= 6 && a.length >= b.length - 1) { let d = 0; for (let k = 0; k < Math.max(a.length, b.length); k++) if (a[k] !== b[k]) d++; return d <= 1; } return false; };
+  const show = () => {
+    if (i >= qs.length) {
+      art.classList.remove("quizzing");
+      box.innerHTML = `<div class="qh">resultado</div><div class="qq" style="text-align:center"><b>${ok} de ${qs.length}</b> ${ok === qs.length ? "· perfecto" : ""}</div><div class="qr">${fails.length && API ? `<button class="btn" id="qsave">Guardar las ${fails.length} falladas en Subrayados para repasarlas</button>` : ""}<button class="btn ghost" id="qagain">Otra vez</button><button class="btn ghost" id="qclose">Cerrar</button></div>`;
+      if ($("#qsave", box)) $("#qsave", box).onclick = async () => { const mk = (await API.get("marks")) || []; fails.forEach(s => mk.push({ url: url.split("#")[0].replace(/\/$/, ""), title, text: s, ts: Date.now() })); await API.set("marks", mk); toast("Guardadas en Subrayados · aparecerán en el repaso"); $("#qsave", box).remove(); };
+      $("#qagain", box).onclick = () => { box.remove(); quizMe(art, url, title); }; $("#qclose", box).onclick = () => box.remove(); return;
+    }
+    const q = qs[i];
+    box.innerHTML = `<div class="qh"><span>ponme a prueba · ${i + 1} / ${qs.length}</span><button class="lk" id="qx">cerrar</button></div><div class="qq">${esc(q.c.before)}<input class="qin" id="qin" spellcheck="false" autocomplete="off" style="width:${Math.max(5, q.c.word.length + 1)}ch">${esc(q.c.after)}</div><div class="qr"><span class="qhint">pista: empieza por «${esc(q.c.word[0])}», ${q.c.word.length} letras</span><button class="btn ghost" id="qskip">No lo sé</button><button class="btn" id="qok">Comprobar</button></div>`;
+    const inp = $("#qin", box); setTimeout(() => inp.focus(), 50);
+    const check = skip => {
+      const good = !skip && same(inp.value, q.c.word);
+      if (good) ok++; else fails.push(q.s);
+      inp.replaceWith(Object.assign(document.createElement("span"), { className: "qans " + (good ? "good" : "bad"), textContent: q.c.word }));
+      $(".qr", box).innerHTML = `<span class="qhint">${good ? "bien" : skip ? "era «" + esc(q.c.word) + "»" : "no: era «" + esc(q.c.word) + "»"}</span><button class="btn" id="qnext">Siguiente</button>`;
+      $("#qnext", box).onclick = () => { i++; show(); }; $("#qnext", box).focus();
+    };
+    $("#qok", box).onclick = () => check(false); $("#qskip", box).onclick = () => check(true); $("#qx", box).onclick = () => box.remove();
+    inp.onkeydown = e => { if (e.key === "Enter") check(false); };
+  };
+  show();
 }
 
 /* Leer en voz alta (voces del sistema). Se lee párrafo a párrafo y se resalta el que suena. */
