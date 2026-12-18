@@ -463,6 +463,7 @@ function createWindow() {
   });
   win.setMenu(null);
   win.loadFile(path.join(__dirname, "shell.html"));
+  if (START_TARGETS.length) win.webContents.once("did-finish-load", () => setTimeout(() => START_TARGETS.forEach((u, i) => send("open-tab", u, i === START_TARGETS.length - 1)), 700));
   win.on("enter-full-screen", () => send("win-fullscreen", true));
   win.on("leave-full-screen", () => send("win-fullscreen", false));
   // Las pestañas reciben un pequeño "puente" que solo funciona en las páginas propias de Limbo
@@ -780,8 +781,53 @@ ipcMain.on("limbo:usage-tick", (e, host, secs) => {
   save();
 });
 
+// Direcciones o archivos con los que se abre Limbo («Abrir con → Limbo», enlaces si es el navegador predeterminado)
+function argTargets(argv) {
+  const out = [];
+  for (const a of (argv || []).slice(1)) {
+    if (!a || a.startsWith("-") || /bootstrap\.js$|\.asar$|app\.asar/i.test(a) || a === app.getAppPath() || a === ".") continue;
+    if (/^https?:\/\//i.test(a)) { out.push(a); continue; }
+    if (/^file:\/\//i.test(a)) { out.push(a); continue; }
+    try { if (/\.(pdf|html?|xhtml|svg|txt|md|json|xml|png|jpe?g|gif|webp|avif|mp4|webm|mp3|ogg|wav)$/i.test(a) && fs.statSync(a).isFile()) out.push(pathToFileURL(path.resolve(a)).href); } catch {}
+  }
+  return out.slice(0, 20);
+}
 // Si se vuelve a abrir Limbo, se usa la ventana que ya está abierta
-app.on("second-instance", () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); send("cmd", "new-tab"); } });
+app.on("second-instance", (_e, argv) => {
+  if (!win) return; if (win.isMinimized()) win.restore(); win.focus();
+  const t = argTargets(argv); if (t.length) t.forEach((u, i) => send("open-tab", u, i === t.length - 1)); else send("cmd", "new-tab");
+});
+const START_TARGETS = argTargets(process.argv);
+
+// ---------- Limbo como navegador predeterminado (Windows) ----------
+const exePath = () => process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
+function regAdd(key, name, value) {
+  return new Promise(ok => require("child_process").execFile("reg", ["add", key, ...(name === null ? ["/ve"] : ["/v", name]), "/t", "REG_SZ", "/d", value, "/f"], { windowsHide: true }, err => ok(!err)));
+}
+async function registerBrowser() {
+  if (process.platform !== "win32") return { ok: false, why: "Solo en Windows" };
+  const exe = exePath(), cmd = `"${exe}" "%1"`, icon = `"${exe}",0`, base = "HKCU\\Software\\";
+  const steps = [
+    [base + "Classes\\LimboURL", null, "URL de Limbo"], [base + "Classes\\LimboURL", "URL Protocol", ""], [base + "Classes\\LimboURL\\DefaultIcon", null, icon], [base + "Classes\\LimboURL\\shell\\open\\command", null, cmd],
+    [base + "Classes\\LimboHTML", null, "Documento de Limbo"], [base + "Classes\\LimboHTML\\DefaultIcon", null, icon], [base + "Classes\\LimboHTML\\shell\\open\\command", null, cmd],
+    [base + "Clients\\StartMenuInternet\\Limbo", null, "Limbo"], [base + "Clients\\StartMenuInternet\\Limbo\\DefaultIcon", null, icon], [base + "Clients\\StartMenuInternet\\Limbo\\shell\\open\\command", null, `"${exe}"`],
+    [base + "Clients\\StartMenuInternet\\Limbo\\Capabilities", "ApplicationName", "Limbo"], [base + "Clients\\StartMenuInternet\\Limbo\\Capabilities", "ApplicationDescription", "Buscador y navegador propio"], [base + "Clients\\StartMenuInternet\\Limbo\\Capabilities", "ApplicationIcon", icon],
+    [base + "Clients\\StartMenuInternet\\Limbo\\Capabilities\\StartMenu", "StartMenuInternet", "Limbo"],
+    ...["http", "https"].map(p => [base + "Clients\\StartMenuInternet\\Limbo\\Capabilities\\URLAssociations", p, "LimboURL"]),
+    ...[".htm", ".html", ".xhtml", ".pdf", ".svg"].map(x => [base + "Clients\\StartMenuInternet\\Limbo\\Capabilities\\FileAssociations", x, "LimboHTML"]),
+    [base + "RegisteredApplications", "Limbo", "Software\\Clients\\StartMenuInternet\\Limbo\\Capabilities"],
+  ];
+  for (const [k, n, v] of steps) if (!(await regAdd(k, n, v))) return { ok: false, why: "Windows no ha dejado guardar la configuración" };
+  DB.settings.defaultBrowserExe = exe; save();
+  return { ok: true };
+}
+ipcMain.handle("limbo:default-browser", guard(async () => {
+  const r = await registerBrowser();
+  if (r.ok) { DB.settings.defaultBrowser = true; save(); shell.openExternal("ms-settings:defaultapps?registeredAppUser=Limbo").catch(() => shell.openExternal("ms-settings:defaultapps").catch(() => {})); }
+  return r;
+}));
+// si Limbo.exe se ha movido de carpeta, se actualiza la ruta guardada en Windows
+app.whenReady().then(() => { if (process.platform === "win32" && DB.settings.defaultBrowser && DB.settings.defaultBrowserExe !== exePath()) registerBrowser().catch(() => {}); });
 
 // ---------- actualizaciones (las gestiona el arrancador) ----------
 const L = global.LIMBO || { state: { core: "dev", engine: app.getVersion(), status: "idle" }, onStatus() {}, check: async () => false, restart: () => { app.relaunch(); app.exit(0); } };
