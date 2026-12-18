@@ -287,6 +287,19 @@ const DIAS_L = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes",
 function parseDMY(s) { const m = s.trim().match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/); if (!m) return null; const y = +m[3] < 100 ? 2000 + +m[3] : +m[3]; const d = new Date(y, +m[2] - 1, +m[1]); return isNaN(d) ? null : d; }
 const longDate = d => d.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
+/* ---------- ayudas numéricas para respuestas ---------- */
+// número escrito a la española o a la inglesa: "1.234,5" · "8,5" · "8.5"
+const numES = t => { t = String(t).trim(); if (/,/.test(t)) t = t.replace(/\.(?=\d{3}\b)/g, "").replace(",", "."); return parseFloat(t); };
+// lista de números: "7 8,5 6" · "7; 8,5; 6" · "7, 8.5, 6" · "7,8,6"
+function numList(t) {
+  t = t.trim();
+  let parts = /;/.test(t) ? t.split(/\s*;\s*/) : /,\s/.test(t) && !/\d,\d/.test(t) ? t.split(/,\s*/) : /\s/.test(t) ? t.split(/\s+/) : /,/.test(t) && !/\./.test(t) && (t.match(/,/g) || []).length >= 2 ? t.split(",") : t.split(/\s+/);
+  return parts.map(x => x.replace(/,$/, "")).filter(Boolean).map(numES).filter(x => isFinite(x));
+}
+const ROMAN = { M: 1000, D: 500, C: 100, L: 50, X: 10, V: 5, I: 1 };
+function toRoman(n) { let r = ""; for (const [s, v] of [["M", 1000], ["CM", 900], ["D", 500], ["CD", 400], ["C", 100], ["XC", 90], ["L", 50], ["XL", 40], ["X", 10], ["IX", 9], ["V", 5], ["IV", 4], ["I", 1]]) while (n >= v) { r += s; n -= v; } return r; }
+function fromRoman(r) { let n = 0; for (let i = 0; i < r.length; i++) { const a = ROMAN[r[i]], b = ROMAN[r[i + 1]] || 0; if (!a) return 0; n += a < b ? -a : a; } return n; }
+
 /* =========================================================
    Lista de respuestas. test() devuelve datos si la búsqueda encaja; run() pinta la tarjeta.
    ========================================================= */
@@ -297,6 +310,112 @@ const ANSWERS = [
     $("#cx", el).oninput = upd; $("#cc", el).onclick = () => copyText($("#cr", el).textContent.replace("= ", ""));
   } },
 
+  /* ---------- herramientas de estudio y del día a día (sin conexión) ---------- */
+  { id: "roman", test: q => {
+    const s = q.trim().replace(/[¿?]/g, ""); let m;
+    if ((m = s.match(/^(\d{1,4})\s+(?:en|a)\s+(?:n[uú]meros?\s+)?romanos?$|^(?:romano|n[uú]mero romano)\s+(?:de\s+)?(\d{1,4})$/i))) { const n = +(m[1] || m[2]); return n > 0 && n < 4000 ? { n } : null; }
+    if ((m = s.match(/^([MDCLXVI]{3,15}|[mdclxvi]{2,15}\s+(?:en|a)\s+(?:n[uú]meros?|ar[aá]bigos?|decimal))$/))) { const r = m[1].split(/\s/)[0].toUpperCase(); const n = fromRoman(r); return n && toRoman(n) === r ? { n, r } : null; }
+    if ((m = s.match(/^([MDCLXVI]{1,15})\s+(?:en|a)\s+(?:n[uú]meros?|ar[aá]bigos?|decimal)$/i))) { const r = m[1].toUpperCase(), n = fromRoman(r); return n && toRoman(n) === r ? { n, r } : null; }
+    return null;
+  }, run: (m, el) => {
+    const r = toRoman(m.n);
+    el.innerHTML = card("números romanos", `<div class="big">${m.r ? m.n : r}</div><div class="sm">${m.r ? `${esc(m.r)} = ${m.n}` : `${m.n} = ${r}`} · ${r.split("").map(c => `${c} ${ROMAN[c]}`).join(" · ")}</div>`);
+  } },
+  { id: "base", test: q => {
+    const s = q.trim().toLowerCase(); let m;
+    const BN = { binario: 2, bin: 2, octal: 8, decimal: 10, hexadecimal: 16, hex: 16 };
+    if ((m = s.match(/^(0x[0-9a-f]+|0b[01]+|0o[0-7]+|-?\d+)\s+(?:en|a)\s+(binario|bin|octal|decimal|hexadecimal|hex|base\s*\d{1,2})$/))) {
+      const t = m[1], from = /^0x/.test(t) ? 16 : /^0b/.test(t) ? 2 : /^0o/.test(t) ? 8 : 10, to = BN[m[2]] || +m[2].replace(/\D/g, "");
+      const v = parseInt(t.replace(/^0[xbo]/, ""), from); return isFinite(v) && to >= 2 && to <= 36 ? { v, to } : null;
+    }
+    if ((m = s.match(/^([0-9a-f]+)\s+(?:en\s+|de\s+)?(binario|bin|octal|hexadecimal|hex)\s+(?:a|en)\s+(binario|bin|octal|decimal|hexadecimal|hex)$/))) {
+      const from = BN[m[2]], v = parseInt(m[1], from); if (!isFinite(v) || v.toString(from) !== m[1].replace(/^0+(?=.)/, "")) return null; return { v, to: BN[m[3]] };
+    }
+    return null;
+  }, run: (m, el) => {
+    const v = m.v, name = { 2: "binario", 8: "octal", 10: "decimal", 16: "hexadecimal" };
+    const out = v.toString(m.to).toUpperCase(), grp = x => x.replace(/\B(?=(\w{4})+(?!\w))/g, " ");
+    el.innerHTML = card("cambio de base", `<div class="big" style="font-size:30px;word-break:break-all">${esc(m.to === 2 ? grp(out) : out)}<small> ${name[m.to] || "base " + m.to}</small></div>
+      <div class="kv kv2" style="margin-top:12px"><span>decimal</span><span>${v}</span><span>binario</span><span>${grp(v.toString(2))}</span><span>octal</span><span>${v.toString(8)}</span><span>hexadecimal</span><span>${v.toString(16).toUpperCase()}</span></div>`);
+  } },
+  { id: "pct", test: q => {
+    const s = q.trim().toLowerCase().replace(/[¿?]/g, ""), N = "(-?[\\d.,]+)"; let m;
+    if ((m = s.match(new RegExp(`^qu[eé] (?:porcentaje|tanto por ciento|%) (?:es|representa|supone) ${N} (?:de|sobre) ${N}$`))) || (m = s.match(new RegExp(`^${N} (?:es|representa) qu[eé] (?:porcentaje|%) de ${N}$`)))) return { k: "of", a: numES(m[1]), b: numES(m[2]) };
+    if ((m = s.match(new RegExp(`^(?:aumento|subida|bajada|variaci[oó]n|cambio|diferencia)(?: porcentual)?(?: de)? ${N} a ${N}$`))) || (m = s.match(new RegExp(`^de ${N} a ${N} (?:en )?(?:porcentaje|%|qu[eé] porcentaje)$`)))) return { k: "chg", a: numES(m[1]), b: numES(m[2]) };
+    if ((m = s.match(new RegExp(`^${N} (?:con|menos) (?:un |el )?${N} ?% (?:de )?descuento$`))) || (m = s.match(new RegExp(`^descuento (?:del? )?${N} ?% (?:a|de|sobre) ${N}$`)))) { const x = /^descuento/.test(s) ? { p: numES(m[1]), a: numES(m[2]) } : { a: numES(m[1]), p: numES(m[2]) }; return { k: "off", ...x }; }
+    return null;
+  }, run: (m, el) => {
+    const f2 = v => fmt(Math.round(v * 100) / 100);
+    if (m.k === "of") el.innerHTML = card("porcentaje", `<div class="big">${f2(m.a / m.b * 100)} %</div><div class="sm">${fmt(m.a)} es el ${f2(m.a / m.b * 100)} % de ${fmt(m.b)} · (${fmt(m.a)} ÷ ${fmt(m.b)}) × 100</div>`);
+    if (m.k === "chg") { const p = (m.b - m.a) / Math.abs(m.a) * 100; el.innerHTML = card("variación porcentual", `<div class="big">${p >= 0 ? "+" : "−"}${f2(Math.abs(p))} %</div><div class="sm">de ${fmt(m.a)} a ${fmt(m.b)}: ${p >= 0 ? "sube" : "baja"} ${fmt(Math.abs(m.b - m.a))} · ((${fmt(m.b)} − ${fmt(m.a)}) ÷ ${fmt(Math.abs(m.a))}) × 100</div>`); }
+    if (m.k === "off") el.innerHTML = card("descuento", `<div class="big">${f2(m.a * (1 - m.p / 100))}</div><div class="sm">${fmt(m.a)} con un ${fmt(m.p)} % de descuento · te ahorras ${f2(m.a * m.p / 100)}</div>`);
+  } },
+  { id: "iva", test: q => {
+    const s = q.trim().toLowerCase().replace(/[¿?€]/g, "").replace(/\s+euros?\b/, ""); let m, rate = 21;
+    if (/superreducido/.test(s)) rate = 4; else if (/reducido/.test(s)) rate = 10;
+    const r = s.match(/(\d{1,2}(?:[.,]\d+)?)\s?%/); if (r) rate = numES(r[1]);
+    const t = s.replace(/\s*(?:al\s+)?\d{1,2}(?:[.,]\d+)?\s?%\s*/, " ").replace(/\b(super)?reducido\b/, "").replace(/\s+/g, " ").trim();
+    if ((m = t.match(/^([\d.,]+)\s*(?:\+|con|más|mas)\s*(?:el\s+)?iva(?:\s+incluido)?$/)) || (m = t.match(/^(?:a[ñn]adir|sumar|calcular)?\s*iva (?:de|a)\s+([\d.,]+)$/))) return { k: "add", v: numES(m[1]), rate };
+    if ((m = t.match(/^([\d.,]+)\s*(?:sin|-|menos)\s*(?:el\s+)?iva$/)) || (m = t.match(/^(?:quitar|restar|desglosar)\s+(?:el\s+)?iva (?:de|a)\s+([\d.,]+)$/)) || (m = t.match(/^base imponible (?:de\s+)?([\d.,]+)$/))) return { k: "sub", v: numES(m[1]), rate };
+    return null;
+  }, run: (m, el) => {
+    const r2 = v => Math.round(v * 100) / 100, e = v => r2(v).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
+    const base = m.k === "add" ? m.v : m.v / (1 + m.rate / 100), cuota = base * m.rate / 100, total = base + cuota;
+    el.innerHTML = card(`IVA ${fmt(m.rate)} %`, `<div class="big">${m.k === "add" ? e(total) : e(base)}<small> ${m.k === "add" ? "con IVA" : "sin IVA"}</small></div>
+      <div class="kv kv2" style="margin-top:12px"><span>base imponible</span><span>${e(base)}</span><span>IVA (${fmt(m.rate)} %)</span><span>${e(cuota)}</span><span>total</span><span>${e(total)}</span></div><div class="sm">Tipos en España: general 21 %, reducido 10 %, superreducido 4 %</div>`);
+  } },
+  { id: "dni", test: q => {
+    const m = q.trim().replace(/[\s.-]/g, "").match(/^(?:letra(?:del)?(?:dni|nif|nie)|(?:dni|nif|nie)letra|(?:dni|nif|nie))([xyz]?\d{7,8})([a-z])?$/i);
+    return m ? { num: m[1].toUpperCase(), given: (m[2] || "").toUpperCase() } : null;
+  }, run: (m, el) => {
+    const L = "TRWAGMYFPDXBNJZSQVHLCKE", n = +m.num.replace(/^X/, "0").replace(/^Y/, "1").replace(/^Z/, "2"), letter = L[n % 23];
+    el.innerHTML = card("letra del DNI / NIE", `<div class="big">${esc(m.num)}<b style="color:var(--acc)">${letter}</b></div><div class="sm">${m.given ? (m.given === letter ? "La letra es correcta." : `La letra ${esc(m.given)} no es correcta: debería ser ${letter}.`) + " · " : ""}Se calcula como el resto de dividir el número entre 23 (${n} mod 23 = ${n % 23} → ${letter})</div>`);
+  } },
+  { id: "stats", test: q => {
+    const s = q.trim().replace(/[¿?]/g, ""); let m;
+    if ((m = s.match(/^(media(?: aritm[eé]tica)?|promedio|nota media|mediana|moda|desviaci[oó]n(?: t[ií]pica| est[aá]ndar)?|varianza|estad[ií]sticas?|average|mean|median)\s+(?:de\s+)?(?:las notas\s+|los n[uú]meros\s+)?(-?[\d.,;\s]+?)$/i))) {
+      const xs = numList(m[2]); return xs.length >= 2 ? { xs, what: m[1].toLowerCase() } : null;
+    }
+    return null;
+  }, run: (m, el) => {
+    const xs = m.xs, n = xs.length, sum = xs.reduce((a, b) => a + b, 0), mean = sum / n, srt = [...xs].sort((a, b) => a - b);
+    const med = n % 2 ? srt[(n - 1) / 2] : (srt[n / 2 - 1] + srt[n / 2]) / 2;
+    const cnt = new Map(); xs.forEach(x => cnt.set(x, (cnt.get(x) || 0) + 1)); const top = Math.max(...cnt.values()); const moda = top > 1 ? [...cnt].filter(([, c]) => c === top).map(([v]) => fmt(v)).join(", ") : "—";
+    const vp = xs.reduce((a, x) => a + (x - mean) ** 2, 0) / n, vs = n > 1 ? vp * n / (n - 1) : 0, r3 = v => fmt(Math.round(v * 1000) / 1000);
+    const main = /mediana|median/.test(m.what) ? ["mediana", med] : /moda/.test(m.what) ? ["moda", moda] : /desv/.test(m.what) ? ["desviación típica", Math.sqrt(vp)] : /varianza/.test(m.what) ? ["varianza", vp] : ["media", mean];
+    el.innerHTML = card(`estadística · ${n} datos`, `<div class="big">${typeof main[1] === "number" ? r3(main[1]) : esc(main[1])}<small> ${main[0]}</small></div>
+      <div class="kv kv2" style="margin-top:12px"><span>media</span><span>${r3(mean)}</span><span>mediana</span><span>${r3(med)}</span><span>moda</span><span>${moda}</span><span>mínimo · máximo</span><span>${fmt(srt[0])} · ${fmt(srt[n - 1])}</span><span>suma</span><span>${r3(sum)}</span><span>desviación típica</span><span>${r3(Math.sqrt(vp))} (muestral ${r3(Math.sqrt(vs))})</span><span>varianza</span><span>${r3(vp)} (muestral ${r3(vs)})</span></div>
+      <div class="sm">Datos ordenados: ${srt.map(v => fmt(v)).join(" · ")}</div>`);
+  } },
+  { id: "gcd", test: q => {
+    const s = q.trim().toLowerCase().replace(/[¿?]/g, "").replace(/\./g, ""); let m;
+    if ((m = s.match(/^(mcd|mcm|m[aá]ximo com[uú]n divisor|m[ií]nimo com[uú]n m[uú]ltiplo|gcd|lcm)\s+(?:de\s+)?(\d+(?:\s*(?:,|y|e|and)\s*\d+)+)$/))) { const xs = m[2].split(/\s*(?:,|y|e|and)\s*/).map(Number).filter(x => x > 0 && x < 1e12); return xs.length >= 2 ? { k: "gcd", xs } : null; }
+    if ((m = s.match(/^(?:factorizar|factoriza|factores primos de|descomposici[oó]n(?: en factores primos)? de|descomponer)\s+(\d{1,13})$/))) return { k: "fac", n: +m[1] };
+    if ((m = s.match(/^(?:es\s+)?(\d{1,13})\s+(?:es\s+)?(?:un\s+)?(?:n[uú]mero\s+)?primo$|^es primo (?:el\s+)?(\d{1,13})$/))) return { k: "fac", n: +(m[1] || m[2]), prime: true };
+    return null;
+  }, run: (m, el) => {
+    const g = (a, b) => b ? g(b, a % b) : a, fac = n => { const f = []; for (let d = 2; d * d <= n; d++) while (n % d === 0) { f.push(d); n /= d; } if (n > 1) f.push(n); return f; };
+    const pretty = n => { if (n < 2) return String(n); const c = new Map(); fac(n).forEach(p => c.set(p, (c.get(p) || 0) + 1)); return [...c].map(([p, e]) => e > 1 ? `${p}<sup>${e}</sup>` : p).join(" · "); };
+    if (m.k === "gcd") {
+      const d = m.xs.reduce(g), l = m.xs.reduce((a, b) => a / g(a, b) * b);
+      el.innerHTML = card("mcd y mcm", `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:16px"><div><div class="sm" style="margin:0 0 4px">máximo común divisor</div><div class="big">${fmt(d)}</div></div><div><div class="sm" style="margin:0 0 4px">mínimo común múltiplo</div><div class="big">${fmt(l)}</div></div></div>
+        <div class="kv kv2" style="margin-top:12px">${m.xs.map(x => `<span>${fmt(x)}</span><span>${pretty(x)}</span>`).join("")}</div>`);
+    } else {
+      const f = fac(m.n), prime = m.n > 1 && f.length === 1;
+      el.innerHTML = card(m.prime ? "¿es primo?" : "factores primos", `<div class="big">${m.prime ? (prime ? "Sí" : "No") : pretty(m.n)}</div><div class="sm">${fmt(m.n)} ${prime ? "es un número primo" : m.n < 2 ? "no es primo" : "= " + pretty(m.n) + (m.prime ? " · no es primo" : "")}</div>`);
+    }
+  } },
+  { id: "rule3", test: q => {
+    const s = q.trim().toLowerCase().replace(/[¿?]/g, "");
+    if (!/^regla de tres|^si\s+[\d.,]+\s/.test(s)) return null;
+    const nums = (s.match(/-?\d+(?:[.,]\d+)?/g) || []).map(numES);
+    if (nums.length !== 3 || /^si/.test(s) && !/(son|es|cuesta|cuestan|vale|valen|equivale|hacen|tardan?|recorre|pesa|pesan|gana|ganan|consume|consumen|=)/.test(s)) return null;
+    return { a: nums[0], b: nums[1], c: nums[2], inv: /invers/.test(s) };
+  }, run: (m, el) => {
+    const x = m.inv ? m.a * m.b / m.c : m.b * m.c / m.a, r = v => fmt(Math.round(v * 10000) / 10000);
+    el.innerHTML = card(`regla de tres ${m.inv ? "inversa" : "directa"}`, `<div class="big">x = ${r(x)}</div><div class="kv kv2" style="margin-top:12px"><span>${fmt(m.a)}</span><span>→ ${fmt(m.b)}</span><span>${fmt(m.c)}</span><span>→ x</span></div>
+      <div class="sm">${m.inv ? `x = (${fmt(m.a)} × ${fmt(m.b)}) ÷ ${fmt(m.c)}` : `x = (${fmt(m.b)} × ${fmt(m.c)}) ÷ ${fmt(m.a)}`}${m.inv ? "" : " · si es inversa, escribe «regla de tres inversa»"}</div>`);
+  } },
   { id: "units", test: q => {
     const m = q.trim().match(unitRe); if (!m) return null;
     const a = unitKey(m[2]), b = unitKey(m[3]); if (!a || !b || a.dim !== b.dim) return null;
