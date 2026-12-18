@@ -703,6 +703,50 @@ const ANSWERS = [
     };
     el.oninput = calc; calc();
   } },
+  { id: "money", test: q => {
+    const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
+    if (/^(calculadora de )?(inter[eé]s compuesto|compound interest( calculator)?)$/.test(t)) return { k: "ci" };
+    if (/^(calculadora de |simulador de )?(hipoteca|pr[eé]stamo|cuota (de la )?(hipoteca|pr[eé]stamo)|mortgage( calculator)?|loan( calculator)?)$/.test(t)) return { k: "loan" };
+    const m = t.match(/^(?:hipoteca|pr[eé]stamo|cuota(?: de)?(?: (?:la )?(?:hipoteca|pr[eé]stamo))?)\s+(?:de\s+)?([\d.,]+)\s*(?:€|euros?)?\s+(?:al|a un)\s+([\d.,]+)\s*%\s+(?:a|en|durante)\s+(\d+)\s*(años|meses)$/);
+    if (m) { const n = s => +s.replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", "."); return { k: "loan", P: n(m[1]), r: n(m[2]), y: m[4] === "meses" ? +m[3] / 12 : +m[3] }; }
+    return null;
+  }, run: (m, el) => {
+    const eur = x => (Math.round(x * 100) / 100).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
+    const inp = (k, lbl, unit, val) => `<label><b style="font-size:13px">${lbl}</b><input data-k="${k}" inputmode="decimal" value="${val}" spellcheck="false"><i>${unit}</i></label>`;
+    const v = k => { const s = $(`[data-k=${k}]`, el).value.trim().replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", "."); return s === "" || !isFinite(+s) ? null : +s; };
+    if (m.k === "ci") {
+      el.innerHTML = card("dinero · interés compuesto", `<div class="sv" style="grid-template-columns:repeat(4,1fr)">${inp("P", "Capital inicial", "€", "1000")}${inp("A", "Aportación al mes", "€", "100")}${inp("r", "Interés al año", "%", "7")}${inp("y", "Años", "años", "20")}</div>
+        <div class="mo"></div><canvas style="width:100%;height:150px;display:block;margin-top:10px"></canvas><div class="sm" style="display:flex;gap:14px;margin:6px 0 0"><span><i style="display:inline-block;width:9px;height:9px;background:#3a3a42;border-radius:2px;margin-right:5px"></i>lo que pones</span><span><i style="display:inline-block;width:9px;height:9px;background:#c9bfa6;border-radius:2px;margin-right:5px"></i>intereses</span></div>`);
+      const calc = () => {
+        const P = v("P") || 0, A = v("A") || 0, r = (v("r") || 0) / 100, y = Math.min(Math.round(v("y") || 0), 80), o = $(".mo", el);
+        if (!y) { o.innerHTML = `<div class="sm">Indica los años.</div>`; return; }
+        const i = Math.pow(1 + r, 1 / 12) - 1, rows = []; let bal = P, put = P;
+        for (let yy = 1; yy <= y; yy++) { for (let mm = 0; mm < 12; mm++) { bal = bal * (1 + i) + A; put += A; } rows.push({ bal, put }); }
+        const last = rows[rows.length - 1], gain = last.bal - last.put;
+        o.innerHTML = `<div class="wbig" style="margin-top:12px"><span>dentro de ${y} ${y === 1 ? "año" : "años"}</span><b>${eur(last.bal)}</b></div>
+          <div class="sm" style="margin:4px 0 0">has puesto <b style="color:var(--txt);font-weight:500">${eur(last.put)}</b> · intereses <b style="color:var(--acc);font-weight:500">${eur(gain)}</b>${r > 0 ? ` · al ${fmt(r * 100)} % el dinero se duplica en unos ${fmt(Math.round(72 / (r * 100) * 10) / 10)} años (regla del 72)` : ""}</div>`;
+        const cv = $("canvas", el), dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext("2d"); g.scale(dpr, dpr);
+        const max = last.bal || 1, bw = Math.max(2, (W - 8) / y - 3);
+        rows.forEach((row, k) => { const x = 4 + k * (W - 8) / y, hb = (row.bal / max) * (H - 18), hp = (row.put / max) * (H - 18); g.fillStyle = "#c9bfa6"; g.fillRect(x, H - 14 - hb, bw, hb - hp); g.fillStyle = "#3a3a42"; g.fillRect(x, H - 14 - hp, bw, hp); });
+        g.fillStyle = "#62626a"; g.font = "10px IBM Plex Mono, Consolas, monospace"; g.fillText("año 1", 4, H - 2); const lt = "año " + y; g.fillText(lt, W - 4 - g.measureText(lt).width, H - 2);
+      };
+      el.oninput = calc; calc(); addEventListener("resize", calc);
+      return;
+    }
+    el.innerHTML = card("dinero · cuota de préstamo o hipoteca", `<div class="sv" style="grid-template-columns:repeat(3,1fr)">${inp("P", "Importe", "€", m.P != null ? String(m.P).replace(".", ",") : "150000")}${inp("r", "Interés al año (TIN)", "%", m.r != null ? String(m.r).replace(".", ",") : "3")}${inp("y", "Plazo", "años", m.y != null ? String(Math.round(m.y * 100) / 100).replace(".", ",") : "25")}</div><div class="mo cas"></div><div class="mt"></div>`);
+    const calc = () => {
+      const P = v("P"), r = (v("r") || 0) / 100, y = v("y"), o = $(".mo", el);
+      if (!P || !y) { o.innerHTML = `<div class="sm">Escribe el importe y el plazo.</div>`; $(".mt", el).innerHTML = ""; return; }
+      const n = Math.round(y * 12), i = r / 12, cuota = i ? P * i / (1 - Math.pow(1 + i, -n)) : P / n, total = cuota * n;
+      const line = (l, x, big) => `<div class="cl${big ? " cbig" : ""}"><span>${l}</span><b>${x}</b></div>`;
+      o.innerHTML = line("interés mensual <i>i</i> =", `${fmt(r * 100)} % / 12 = ${fmt(Math.round(i * 1e6) / 1e4)} %`) + line("cuota =", `${CAS.frac("<i>P</i> · <i>i</i>", "1 − (1 + <i>i</i>)<sup>−" + n + "</sup>")} = <b style="font-size:1.25em">${eur(cuota)}</b> al mes`, true)
+        + line("en total pagas", eur(total)) + line("de intereses", `<span style="color:var(--acc)">${eur(total - P)}</span>`);
+      let bal = P, html = `<table><tr><th>año</th><th>intereses</th><th>amortizado</th><th>queda</th></tr>`;
+      for (let yy = 1; yy <= Math.ceil(n / 12); yy++) { let int = 0, am = 0; for (let k = 0; k < 12 && bal > 0.005; k++) { const it = bal * i, a2 = Math.min(cuota - it, bal); int += it; am += a2; bal -= a2; } html += `<tr><td>${yy}</td><td>${eur(int)}</td><td>${eur(am)}</td><td>${eur(Math.max(0, bal))}</td></tr>`; }
+      $(".mt", el).innerHTML = `<details style="margin-top:10px"><summary class="sm" style="cursor:pointer">cuadro de amortización por años</summary><div class="irt" style="margin-top:8px">${html}</table></div></details>`;
+    };
+    el.oninput = calc; calc();
+  } },
   { id: "calculus", test: q => {
     const t = q.trim().replace(/[¿?]/g, "").replace(/\s+/g, " ");
     const clean = e => e.replace(/^(?:la\s+(?:curva|función)\s+)?(?:y|f\s*\(\s*x\s*\))\s*=\s*/i, "").replace(/\s*d\s*x$/i, "").trim();
