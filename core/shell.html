@@ -980,7 +980,7 @@ $("#tabs").addEventListener("wheel", e => { $("#tabs").scrollLeft += e.deltaY; }
 
 function mainMenu(x, y) {
   popMenu([
-    ["Nueva pestaña", "Ctrl T", () => run("new-tab")], ["Nueva pestaña de incógnito", "Ctrl Mayús N", () => run("incognito")], ["Reabrir pestaña cerrada", "Ctrl Mayús T", () => run("reopen")],
+    ["Nueva pestaña", "Ctrl T", () => run("new-tab")], ["Nueva pestaña de incógnito", "Ctrl Mayús N", () => run("incognito")], ["Reabrir pestaña cerrada", "Ctrl Mayús T", () => run("reopen")], ["Abrir archivo…", "Ctrl O", () => run("open-file")],
     null,
     ["Historial", "Ctrl H", () => run("history")], ["Marcadores", "Ctrl Mayús O", () => run("bookmarks")], ["Subrayados", "", () => run("marks")], ["Webs que sigo", "", () => run("following")], ["Páginas vigiladas", "", () => run("watches")], ["Descargas", "Ctrl J", () => run("downloads")],
     null,
@@ -1009,7 +1009,7 @@ const CMDS = [
   ["Modo lectura", "reader", "F9"], ["Leer la página en voz alta", "read-aloud", ""], ["Traducir página al español", "translate", ""], ["Captura de lo visible", "capture", ""], ["Imprimir", "print", "Ctrl P"], ["Guardar página como PDF", "pdf", ""], ["Vista dividida", "split", ""], ["Pantalla completa", "fullscreen", "F11"],
   ["Buscar en la página", "find", "Ctrl F"], ["Silenciar / activar sonido de la pestaña", "mute", ""], ["Fijar / desfijar pestaña", "pin", ""], ["Duplicar pestaña", "duplicate", ""],
   ["Ver copia archivada (archive.org)", "archive", ""], ["Copiar cita de la página (APA)", "cite", ""], ["Modo foco: 25 minutos", "focus-25", ""], ["Modo foco: 50 minutos", "focus-50", ""], ["Terminar el modo foco", "focus-stop", ""], ["Copiar dirección de la página", "copy-url", ""], ["Ver código fuente", "source", ""], ["Herramientas de desarrollo", "devtools", "F12"],
-  ["Guardar la miniatura de este vídeo de YouTube", "yt-thumb", ""], ["Seguir esta web (sus novedades en el inicio)", "follow", ""], ["Webs que sigo", "following", ""], ["Panel lateral: mostrar / ocultar", "panel", "Ctrl Mayús E"], ["Notas", "notes", ""], ["Fijar esta web en el panel lateral", "panel-add", ""], ["Vídeo más rápido", "rate-up", "Ctrl Mayús ."], ["Vídeo más lento", "rate-down", "Ctrl Mayús ,"], ["Vídeo a velocidad normal", "rate-reset", ""],
+  ["Guardar la miniatura de este vídeo de YouTube", "yt-thumb", ""], ["Abrir un archivo del ordenador (PDF, imagen…)", "open-file", "Ctrl O"], ["Seguir esta web (sus novedades en el inicio)", "follow", ""], ["Webs que sigo", "following", ""], ["Panel lateral: mostrar / ocultar", "panel", "Ctrl Mayús E"], ["Notas", "notes", ""], ["Fijar esta web en el panel lateral", "panel-add", ""], ["Vídeo más rápido", "rate-up", "Ctrl Mayús ."], ["Vídeo más lento", "rate-down", "Ctrl Mayús ,"], ["Vídeo a velocidad normal", "rate-reset", ""],
   ["Acercar", "zoom-in", "Ctrl +"], ["Alejar", "zoom-out", "Ctrl −"], ["Restablecer zoom", "zoom-reset", "Ctrl 0"],
   ["Bloqueador de anuncios: activar / desactivar", "toggle-adblock", ""], ["Webs en modo oscuro: activar / desactivar", "toggle-dark", ""],
   ["Borrar historial", "clear-history", ""], ["Borrar cookies e inicios de sesión", "clear", ""], ["Buscar actualizaciones de Limbo", "updates", ""], ["Acerca de Limbo", "about", ""],
@@ -1246,6 +1246,7 @@ async function runCmd(c, arg) {
     }
     case "capture-text": run("capture-area", "text"); break;
     case "following": go("limbo://siguiendo"); break;
+    case "open-file": { const urls = await L.pickFile().catch(() => []); urls.forEach((u, i) => newTab(u, i === urls.length - 1)); break; }
     case "yt-thumb": { const id = ((t.url || "").match(/youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/)([\w-]{11})/) || [])[1]; if (!id) { toast("Abre primero un vídeo de YouTube"); break; } L.thumb(t.wcid, id); break; }
     case "panel": P.on = !P.on; paintPanel(); pSave(); if (P.on && P.cur === "notas") setTimeout(() => $("#notes").focus(), 50); break;
     case "notes": P.on = true; P.cur = "notas"; paintPanel(); pSave(); setTimeout(() => $("#notes").focus(), 50); break;

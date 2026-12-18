@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld("limbo", {
   ocrReady: () => ipcRenderer.invoke("limbo:ocr-ready"),
   panelWC: id => ipcRenderer.send("limbo:panel-wc", id),
   thumb: (wcid, id) => ipcRenderer.send("limbo:yt-thumb", wcid, id),
+  pickFile: () => ipcRenderer.invoke("limbo:pick-file"),
   openExternal: url => ipcRenderer.send("limbo:open-external", url),
   watchAdd: (url, title, every) => ipcRenderer.invoke("limbo:watch-add", url, title, every),
   usageTick: (host, secs) => ipcRenderer.send("limbo:usage-tick", host, secs),

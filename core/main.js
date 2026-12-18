@@ -259,6 +259,12 @@ ipcMain.handle("limbo:pw-probe", guard((_e, wcid) => new Promise(ok => { const w
 // Webs del panel lateral: su menú contextual no ofrece las acciones de la pestaña
 const PANEL = new Set();
 ipcMain.on("limbo:panel-wc", (e, id) => { if (isInternal(e)) PANEL.add(id); });
+// Abrir un archivo del ordenador (PDF, imagen, página guardada…) en una pestaña
+ipcMain.handle("limbo:pick-file", guard(async () => {
+  const { dialog } = require("electron");
+  const r = await dialog.showOpenDialog(win, { title: "Abrir archivo", properties: ["openFile", "multiSelections"], filters: [{ name: "Documentos, imágenes y páginas", extensions: ["pdf", "html", "htm", "txt", "md", "json", "xml", "svg", "png", "jpg", "jpeg", "gif", "webp", "avif", "mp4", "webm", "mp3", "ogg", "wav"] }, { name: "Todos los archivos", extensions: ["*"] }] });
+  return r.canceled ? [] : r.filePaths.slice(0, 20).map(p => pathToFileURL(p).href);
+}));
 ipcMain.on("limbo:yt-thumb", (e, wcid, id) => { if (!isInternal(e) || !/^[\w-]{11}$/.test(id)) return; const wc = require("electron").webContents.fromId(wcid); if (wc) saveThumb(wc, id); });
 
 // «142 palabras · 803 caracteres» de lo seleccionado (para redacciones con límite de palabras)
@@ -501,6 +507,7 @@ function shortcut(input) {
   if (k === "f11") return "fullscreen";
   if (k === "f9") return "reader";
   if (c && k === "p") return "print";
+  if (c && !input.shift && k === "o") return "open-file";
   if (k === "f12") return "devtools";
   if (k === "escape") return "escape";
   if (c && /^[1-9]$/.test(k)) return "tab-" + k;
