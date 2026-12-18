@@ -2803,7 +2803,7 @@ const ANSWERS = [
     const draw = () => {
       const ms = m.date - Date.now(), days = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), mi = Math.floor(ms % 36e5 / 6e4), s = Math.floor(ms % 6e4 / 1e3);
       el.innerHTML = card("cuenta atrás · " + esc(m.date.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long", year: "numeric" })),
-        ms < 0 ? `<div class="big">Hace ${Math.abs(Math.ceil(ms / 864e5))} días</div>` : `<div class="big">${days} <small>días</small> ${h} <small>h</small> ${mi} <small>min</small> ${s} <small>s</small></div><div class="sm">${Math.ceil(ms / 864e5)} días naturales · ${Math.ceil(ms / 6048e5)} semanas</div>`);
+        ms < 0 ? `<div class="big">Hace ${Math.abs(Math.ceil(ms / 864e5))} días</div>` : `<div class="big">${days} <small>días</small> ${h} <small>h</small> ${mi} <small>min</small> ${s} <small>s</small></div><div class="sm">${Math.ceil(ms / 864e5)} días naturales · ${Math.ceil(ms / 6048e5)} ${Math.ceil(ms / 6048e5) === 1 ? "semana" : "semanas"}</div>`);
     };
     draw(); const iv = setInterval(() => { if (!document.body.contains(el)) return clearInterval(iv); draw(); }, 1000);
   } },
@@ -3158,7 +3158,18 @@ const ANSWERS = [
   } },
 
   { id: "dates", test: q => {
-    const s = q.trim().replace(/[¿?]/g, "");
+    const MS = { enero: 1, febrero: 2, marzo: 3, abril: 4, mayo: 5, junio: 6, julio: 7, agosto: 8, septiembre: 9, setiembre: 9, octubre: 10, noviembre: 11, diciembre: 12 };
+    const NOW = new Date();
+    const s = q.trim().replace(/[¿?]/g, "").replace(/\b(\d{1,2})\s+de\s+(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)(?:\s+(?:de|del)\s+(\d{3,4}))?\b/gi, (a, d, mo, y) => `${d}/${MS[mo.toLowerCase()]}/${y || NOW.getFullYear()}`)
+      .replace(/\b(?:el\s+)?d[ií]a\s+de\s+hoy\b|\bhoy\b/gi, `${NOW.getDate()}/${NOW.getMonth() + 1}/${NOW.getFullYear()}`).replace(/\s+/g, " ");
+    const t0 = norm(s);
+    if (/^(semana del ano|en que semana estamos|numero de semana|que semana es|semana actual|week number|what week is it)$/.test(t0)) return { k: "week" };
+    let w = s.match(/^(?:edad(?:\s+si\s+(?:naci|nac[ií])\s+el)?|cu[aá]ntos\s+a[nñ]os\s+tengo\s+si\s+nac[ií]\s+el|si\s+nac[ií]\s+el|nac[ií]\s+el)\s+(\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{4})(?:\s+cu[aá]ntos\s+a[nñ]os\s+tengo)?$/i);
+    if (w) { const d = parseDMY(w[1]); return d ? { k: "age", d } : null; }
+    w = s.match(/^(\d+)\s+(d[ií]as?|semanas?)\s+(despu[eé]s|antes)\s+de(?:l)?\s+(?:el\s+)?(\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4})$/i) || s.match(/^(\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4})\s*([+\-]|m[aá]s|menos)\s*(\d+)\s+(d[ií]as?|semanas?)$/i);
+    if (w) { let n, u, d; if (/^\d+$/.test(w[1])) { n = +w[1] * (/^antes/i.test(w[3]) ? -1 : 1); u = w[2]; d = parseDMY(w[4]); } else { d = parseDMY(w[1]); n = +w[3] * (/^(-|menos)$/i.test(w[2]) ? -1 : 1); u = w[4]; } if (!d) return null; const r = new Date(d); r.setDate(r.getDate() + n * (/^semana/i.test(u) ? 7 : 1)); return { k: "shift", d: r, label: `${Math.abs(n)} ${/^d/i.test(u) ? (Math.abs(n) === 1 ? "día" : "días") : (Math.abs(n) === 1 ? "semana" : "semanas")} ${n < 0 ? "antes del" : "después del"} ${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}` }; }
+    w = s.match(/^(?:(?:cu[aá]ntas\s+)?horas|tiempo|minutos|duraci[oó]n)\s+(?:entre|de(?:sde)?(?:\s+las)?)\s+(\d{1,2})[:.h](\d{2})\s*(?:y|a|hasta)\s+(?:las\s+)?(\d{1,2})[:.h](\d{2})$/i) || s.match(/^(?:de\s+)?(\d{1,2})[:.](\d{2})\s+a\s+(\d{1,2})[:.](\d{2})\s+cu[aá]ntas\s+horas(?:\s+son)?$/i);
+    if (w) { const a = +w[1] * 60 + +w[2], c = +w[3] * 60 + +w[4]; if (w[1] > 23 || w[3] > 23 || w[2] > 59 || w[4] > 59) return null; return { k: "hours", a, c, A: `${w[1]}:${w[2]}`, C: `${w[3]}:${w[4]}` }; }
     let m = s.match(/^(?:qu[eé]\s+d[ií]a\s+(?:de\s+la\s+semana\s+)?(?:fue|ser[aá]|es|cae)(?:\s+el)?|d[ií]a\s+de\s+la\s+semana(?:\s+de(?:l)?)?)\s+(\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4})$/i);
     if (m) { const d = parseDMY(m[1]); return d ? { k: "weekday", d } : null; }
     m = s.match(/^(dentro de|en|hace)\s+(\d+)\s+(d[ií]as?|semanas?|meses|mes|a[nñ]os?)$/i);
@@ -3171,6 +3182,8 @@ const ANSWERS = [
   }, run: (m, el) => {
     if (m.k === "weekday") el.innerHTML = card("calendario", `<div class="big" style="font:600 30px var(--serif)">${esc(DIAS_L[m.d.getDay()])}</div><div class="sm">${esc(longDate(m.d))}${m.d.getFullYear() < 1583 ? " · en calendario gregoriano (antes de 1582 se usaba el juliano, que da otro día)" : ""}</div>`);
     if (m.k === "shift") el.innerHTML = card(esc(m.label), `<div class="big" style="font:600 30px var(--serif)">${esc(longDate(m.d))}</div>`);
+    if (m.k === "week") { const d = new Date(), t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())), dn = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - dn); const ys = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)), wk = Math.ceil(((t - ys) / 864e5 + 1) / 7); const mon = new Date(d); mon.setDate(d.getDate() - (d.getDay() || 7) + 1); const sun = new Date(mon); sun.setDate(mon.getDate() + 6); const doy = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(d.getFullYear(), 0, 1)) / 864e5) + 1, len = new Date(d.getFullYear(), 1, 29).getMonth() === 1 ? 366 : 365; el.innerHTML = card("calendario · semana", `<div class="big">semana ${wk}</div><div class="sm">del lunes ${mon.getDate()} ${mon.toLocaleDateString("es-ES", { month: "short" }).replace(".", "")} al domingo ${sun.getDate()} ${sun.toLocaleDateString("es-ES", { month: "short" }).replace(".", "")} · hoy es el día ${doy} de ${len} (${fmt(Math.round(doy / len * 1000) / 10)} % del año)</div>`); }
+    if (m.k === "hours") { let d = m.c - m.a, next = ""; if (d < 0) { d += 1440; next = " (al día siguiente)"; } el.innerHTML = card("entre dos horas", `<div class="big">${Math.floor(d / 60)} <small>h</small> ${d % 60 ? `${d % 60} <small>min</small>` : ""}</div><div class="sm">de ${esc(m.A)} a ${esc(m.C)}${next} · ${fmt(d)} minutos · ${fmt(Math.round(d / 60 * 100) / 100)} horas en decimal</div>`); }
     if (m.k === "diff") { const d = Math.round((m.b - m.a) / 864e5); el.innerHTML = card("entre dos fechas", `<div class="big">${fmt(Math.abs(d))} <small>días</small></div><div class="sm">${fmt(Math.abs(d) / 7, 4)} semanas · ${fmt(Math.abs(d) / 365.2425, 4)} años · del ${esc(longDate(d >= 0 ? m.a : m.b))} al ${esc(longDate(d >= 0 ? m.b : m.a))}</div>`); }
     if (m.k === "age") { const n = new Date(); let y = n.getFullYear() - m.d.getFullYear(); if (n < new Date(n.getFullYear(), m.d.getMonth(), m.d.getDate())) y--; const nb = nextDate(m.d.getMonth() + 1, m.d.getDate()); el.innerHTML = card("edad", `<div class="big">${y} <small>años</small></div><div class="sm">nacimiento: ${esc(longDate(m.d))} · próximo cumpleaños en ${Math.ceil((nb - n) / 864e5)} días (${esc(DIAS_L[nb.getDay()])})</div>`); }
   } },
