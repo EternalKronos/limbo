@@ -1873,6 +1873,48 @@ const ANSWERS = [
     H += hd("dominio") + line("", `Dom <i>f</i> = ${dom}`, true);
     el.innerHTML = card("análisis · dominio de una función", `<div class="cas">${H}</div>`);
   } },
+  { id: "rcolor", test: q => {
+    const t = norm(q.trim().replace(/[¿?]/g, "")), COL = ["negro", "marron", "rojo", "naranja", "amarillo", "verde", "azul", "violeta", "gris", "blanco"], EN = ["black", "brown", "red", "orange", "yellow", "green", "blue", "violet", "grey", "white"];
+    const word = w => { let i = COL.indexOf(w); if (i < 0) i = EN.indexOf(w); if (i < 0 && w === "morado") i = 7; if (i < 0 && w === "gray") i = 8; if (w === "dorado" || w === "oro" || w === "gold") return "gold"; if (w === "plateado" || w === "plata" || w === "silver") return "silver"; return i < 0 ? null : i; };
+    let m = t.match(/^(?:codigo de colores(?: de (?:la )?resistencia)?|colores(?: de (?:la |una )?resistencia)?|resistencia|resistor(?: color(?:s| code)?)?|color code)\s+(.+)$/);
+    if (m) {
+      const ws = m[1].split(/\s+/).filter(w => !/^(y|and|,)$/.test(w)), cs = ws.map(word);
+      if (cs.length >= 3 && cs.length <= 5 && cs.every(c => c !== null)) return { mode: "col", cs };
+      const rv = q.trim().toLowerCase().match(/([\d.,]+)\s*(k|m)?\s*(?:ohm(?:ios|s)?|ω)?\s*$/i), v = rv && /^(?:c[oó]digo de colores(?: de (?:la )?resistencia)?|colores(?: de (?:la |una )?resistencia)?|resistencia|resistor(?: color(?:s| code)?)?|color code)\s+[\d.,]+\s*(k|m)?\s*(ohm(ios|s)?|ω)?$/i.test(q.trim()) ? rv : null; if (v) { const n = +v[1].replace(",", ".") * (v[2] === "k" ? 1e3 : v[2] === "m" ? 1e6 : 1); if (n >= 1 && n < 1e10) return { mode: "val", n }; }
+    }
+    m = t.match(/^(?:que )?(?:resistencia|resistor)(?: necesito)? (?:para (?:un )?led|led)\s*(.*)$/) || t.match(/^led resistor\s*(.*)$/); if (m) { const nums = (m[1].match(/[\d.,]+\s*(?:v|ma|a)\b/gi) || []); return { mode: "led", nums }; }
+    m = t.match(/^([\d.,]+)\s*(k|m)?\s*(?:ohm(?:ios|s)?|Ω)\s+(?:colores|color code|en colores|codigo de colores)$/i); if (m) { const n = +m[1].replace(",", ".") * (m[2] === "k" ? 1e3 : m[2] === "m" ? 1e6 : 1); return { mode: "val", n }; }
+    return null;
+  }, run: (m, el) => {
+    const COL = ["negro", "marrón", "rojo", "naranja", "amarillo", "verde", "azul", "violeta", "gris", "blanco"], HEX = ["#111", "#6b3d1e", "#c0392b", "#e67e22", "#f1c40f", "#27ae60", "#2e6fd6", "#8e44ad", "#8a8a8a", "#f2f2f2"];
+    const ohm = v => v >= 1e6 ? fmt(v / 1e6) + " MΩ" : v >= 1e3 ? fmt(v / 1e3) + " kΩ" : fmt(v) + " Ω";
+    const band = (c, lbl) => `<div class="rb"><i style="background:${c === "gold" ? "#c9a640" : c === "silver" ? "#b8b8b8" : HEX[c]}"></i><span>${lbl}</span></div>`;
+    const E12 = [1, 1.2, 1.5, 1.8, 2.2, 2.7, 3.3, 3.9, 4.7, 5.6, 6.8, 8.2];
+    const toBands = n => { const e = Math.floor(Math.log10(n)) - 1, d = Math.round(n / 10 ** e); const dd = d >= 100 ? [Math.floor(d / 100), Math.floor(d / 10) % 10, e + 1] : [Math.floor(d / 10), d % 10, e]; return dd; };
+    let H = "";
+    if (m.mode === "col") {
+      const cs = m.cs, nd = cs.length === 5 ? 3 : 2, dig = cs.slice(0, nd), mult = cs[nd], tol = cs[nd + 1];
+      if (dig.some(c => typeof c !== "number") || mult === undefined) { el.innerHTML = card("electrónica · código de colores", `<div class="sm">Las primeras bandas tienen que ser colores de cifra (negro a blanco).</div>`); return; }
+      const mv = mult === "gold" ? 0.1 : mult === "silver" ? 0.01 : 10 ** mult, val = +dig.join("") * mv, tv = tol === undefined ? "±20 %" : { 1: "±1 %", 2: "±2 %", 5: "±0,5 %", 6: "±0,25 %", 7: "±0,1 %", gold: "±5 %", silver: "±10 %" }[tol] || "";
+      H = `<div class="rbs">${cs.map((c, i) => band(c, i < nd ? "cifra " + (i + 1) : i === nd ? "multiplicador" : "tolerancia")).join("")}</div>` + `<div class="cas"><div class="cl"><span></span><b>${dig.join("")} × ${mult === "gold" ? "0,1" : mult === "silver" ? "0,01" : fmt(10 ** mult)} = </b></div><div class="cl cbig"><span></span><b>${ohm(val)} ${tv}</b></div></div>`;
+    } else if (m.mode === "val") {
+      const [a, b2, e] = toBands(m.n); const ok = e >= -2 && e <= 9;
+      H = ok ? `<div class="rbs">${band(a, "cifra 1 · " + COL[a])}${band(b2, "cifra 2 · " + COL[b2])}${band(e < 0 ? (e === -1 ? "gold" : "silver") : e, "multiplicador · " + (e < 0 ? (e === -1 ? "dorado" : "plateado") : COL[e]))}${band("gold", "tolerancia · dorado (±5 %)")}</div><div class="cas"><div class="cl cbig"><span></span><b>${ohm(m.n)} = ${COL[a]}, ${COL[b2]}, ${e < 0 ? (e === -1 ? "dorado" : "plateado") : COL[e]}</b></div></div>` : `<div class="sm">Ese valor no cabe en el código de 4 bandas.</div>`;
+      const isE12 = E12.some(x => Math.abs(m.n / 10 ** Math.floor(Math.log10(m.n)) - x) < 1e-9); if (!isE12) { const base = 10 ** Math.floor(Math.log10(m.n)), near = E12.map(x => x * base).concat([10 * base]).sort((x, y) => Math.abs(x - m.n) - Math.abs(y - m.n))[0]; H += `<div class="sm">No es un valor comercial de la serie E12; el más cercano es ${ohm(near)}.</div>`; }
+    } else {
+      const vals = { vs: 5, vf: 2, i: 20 }; const vs = m.nums.filter(x => /v$/i.test(x)).map(x => +x.replace(/[^\d.,]/g, "").replace(",", ".")), ia = m.nums.find(x => /ma$/i.test(x)), aa = m.nums.find(x => /\da$/i.test(x));
+      if (vs[0]) vals.vs = vs[0]; if (vs[1]) vals.vf = vs[1]; if (ia) vals.i = +ia.replace(/[^\d.,]/g, "").replace(",", "."); else if (aa) vals.i = +aa.replace(/[^\d.,]/g, "").replace(",", ".") * 1000;
+      H = `<div class="sv" style="grid-template-columns:repeat(3,1fr)"><label><b>V<sub>s</sub></b><span>tensión de la fuente</span><input data-k="vs" value="${String(vals.vs).replace(".", ",")}"><i>V</i></label><label><b>V<sub>f</sub></b><span>caída del LED (rojo ≈ 2 V, azul/blanco ≈ 3 V)</span><input data-k="vf" value="${String(vals.vf).replace(".", ",")}"><i>V</i></label><label><b>I</b><span>corriente del LED</span><input data-k="i" value="${String(vals.i).replace(".", ",")}"><i>mA</i></label></div><div class="cas ledo" style="margin-top:10px"></div>`;
+    }
+    el.innerHTML = card(m.mode === "led" ? "electrónica · resistencia para un LED" : "electrónica · código de colores de resistencias", H);
+    if (m.mode === "led") {
+      const calc = () => { const v = k => +($(`[data-k=${k}]`, el).value.replace(",", ".")) || 0, vs = v("vs"), vf = v("vf"), i = v("i") / 1000, o = $(".ledo", el);
+        if (!(vs > vf) || !(i > 0)) { o.innerHTML = `<div class="sm">La fuente tiene que dar más tensión que la que cae en el LED.</div>`; return; }
+        const r = (vs - vf) / i, base = 10 ** Math.floor(Math.log10(r)), up = E12.map(x => x * base).concat([10 * base]).find(x => x >= r - 1e-9), p = (vs - vf) * i;
+        o.innerHTML = `<div class="cl"><span><i>R</i> = ${CAS.frac("<i>V</i><sub>s</sub> − <i>V</i><sub>f</sub>", "<i>I</i>")} =</span><b>${CAS.frac(fmt(vs) + " − " + fmt(vf), fmt(i))} = ${ohm(r)}</b></div><div class="cl cbig"><span>valor comercial (E12, el siguiente hacia arriba):</span><b>${ohm(up)}</b></div><div class="cl"><span>potencia en la resistencia:</span><b>${fmt(Math.round(p * 1000))} mW${p > 0.25 ? " (más de ¼ W: usa una de ½ W)" : " (vale una de ¼ W)"}</b></div>`; };
+      el.oninput = calc; calc();
+    }
+  } },
   { id: "money", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
     if (/^(calculadora de )?(inter[eé]s compuesto|compound interest( calculator)?)$/.test(t)) return { k: "ci" };
