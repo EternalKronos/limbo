@@ -1722,6 +1722,40 @@ const ANSWERS = [
     }
     el.innerHTML = card(m.mode === "div" ? "polinomios · división por Ruffini" : "polinomios · factorizar con Ruffini", `<div class="cas">${line("", pH(m.c))}${H}</div>`);
   } },
+  { id: "absval", test: q => {
+    const t = q.trim().replace(/\s+/g, "").replace(/−/g, "-").replace(/≤/g, "<=").replace(/≥/g, ">=");
+    const m = t.match(/^\|([^|]+)\|(<=|>=|<|>|=)(-?[\d./,]+)$/); if (!m) return null;
+    const c = polyParse(m[1]); if (!c || c.length !== 2) return null;
+    let k; try { k = CAS.fromDec(m[3].replace(",", ".")); } catch { return null; }
+    return { a: c[0], b: c[1], op: m[2], k, src: m[1] };
+  }, run: (m, el) => {
+    const { R, rAdd, rMul, rH, frac } = CAS, neg = r => [-r[0], r[1]], div = (x, y) => R(x[0] * y[1], x[1] * y[0]), sgn = r => Math.sign(r[0]);
+    const { a, b, op, k } = m, line = (l, x, big) => `<div class="cl${big ? " cbig" : ""}"><span>${l}</span><b>${x}</b></div>`, hd = t => `<div class="cl" style="margin-top:12px"><span style="font:11.5px var(--mono);color:var(--dim)">${t}</span></div>`;
+    const lin = (() => { const A = a[0] === a[1] ? "" : a[0] === -a[1] ? "−" : rH(a); return `${A}<i>x</i>${b[0] ? (b[0] < 0 ? " − " : " + ") + rH([Math.abs(b[0]), b[1]]) : ""}`; })();
+    const opH = { "<": "&lt;", "<=": "≤", ">": "&gt;", ">=": "≥", "=": "=" }, flip = { "<": ">", "<=": ">=", ">": "<", ">=": "<=", "=": "=" };
+    const sol = (rhs, o) => { const x = div(rAdd(rhs, neg(b)), a); return { x, o: sgn(a) < 0 ? flip[o] : o }; }; // a·x + b (o) rhs → x (o') valor
+    let H = line("", `|${lin}| ${opH[op]} ${rH(k)}`), res = "", iv = "";
+    if (k[0] < 0 || (k[0] === 0 && (op === "<"))) {
+      res = op === ">" || op === ">=" ? "todos los números reales" : "no tiene solución";
+      H += line("", `un valor absoluto nunca es negativo, así que ${op === ">" || op === ">=" ? "se cumple siempre" : "no puede ser " + (op === "=" ? "igual a" : "menor que") + " " + rH(k)}`); iv = op === ">" || op === ">=" ? "ℝ" : "∅";
+    } else if (op === "=") {
+      const s1 = sol(k, "="), s2 = sol(neg(k), "=");
+      H += hd("dos casos: lo de dentro vale " + rH(k) + " o " + rH(neg(k))) + line("", `${lin} = ${rH(k)} → <i>x</i> = ${rH(s1.x)}`) + line("", `${lin} = ${rH(neg(k))} → <i>x</i> = ${rH(s2.x)}`);
+      res = k[0] === 0 ? `<i>x</i> = ${rH(s1.x)}` : `<i>x</i> = ${rH(s1.x)} o <i>x</i> = ${rH(s2.x)}`;
+    } else if (op === "<" || op === "<=") {
+      const lo = sol(neg(k), op), hi = sol(k, op), [L, U] = sgn(a) > 0 ? [lo.x, hi.x] : [hi.x, lo.x], st = op === "<" ? "&lt;" : "≤";
+      H += hd("menor que: lo de dentro queda entre −" + rH(k) + " y " + rH(k)) + line("", `${rH(neg(k))} ${st} ${lin} ${st} ${rH(k)}`) + (b[0] ? line(`${b[0] < 0 ? "sumando" : "restando"} ${rH([Math.abs(b[0]), b[1]])}:`, `${rH(rAdd(neg(k), neg(b)))} ${st} ${a[0] === a[1] ? "" : a[0] === -a[1] ? "−" : rH(a)}<i>x</i> ${st} ${rH(rAdd(k, neg(b)))}`) : "") + (a[0] !== a[1] ? line(`dividiendo entre ${rH(a)}${sgn(a) < 0 ? " (se dan la vuelta las desigualdades)" : ""}:`, `${rH(L)} ${st} <i>x</i> ${st} ${rH(U)}`) : "");
+      res = `${rH(L)} ${st} <i>x</i> ${st} ${rH(U)}`; iv = `${op === "<" ? "(" : "["}${rH(L)}, ${rH(U)}${op === "<" ? ")" : "]"}`;
+    } else {
+      const s1 = sol(neg(k), op === ">" ? "<" : "<="), s2 = sol(k, op), st = op === ">" ? "&gt;" : "≥", lt = op === ">" ? "&lt;" : "≤";
+      const [P1, P2] = [div(rAdd(neg(k), neg(b)), a), div(rAdd(k, neg(b)), a)], lo = sgn(a) > 0 ? P1 : P2, hi = sgn(a) > 0 ? P2 : P1;
+      H += hd("mayor que: lo de dentro es menor que −" + rH(k) + " o mayor que " + rH(k)) + line("", `${lin} ${lt} ${rH(neg(k))} → <i>x</i> ${sgn(a) > 0 ? lt : st} ${rH(P1)}`) + line("", `${lin} ${st} ${rH(k)} → <i>x</i> ${sgn(a) > 0 ? st : lt} ${rH(P2)}`);
+      res = `<i>x</i> ${lt} ${rH(lo)} o <i>x</i> ${st} ${rH(hi)}`; iv = `(−∞, ${rH(lo)}${op === ">" ? ")" : "]"} ∪ ${op === ">" ? "(" : "["}${rH(hi)}, +∞)`;
+      void s1; void s2;
+    }
+    H += hd("solución") + line("", res, true) + (iv ? line("en intervalos:", iv) : "");
+    el.innerHTML = card("álgebra · valor absoluto", `<div class="cas">${H}</div>`);
+  } },
   { id: "money", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
     if (/^(calculadora de )?(inter[eé]s compuesto|compound interest( calculator)?)$/.test(t)) return { k: "ci" };

@@ -445,7 +445,9 @@ async function renderWeb(my) {
   main.innerHTML = `<div id="answers"></div><div id="res">${skel(6)}</div>`;
   const ansP = runAnswers(cur.q, $("#answers"));
   // dudas de programación: respuesta aceptada de Stack Overflow
-  if ((looksCode(cur.q) && !/^[\s\d.,+\-*/^()×÷√π!²³%=_]*$|^[\s\d.,+\-*/^()×÷√π!²³%=_ixyz]*$|^\s*(log|ln|sin|cos|tan|sen|sqrt|ra[ií]z)/i.test(cur.q)) || cur.f.lens === "code") ansP.then(had => had ? null : stackAnswer(cur.q)).then(so => {
+  // las cuentas y los ejercicios de mates no son preguntas de programación (nada de Stack Overflow para «|x−3|<5»)
+  const mathy = q => /^[\s\d.,+\-*/^()×÷√π!²³%=_ixyz|<>≤≥]*$/i.test(q) || /^\s*(log|ln|sin|cos|tan|sen|sqrt|ra[ií]z|lim|l[ií]mite|dominio|recorrido|derivad|integral|ecuaci|inecuaci|as[ií]ntota|funci[oó]n|factoriz|simplific|resolver|resuelve|calcula)/i.test(q) || (/\bx\b|\dx/.test(q) && /[<>=^|]/.test(q) && !/[{};]|=>|::|\.\w+\(/.test(q));
+  if ((looksCode(cur.q) && !mathy(cur.q)) || cur.f.lens === "code") ansP.then(had => had ? null : stackAnswer(cur.q)).then(so => {
     if (!so || stale(my)) return;
     const box = document.createElement("div"); $("#answers").appendChild(box);
     box.innerHTML = `<div class="ans"><div class="lbl"><span>${esc(so.site === "stackoverflow" ? "stack overflow" : "stack overflow en español")} · respuesta aceptada · ▲ ${so.score}</span><span>${so.tags.slice(0, 4).map(esc).join(" · ")}</span></div>
@@ -1294,6 +1296,7 @@ const NEWS = [
     ["Números complejos", "Escribe la cuenta con i: «(2+3i)(1−i)», «(3+4i)/(1−2i)», «i^23», «raíz de −16», «forma polar de −1+i». Opera de forma exacta enseñando los pasos (i² = −1, dividir por el conjugado, potencias de i) y da el módulo, el argumento (avisando del cuadrante), la forma polar, la trigonométrica, el conjugado y el dibujo en el plano."],
     ["Ecuaciones trigonométricas", "«sen x = 0,5», «2 cos x = −1», «sen 2x = √3/2», «tan x = 1 entre 0 y 2π»: ángulo principal, la segunda solución y por qué, la solución general en grados y en radianes (con π exacto) y todas las soluciones del intervalo (0°–360° si no dices otro)."],
     ["Logaritmos en cualquier base", "La calculadora entiende «log2(8)», «log_3(81)» y «logaritmo en base 2 de 32». «log» solo es en base 10 y «ln» es el neperiano."],
+    ["Valor absoluto", "«|x − 3| < 5», «|2x + 1| ≥ 7», «|x + 4| = 6»: separa los casos, despeja paso a paso (dando la vuelta a la desigualdad si se divide entre un negativo) y da la solución también en intervalos."],
     ["Ruffini y factorizar polinomios", "«factorizar x^3 − 6x^2 + 11x − 6», «ruffini 2x^4 − x^3 − 11x^2 + 4x + 12», «dividir x^3 + 2x − 1 entre x − 2» o la ecuación «… = 0»: posibles raíces racionales, cada tabla de Ruffini dibujada como en clase, la factorización (con (2x − 3) en vez de fracciones), las raíces con su multiplicidad, el teorema del resto y, si queda un trozo de grado 2, la fórmula con la raíz simplificada."],
     ["Raíces exactas", "Escribe una expresión con raíces («√72», «√50 + √18», «racionalizar 1/(√3 − 1)», «(1 + √2)^2») y la deja exacta: simplifica cada raíz, opera y racionaliza el denominador con el conjugado, enseñando cada paso. También vale «raíz de 45» o «sqrt(48)»."],
     ["Resolver triángulos (teoremas del seno y del coseno)", "«resolver triángulo» o directamente «triángulo a=5 b=7 C=40»: con tres datos (al menos un lado) saca lo que falta con el teorema del seno o del coseno, explicando cuál usa y por qué, y te avisa del caso ambiguo cuando hay dos triángulos posibles. Dibuja el triángulo a escala y da el área (½ab sen C) y el perímetro."],
