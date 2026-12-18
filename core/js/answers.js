@@ -1586,12 +1586,12 @@ const ANSWERS = [
 ];
 
 async function runAnswers(q, box) {
-  const hits = [];
-  for (const a of ANSWERS) { let m = null; try { m = a.test(q); } catch {} if (m) hits.push([a, m]); if (hits.length >= 1) break; }
-  for (const [a, m] of hits) {
+  // la primera respuesta que encaja; si al final no puede responder (p. ej. no es un equipo de verdad), se prueba la siguiente
+  for (const a of ANSWERS) {
+    let m = null; try { m = a.test(q); } catch {} if (!m) continue;
     const el = document.createElement("div"); box.appendChild(el);
     el.innerHTML = `<div class="ans"><div class="sk" style="width:40%;height:12px;margin-bottom:14px"></div><div class="sk" style="width:60%;height:30px"></div></div>`;
-    try { await a.run(m, el); } catch (e) { el.remove(); }
+    try { await a.run(m, el); return true; } catch (e) { el.remove(); if (!document.body.contains(box)) return false; }
   }
-  return hits.length > 0;
+  return false;
 }
