@@ -1007,7 +1007,7 @@ async function pageSettings() {
       ${sw("memory", "Memoria de páginas", "Guarda el texto de las webs que visitas (solo en este ordenador) para encontrarlas después buscando lo que decían.")}
     </div>
     <div class="sec"><h2>Contraseñas y permisos</h2>
-      <div class="opt" id="pwbox"><div class="l"><b>Contraseñas guardadas</b><span>Cifradas con tu usuario de Windows y guardadas solo en este ordenador. Se rellenan cuando pulsas la llave de la barra de direcciones.</span></div></div>
+      <div class="opt" id="pwbox"><div class="l"><b>Contraseñas guardadas</b><span>Cifradas con tu usuario de Windows y guardadas solo en este ordenador. Se rellenan cuando pulsas la llave de la barra de direcciones.</span><div id="pwchk" class="diag"></div></div><button class="btn ghost" id="pwchkb">Revisar</button></div>
       <div class="opt" id="permsbox"><div class="l"><b>Permisos de las webs</b><span>Cámara, micrófono, ubicación y notificaciones: Limbo pregunta la primera vez y recuerda tu respuesta.</span></div></div>
     </div>
     <div class="sec"><h2>Privacidad</h2>
@@ -1089,6 +1089,16 @@ async function pageSettings() {
     $$("[data-pn]").forEach(b => b.onclick = async () => { await API.pwUnnever(b.dataset.pn); drawPw(); });
   };
   drawPw();
+  if ($("#pwchkb")) $("#pwchkb").onclick = async () => {
+    const box = $("#pwchk"), b = $("#pwchkb"); b.disabled = true; box.innerHTML = "<div><i>revisando…</i></div>";
+    const r = await API.pwCheck().catch(() => null); b.disabled = false;
+    if (!r) { box.innerHTML = "<div><i class='bad'>No se ha podido revisar</i></div>"; return; }
+    if (!r.length) { box.innerHTML = "<div><i>No hay contraseñas guardadas.</i></div>"; return; }
+    const bad = r.filter(x => x.leaked || x.reused || x.weak);
+    box.innerHTML = (bad.length ? bad.map(x => `<div><span>${esc(x.origin.replace(/^https?:\/\//, ""))}</span><i class="bad">${[x.leaked ? `aparece en ${x.leaked.toLocaleString("es-ES")} filtraciones: cámbiala` : "", x.reused ? `la usas en ${x.reused} webs` : "", x.weak ? "es muy fácil de adivinar" : ""].filter(Boolean).join(" · ")}</i></div>`).join("") : "<div><i class='ok'>Todas bien: ninguna filtrada, repetida ni demasiado fácil.</i></div>")
+      + (r.some(x => !x.checked) ? "<div><i>Sin conexión con el servicio de filtraciones: solo se han revisado las repetidas y las fáciles.</i></div>" : "")
+      + "<div><i>Para comprobar si está filtrada solo se envían los 5 primeros caracteres de su huella, nunca la contraseña.</i></div>";
+  };
   $$("select[data-k], input[data-k]").forEach(x => x.onchange = async () => { await API.set("settings", { [x.dataset.k]: x.value }); toast("Guardado"); });
   $$("[data-rm]").forEach(b => b.onclick = async () => { const k = b.dataset.rm; await API.set(k, (await API.get(k)).filter(h => h !== b.dataset.h)); await loadSettings(); pageSettings(); });
   $("#clh").onclick = async () => { if (!confirm("¿Borrar todo el historial, las búsquedas guardadas y la memoria de páginas?")) return; await API.set("history", []); await API.set("searches", []); await API.set("searchLog", []); await API.forgetMemory(); toast("Historial borrado"); };
@@ -1275,7 +1285,7 @@ const NEWS = [
   ["Navegar", [
     ["Todo oscuro", "Clic derecho → «Oscurecer / aclarar esta web» invierte las webs blancas (las fotos se quedan igual), y en Ajustes puedes hacerlo con todas. Con un PDF abierto, Ctrl K → «Oscurecer / aclarar esta web» pone las páginas en negro para leer de noche."],
     ["Fuera lo que molesta", "Clic derecho → «Ocultar este elemento» quita banners y avisos fijos, y Limbo lo recuerda en esa web."],
-    ["Contraseñas", "Al iniciar sesión, Limbo ofrece guardar la contraseña cifrada en este ordenador. Para rellenarla, pulsa la llave que aparece en la barra."],
+    ["Contraseñas", "Al iniciar sesión, Limbo ofrece guardar la contraseña cifrada en este ordenador. Para rellenarla, pulsa la llave que aparece en la barra. En Ajustes, «Revisar» avisa si alguna aparece en filtraciones conocidas, si repites la misma en varias webs o si es demasiado fácil (sin enviar nunca la contraseña)."],
     ["Permisos y candado", "Las webs ya no usan la cámara, el micrófono ni la ubicación sin preguntarte. Pulsando el candado ves rastreadores bloqueados, cookies y permisos, y puedes borrar los datos de esa web."],
     ["YouTube sin interrupciones", "Los anuncios de los vídeos se saltan solos y, con SponsorBlock, también los trozos de patrocinio y autopromoción. Se puede desactivar en Ajustes."],
     ["Miniaturas de YouTube", "En un vídeo de YouTube, clic derecho → «Guardar la miniatura del vídeo»: la baja a la máxima resolución, con el título del vídeo como nombre."],

@@ -244,6 +244,21 @@ ipcMain.on("limbo:pw-answer", (e, id, action) => {
   const enc = safeStorage.encryptString(p.pass).toString("base64");
   db.list = db.list.filter(x => !(x.origin === p.origin && x.user === p.user)); db.list.unshift({ origin: p.origin, user: p.user, enc, t: Date.now() }); pwSave();
 });
+// Revisión de contraseñas: filtradas (Have I Been Pwned, por «k-anonimato»: solo salen los 5 primeros caracteres del hash) y repetidas
+ipcMain.handle("limbo:pw-check", guard(async () => {
+  const { safeStorage } = require("electron"), crypto = require("crypto"), db = pwLoad(), out = [], seen = new Map(), cache = new Map();
+  for (const x of db.list) {
+    let pass = null; try { pass = safeStorage.decryptString(Buffer.from(x.enc, "base64")); } catch {}
+    if (!pass) continue;
+    const h = crypto.createHash("sha1").update(pass, "utf8").digest("hex").toUpperCase(), pre = h.slice(0, 5), suf = h.slice(5);
+    let txt = cache.get(pre);
+    if (txt === undefined) { try { const r = await rawFetch("https://api.pwnedpasswords.com/range/" + pre, { timeout: 15000, headers: { "Add-Padding": "true" } }); txt = r.status === 200 ? r.text : null; } catch { txt = null; } cache.set(pre, txt); }
+    const line = txt ? txt.split(/\r?\n/).find(l => l.startsWith(suf + ":")) : null, count = line ? +line.split(":")[1] : 0;
+    const key = h; (seen.get(key) || seen.set(key, []).get(key)).push(x.origin);
+    out.push({ origin: x.origin, user: x.user, leaked: count, checked: txt !== null, weak: pass.length < 8 || /^(\d+|[a-z]+)$/i.test(pass), h: key });
+  }
+  return out.map(o => ({ ...o, reused: seen.get(o.h).length > 1 ? seen.get(o.h).length : 0, h: undefined }));
+}));
 ipcMain.handle("limbo:pw-for", guard((_e, origin) => pwLoad().list.filter(x => x.origin === origin).map(x => x.user)));
 ipcMain.handle("limbo:pw-list", guard(() => { const db = pwLoad(); return { list: db.list.map(({ origin, user, t }) => ({ origin, user, t })), never: db.never }; }));
 ipcMain.handle("limbo:pw-fill", guard((_e, wcid, origin, user) => {

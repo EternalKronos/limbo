@@ -28,6 +28,7 @@ if (location.protocol === "file:") {
     pwList: () => ipcRenderer.invoke("limbo:pw-list"),
     pwReveal: (origin, user) => ipcRenderer.invoke("limbo:pw-reveal", origin, user),
     pwDel: (origin, user) => ipcRenderer.invoke("limbo:pw-del", origin, user),
+    pwCheck: () => ipcRenderer.invoke("limbo:pw-check"),
     pwUnnever: origin => ipcRenderer.invoke("limbo:pw-unnever", origin),
     onChanged: fn => ipcRenderer.on("limbo:changed", (_e, key) => fn(key)),
   });
