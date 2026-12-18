@@ -1182,6 +1182,53 @@ const ANSWERS = [
     const all = $(".fmall", el); if (all) all.onclick = () => { $(".fml", el).style.display = ""; all.parentNode.remove(); paintList(); };
     paint(); paintList();
   } },
+  { id: "line2p", test: q => {
+    const t = q.trim(); if (!/(recta|l[ií]nea|pendiente|gradient|line|punto medio|midpoint|distancia|distance|mediatriz|bisector|ecuaci[oó]n)/i.test(t)) return null;
+    const semi = /\(\s*-?[\d.,/]+\s*;/.test(t), re = semi ? /\(\s*(-?[\d.,/]+)\s*;\s*(-?[\d.,/]+)\s*\)/g : /\(\s*(-?[\d./]+)\s*,\s*(-?[\d./]+)\s*\)/g;
+    const P = [...t.matchAll(re)].map(x => [x[1], x[2]]); if (P.length !== 2) return null;
+    try { const p = P.map(([x, y]) => [CAS.fromDec(x), CAS.fromDec(y)]); if (p[0][0][0] * p[1][0][1] === p[1][0][0] * p[0][0][1] && p[0][1][0] * p[1][1][1] === p[1][1][0] * p[0][1][1]) return null; return { p }; } catch { return null; }
+  }, run: (m, el) => {
+    const { R, rAdd, rMul, rNeg, rH, frac, gcd } = CAS, sub = (a, b) => rAdd(a, rNeg(b)), div = (a, b) => R(a[0] * b[1], a[1] * b[0]), z = a => a[0] === 0, val = a => a[0] / a[1];
+    const [[x1, y1], [x2, y2]] = m.p, P = r => r[0] < 0 ? "(" + rH(r) + ")" : rH(r);
+    const line = (l, r, big) => `<div class="cl${big ? " cbig" : ""}"><span>${l}</span><b>${r}</b></div>`, hd = t => `<div class="cl" style="margin-top:12px"><span style="font:11.5px var(--mono);color:var(--dim)">${t}</span></div>`;
+    // y = mx + c en HTML; y en texto para la gráfica
+    const term = (k, v, first) => { if (z(k)) return ""; const neg = k[0] < 0, a = [Math.abs(k[0]), k[1]], s = (a[0] === 1 && a[1] === 1 && v ? "" : rH(a)) + (v ? "<i>" + v + "</i>" : ""); return (first ? (neg ? "−" : "") : neg ? " − " : " + ") + s; };
+    const yeq = (mm, c) => "<i>y</i> = " + ((term(mm, "x", true) + term(c, "", z(mm))) || "0");
+    const txt = r => r[1] === 1 ? String(r[0]) : `(${r[0]}/${r[1]})`, ytxt = (mm, c) => `${txt(mm)}*x+${txt(c)}`.replace("+-", "-");
+    const general = (mm, c) => { // a x + b y + c = 0 con enteros
+      const L = mm[1] * c[1] / gcd(mm[1], c[1]); let A = mm[0] * L / mm[1], B = -L, C = c[0] * L / c[1];
+      if (A < 0 || (A === 0 && B < 0)) { A = -A; B = -B; C = -C; } const g = gcd(gcd(A, B), C || 0) || 1; A /= g; B /= g; C /= g;
+      const t2 = (k, v, f) => !k ? "" : (f ? (k < 0 ? "−" : "") : k < 0 ? " − " : " + ") + (Math.abs(k) === 1 && v ? "" : Math.abs(k)) + (v ? "<i>" + v + "</i>" : "");
+      return (t2(A, "x", true) + t2(B, "y", !A) + t2(C, "", false)) + " = 0";
+    };
+    // y − y₁ = m(x − x₁) bien escrito: y + 2 = −(x − 1), y = 3x
+    const minus = (v, r) => z(r) ? `<i>${v}</i>` : r[0] < 0 ? `<i>${v}</i> + ${rH(rNeg(r))}` : `<i>${v}</i> − ${rH(r)}`;
+    const ps = (mm, px, py) => `${minus("y", py)} = ${z(mm) ? "0" : (mm[0] === mm[1] ? "" : mm[0] === -mm[1] ? "−" : rH(mm)) + (z(px) ? "<i>x</i>" : mm[0] === mm[1] ? minus("x", px) : "(" + minus("x", px) + ")")}`;
+    const dx = sub(x2, x1), dy = sub(y2, y1), mx = rMul(rAdd(x1, x2), [1, 2]), my = rMul(rAdd(y1, y2), [1, 2]);
+    let H = hd("pendiente") , plot = [];
+    if (z(dx)) {
+      H += line("<i>m</i> =", `${frac(rH(y2) + " − " + P(y1), rH(x2) + " − " + P(x1))} = ${frac(rH(dy), "0")} → no existe: la recta es vertical`) + hd("ecuación") + line("", `<i>x</i> = ${rH(x1)}`, true);
+    } else {
+      const mm = div(dy, dx), c = sub(y1, rMul(mm, x1));
+      H += line("<i>m</i> = " + frac("<i>y</i><sub>2</sub> − <i>y</i><sub>1</sub>", "<i>x</i><sub>2</sub> − <i>x</i><sub>1</sub>") + " =", `${frac(rH(y2) + " − " + P(y1), rH(x2) + " − " + P(x1))} = ${frac(rH(dy), rH(dx))}${dy[1] === 1 && dx[1] === 1 && mm[1] === dx[0] && mm[0] === dy[0] ? "" : " = " + rH(mm)}`, true);
+      H += hd("ecuación de la recta") + line("<i>y</i> − <i>y</i><sub>1</sub> = <i>m</i>(<i>x</i> − <i>x</i><sub>1</sub>) →", ps(mm, x1, y1)) + line("", yeq(mm, c), true) + line("forma general:", general(mm, c));
+      plot.push(ytxt(mm, c));
+    }
+    H += hd("punto medio") + line("", `(${frac(rH(x1) + " + " + P(x2), "2")}, ${frac(rH(y1) + " + " + P(y2), "2")}) = (${rH(mx)}, ${rH(my)})`, true);
+    // distancia con raíz simplificada
+    const d2 = rAdd(rMul(dx, dx), rMul(dy, dy)), num = d2[0] * d2[1], den = d2[1]; let k = 1, n = num; for (let f = 2; f * f <= n; f++) while (n % (f * f) === 0) { n /= f * f; k *= f; }
+    const g = gcd(k, den), kk = k / g, dd = den / g, surd = n === 1 ? (dd === 1 ? String(kk) : frac(kk, dd)) : (dd === 1 ? (kk === 1 ? "" : kk) + "√" + n : frac((kk === 1 ? "" : kk) + "√" + n, dd));
+    H += hd("distancia entre los puntos") + line("<i>d</i> = √((<i>x</i><sub>2</sub> − <i>x</i><sub>1</sub>)<sup>2</sup> + (<i>y</i><sub>2</sub> − <i>y</i><sub>1</sub>)<sup>2</sup>) =", `√(${P(dx)}<sup>2</sup> + ${P(dy)}<sup>2</sup>) = √${d2[1] === 1 ? d2[0] : "(" + rH(d2) + ")"}${n === 1 || surd !== "√" + n ? " = " + surd : ""}${n === 1 ? "" : " ≈ " + fmt(Math.round(Math.sqrt(val(d2)) * 1000) / 1000)}`, true);
+    H += hd("perpendicular (mediatriz del segmento)");
+    if (z(dx)) H += line("", `la perpendicular es horizontal: <i>y</i> = ${rH(my)}`, true);
+    else if (z(dy)) H += line("", `la perpendicular es vertical: <i>x</i> = ${rH(mx)}`, true);
+    else {
+      const mm = div(dy, dx), mp = div([-1, 1], mm), cp = sub(my, rMul(mp, mx));
+      H += line("<i>m</i><sub>⊥</sub> = −" + frac("1", "<i>m</i>") + " =", rH(mp)) + line("", ps(mp, mx, my)) + line("", yeq(mp, cp), true) + line("forma general:", general(mp, cp));
+      plot.push(ytxt(mp, cp));
+    }
+    el.innerHTML = card(`geometría · recta que pasa por (${rH(x1)}, ${rH(y1)}) y (${rH(x2)}, ${rH(y2)})`, `<div class="cas">${H}</div>${plot.length ? `<div class="row"><a class="copy" data-q="gráfica de ${esc(plot.map(p => "y = " + p.replace(/^1\*x/, "x").replace(/^-1\*x/, "-x")).join("; "))}">ver en una gráfica</a></div>` : ""}`);
+  } },
   { id: "money", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
     if (/^(calculadora de )?(inter[eé]s compuesto|compound interest( calculator)?)$/.test(t)) return { k: "ci" };
