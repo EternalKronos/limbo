@@ -236,6 +236,47 @@ function plot(el, exprs) {
   draw();
 }
 
+/* ---------- fútbol: clasificación, resultados y próximo partido (datos públicos de ESPN) ---------- */
+const LEAGUES = { "esp.1": "LaLiga", "esp.2": "LaLiga Hypermotion", "eng.1": "Premier League", "ita.1": "Serie A", "ger.1": "Bundesliga", "fra.1": "Ligue 1" };
+const LEAGUE_Q = [[/^(la ?liga( ea sports)?|liga espanola|primera division|liga santander)$/, "esp.1"], [/^(la ?liga 2|la ?liga hypermotion|segunda division|liga smartbank)$/, "esp.2"], [/^(premier( league)?|liga inglesa)$/, "eng.1"], [/^(serie a|calcio|liga italiana)$/, "ita.1"], [/^(bundesliga|liga alemana)$/, "ger.1"], [/^(ligue 1|liga francesa)$/, "fra.1"]];
+// nombres que solo pueden ser un club (los que coinciden con una ciudad necesitan «partido», «resultado»…)
+const CLUBS = { "real madrid": "real madrid", "el madrid": "real madrid", "atletico de madrid": "atletico madrid", "atletico madrid": "atletico madrid", "atleti": "atletico madrid", "barca": "barcelona", "fc barcelona": "barcelona", "barcelona fc": "barcelona", "real sociedad": "real sociedad", "la real": "real sociedad", "real betis": "real betis", "betis": "real betis", "athletic club": "athletic club", "athletic bilbao": "athletic club", "athletic de bilbao": "athletic club", "rayo vallecano": "rayo vallecano", "celta": "celta vigo", "celta de vigo": "celta vigo", "osasuna": "osasuna", "espanyol": "espanyol", "rcd espanyol": "espanyol", "alaves": "alaves", "deportivo alaves": "alaves", "sevilla fc": "sevilla", "valencia cf": "valencia", "villarreal cf": "villarreal", "getafe cf": "getafe", "girona fc": "girona", "rcd mallorca": "mallorca", "levante ud": "levante", "elche cf": "elche", "real oviedo": "real oviedo", "deportivo de la coruna": "deportivo la coruna", "depor": "deportivo la coruna", "racing de santander": "racing santander", "real valladolid": "real valladolid", "real zaragoza": "real zaragoza", "sporting de gijon": "sporting gijon", "cd leganes": "leganes", "ud las palmas": "las palmas", "real murcia": "real murcia",
+  "manchester united": "manchester united", "man united": "manchester united", "man utd": "manchester united", "manchester city": "manchester city", "man city": "manchester city", "liverpool fc": "liverpool", "arsenal": "arsenal", "chelsea fc": "chelsea", "tottenham": "tottenham hotspur", "spurs": "tottenham hotspur", "juventus": "juventus", "juve": "juventus", "inter de milan": "internazionale", "inter milan": "internazionale", "ac milan": "ac milan", "napoles": "napoli", "ssc napoli": "napoli", "as roma": "as roma", "bayern": "bayern munich", "bayern de munich": "bayern munich", "bayern munich": "bayern munich", "borussia dortmund": "borussia dortmund", "dortmund": "borussia dortmund", "psg": "paris saint germain", "paris saint germain": "paris saint germain" };
+const SPORT_WORDS = /^(resultados?|partido|partidos|proximo partido|proximos partidos|cuando juega|calendario|clasificacion|como va|como quedo|marcador)\s+(?:de(?:l)?\s+|la\s+|el\s+)?|\s+(hoy|ayer|resultado|resultados|partido|en directo|clasificacion|calendario|fc|cf|cd|ud)$/g;
+function footballQuery(q) {
+  const n0 = norm(q), sporty = SPORT_WORDS.test(n0); SPORT_WORDS.lastIndex = 0;
+  const n = n0.replace(SPORT_WORDS, " ").replace(SPORT_WORDS, " ").replace(/\s+/g, " ").trim(); SPORT_WORDS.lastIndex = 0;
+  const lg = LEAGUE_Q.find(([re]) => re.test(n)); if (lg) return { league: lg[1] };
+  if (/^clasificacion (de )?(la )?liga$/.test(n0)) return { league: "esp.1" };
+  if (CLUBS[n]) return { team: CLUBS[n] };
+  if (sporty && n.length >= 4 && n.split(" ").length <= 4) return { team: n, loose: true };
+  return null;
+}
+async function espn(path, ttl = 60e3) {
+  const k = "espn:" + path; try { const c = JSON.parse(localStorage.getItem(k) || "null"); if (c && Date.now() - c.t < ttl) return c.d; } catch {}
+  const d = await net("https://site.api.espn.com/apis/" + path, { json: true, cloud: false });
+  try { localStorage.setItem(k, JSON.stringify({ t: Date.now(), d })); } catch {}
+  return d;
+}
+async function findTeam(name) {
+  for (const lg of Object.keys(LEAGUES)) {
+    const d = await espn(`site/v2/sports/soccer/${lg}/teams`, 7 * 864e5).catch(() => null); if (!d) continue;
+    const ts = d.sports[0].leagues[0].teams.map(x => x.team);
+    const hit = ts.find(t => [t.displayName, t.shortDisplayName, t.name, t.location].some(v => norm(v) === name)) || ts.find(t => norm(t.displayName).includes(name) && name.length >= 5);
+    if (hit) return { lg, t: hit };
+  }
+  return null;
+}
+const kickoff = iso => { const d = new Date(iso); return d.toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" }) + " · " + d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }); };
+const logo = (t, s = 18) => t && t.logo ? `<img src="${esc(t.logo)}" alt="" width="${s}" height="${s}" style="object-fit:contain;flex:none" loading="lazy">` : `<span style="width:${s}px;flex:none"></span>`;
+function matchRow(e) {
+  const c = e.competitions[0], st = c.status.type, cs = c.competitors.slice().sort((p, q) => (p.homeAway === "home" ? -1 : 1));
+  const tm = x => ({ name: x.team.shortDisplayName || x.team.displayName, logo: x.team.logo || (x.team.logos && x.team.logos[0] && x.team.logos[0].href), score: typeof x.score === "object" ? x.score.displayValue : x.score, win: x.winner });
+  const [h, a2] = cs.map(tm), live = st.state === "in", done = st.completed;
+  const mid = done || live ? `<b class="fbs${live ? " live" : ""}">${esc(h.score ?? "")}–${esc(a2.score ?? "")}</b>` : `<span class="fbk">${esc(kickoff(e.date).split(" · ")[1])}</span>`;
+  return `<div class="fbm"><span class="fbd">${live ? `<i class="fbl">EN DIRECTO ${esc(c.status.displayClock || "")}</i>` : esc(done ? new Date(e.date).toLocaleDateString("es-ES", { day: "numeric", month: "short" }) : kickoff(e.date).split(" · ")[0])}</span><span class="fbt fbh${h.win ? " w" : ""}">${esc(h.name)} ${logo(h)}</span>${mid}<span class="fbt${a2.win ? " w" : ""}">${logo(a2)} ${esc(a2.name)}</span></div>`;
+}
+
 /* ---------- ecuaciones ---------- */
 // coeficientes racionales de un polinomio de grado ≤ 2 en x (o null)
 function quadCo(expr) {
@@ -882,6 +923,28 @@ const ANSWERS = [
       };
       ask();
     };
+  } },
+  { id: "football", test: q => footballQuery(q), run: async (m, el) => {
+    if (m.league) {
+      const lg = m.league, [st, sb] = await Promise.all([espn(`v2/sports/soccer/${lg}/standings`, 10 * 60e3), espn(`site/v2/sports/soccer/${lg}/scoreboard`, 60e3).catch(() => null)]);
+      const ch = st.children[0], ent = ch.standings.entries.map(e => { const s = Object.fromEntries(e.stats.map(x => [x.name, x.displayValue])); return { t: e.team, s }; }).sort((p, q) => +p.s.rank - +q.s.rank);
+      const n = ent.length;
+      el.innerHTML = card("fútbol · " + esc(ch.name || LEAGUES[lg]), `${sb && sb.events && sb.events.length ? `<div class="fms">${sb.events.slice(0, 10).map(matchRow).join("")}</div>` : ""}
+        <div class="irt" style="max-height:none;margin-top:12px"><table class="fst"><tr><th>#</th><th>equipo</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>DG</th><th>Pts</th></tr>${ent.map(({ t, s }) => `<tr class="${+s.rank <= 4 ? "top" : +s.rank > n - 3 ? "low" : ""}"><td>${esc(s.rank)}</td><td><a data-q="partido del ${esc(t.displayName)}" class="fteam">${logo({ logo: t.logos && t.logos[0] && t.logos[0].href })}${esc(t.displayName)}</a></td><td>${esc(s.gamesPlayed)}</td><td>${esc(s.wins)}</td><td>${esc(s.ties)}</td><td>${esc(s.losses)}</td><td>${esc(s.pointDifferential)}</td><td><b>${esc(s.points)}</b></td></tr>`).join("")}</table></div>`, `<span>datos de ESPN</span>`);
+      return;
+    }
+    const f = await findTeam(m.team); if (!f) throw new Error("equipo no encontrado");
+    const { lg, t } = f;
+    const [past, next, st] = await Promise.all([espn(`site/v2/sports/soccer/${lg}/teams/${t.id}/schedule`, 5 * 60e3), espn(`site/v2/sports/soccer/${lg}/teams/${t.id}/schedule?fixture=true`, 10 * 60e3).catch(() => null), espn(`v2/sports/soccer/${lg}/standings`, 10 * 60e3).catch(() => null)]);
+    const done = (past.events || []).filter(e => e.competitions[0].status.type.completed || e.competitions[0].status.type.state === "in").sort((p, q) => new Date(q.date) - new Date(p.date));
+    const up = ((next && next.events) || []).filter(e => !e.competitions[0].status.type.completed).sort((p, q) => new Date(p.date) - new Date(q.date));
+    const row = st && st.children[0].standings.entries.find(e => e.team.id === t.id), s = row ? Object.fromEntries(row.stats.map(x => [x.name, x.displayValue])) : null;
+    const form = done.slice(0, 5).reverse().map(e => { const me = e.competitions[0].competitors.find(c => c.team.id === t.id), op = e.competitions[0].competitors.find(c => c.team.id !== t.id); const a1 = +(me.score?.displayValue ?? me.score), b1 = +(op.score?.displayValue ?? op.score); return a1 > b1 ? ["V", "w"] : a1 < b1 ? ["D", "l"] : ["E", "d"]; });
+    const lgo = t.logos && t.logos[0] && t.logos[0].href;
+    el.innerHTML = card("fútbol · " + esc(LEAGUES[lg]), `<div class="fth">${logo({ logo: lgo }, 40)}<div><b>${esc(t.displayName)}</b><span>${s ? `${esc(s.rank)}º en ${esc(LEAGUES[lg])} · ${esc(s.points)} pts · ${esc(s.wins)}G ${esc(s.ties)}E ${esc(s.losses)}P` : esc(LEAGUES[lg])}</span></div>${form.length ? `<div class="ffm" title="últimos partidos">${form.map(([l, c]) => `<i class="${c}">${l}</i>`).join("")}</div>` : ""}</div>
+      ${up.length ? `<div class="fsub">próximos</div><div class="fms">${up.slice(0, 3).map(matchRow).join("")}</div>` : ""}
+      ${done.length ? `<div class="fsub">últimos</div><div class="fms">${done.slice(0, 4).map(matchRow).join("")}</div>` : ""}
+      <div class="row"><a class="btn ghost" data-q="clasificación ${esc(LEAGUES[lg])}">Clasificación de ${esc(LEAGUES[lg])}</a></div>`, `<span>datos de ESPN</span>`);
   } },
   { id: "units", test: q => {
     const m = q.trim().match(unitRe); if (!m) return null;
