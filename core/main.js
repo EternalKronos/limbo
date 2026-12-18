@@ -191,7 +191,10 @@ ipcMain.handle("limbo:recall", guard((_e, q) => {
   const seenMem = new Set();
   return out.sort((a, b) => b.score - a.score).filter(x => { const k = (x.title || "") + "|" + String(x.snip || "").slice(0, 120); if (seenMem.has(k)) return false; seenMem.add(k); return true; }).slice(0, 5);
 }));
-ipcMain.handle("limbo:forget-memory", guard(() => { MEM = []; try { fs.unlinkSync(MEM_FILE); } catch {} return true; }));
+ipcMain.handle("limbo:forget-memory", guard((_e, since) => {
+  if (since) { memLoad(); MEM = MEM.filter(x => (x.t || 0) < since); try { fs.writeFileSync(MEM_FILE, JSON.stringify(MEM)); } catch {} return true; }   // solo lo de ese periodo
+  MEM = []; try { fs.unlinkSync(MEM_FILE); } catch {} return true;
+}));
 
 // Contenido de una página para el modo lectura (lo pasa la barra a la página de lectura)
 const handoff = new Map();

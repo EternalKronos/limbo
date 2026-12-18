@@ -20,7 +20,7 @@ if (location.protocol === "file:") {
     offlineGet: url => ipcRenderer.invoke("limbo:offline-get", url),
     offlineHas: urls => ipcRenderer.invoke("limbo:offline-has", urls),
     offlineDel: url => ipcRenderer.invoke("limbo:offline-del", url),
-    forgetMemory: () => ipcRenderer.invoke("limbo:forget-memory"),
+    forgetMemory: since => ipcRenderer.invoke("limbo:forget-memory", since || 0),
     copy: text => ipcRenderer.send("limbo:copy", String(text)),
     watchCheck: url => ipcRenderer.invoke("limbo:watch-check", url),
     defaultBrowser: () => ipcRenderer.invoke("limbo:default-browser"),

@@ -1032,7 +1032,7 @@ async function pageSettings() {
     <div class="sec"><h2>Sitios priorizados</h2>${lst(raised, "raised", "Ninguno. Usa el menú ⋯ de un resultado para priorizar un sitio.")}</div>
     <div class="sec"><h2>Sitios bloqueados</h2>${lst(blocked, "blocked", "Ninguno. Usa el menú ⋯ de un resultado para que un sitio no vuelva a salir.")}</div>
     <div class="sec"><h2>Borrar datos</h2>
-      <div class="opt"><div class="l"><b>Historial</b><span>Borra las webs visitadas, las búsquedas guardadas y la memoria de páginas.</span></div><button class="btn" id="clh">Borrar historial</button></div>
+      <div class="opt"><div class="l"><b>Historial</b><span>Borra las webs visitadas, las búsquedas guardadas y la memoria de páginas.</span></div><div class="row" style="margin:0;gap:6px;flex:none"><select class="btn ghost" id="clhr" style="padding:0 8px"><option value="3600000">Última hora</option><option value="86400000">Últimas 24 horas</option><option value="604800000">Últimos 7 días</option><option value="0" selected>Todo</option></select><button class="btn" id="clh">Borrar</button></div></div>
       <div class="opt"><div class="l"><b>Cookies e inicios de sesión</b><span>Cierra todas las sesiones y borra los datos de las webs.</span></div><button class="btn" id="clc">Borrar datos de webs</button></div>
     </div>
     <div class="sec"><h2>Llevar tus datos a otro ordenador</h2>
@@ -1101,7 +1101,14 @@ async function pageSettings() {
   };
   $$("select[data-k], input[data-k]").forEach(x => x.onchange = async () => { await API.set("settings", { [x.dataset.k]: x.value }); toast("Guardado"); });
   $$("[data-rm]").forEach(b => b.onclick = async () => { const k = b.dataset.rm; await API.set(k, (await API.get(k)).filter(h => h !== b.dataset.h)); await loadSettings(); pageSettings(); });
-  $("#clh").onclick = async () => { if (!confirm("¿Borrar todo el historial, las búsquedas guardadas y la memoria de páginas?")) return; await API.set("history", []); await API.set("searches", []); await API.set("searchLog", []); await API.forgetMemory(); toast("Historial borrado"); };
+  $("#clh").onclick = async () => {
+    const span = +$("#clhr").value, since = span ? Date.now() - span : 0, lbl = $("#clhr").selectedOptions[0].textContent.toLowerCase();
+    if (!since) { if (!confirm("¿Borrar todo el historial, las búsquedas guardadas y la memoria de páginas?")) return; await API.set("history", []); await API.set("searches", []); await API.set("searchLog", []); await API.forgetMemory(); toast("Historial borrado"); return; }
+    const h = (await API.get("history")) || [], log = (await API.get("searchLog")) || [], gone = new Set(log.filter(x => x.t >= since).map(x => x.q));
+    await API.set("history", h.filter(x => (x.t || 0) < since)); await API.set("searchLog", log.filter(x => x.t < since));
+    await API.set("searches", ((await API.get("searches")) || []).filter(q => !gone.has(q))); await API.forgetMemory(since);
+    toast("Historial borrado: " + lbl);
+  };
   $("#cbangs").onchange = async e => { const bad = e.target.value.split(/\n/).filter(l => l.trim() && !/^!\S+\s+https?:\/\/\S+$/i.test(l.trim())); await API.set("settings", { customBangs: e.target.value.trim() }); await loadSettings(); toast(bad.length ? `Guardado · ${bad.length} ${bad.length === 1 ? "línea no válida" : "líneas no válidas"} (formato: !atajo https://…%s)` : "Atajos guardados"); };
   $("#fsites").onchange = async e => { await API.set("settings", { focusSites: e.target.value.split(/[\s,]+/).map(x => x.trim().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "")).filter(Boolean) }); toast("Guardado"); };
   $("#clc").onclick = () => { if (confirm("¿Borrar cookies, datos de webs e inicios de sesión?")) API.shell("clear-data"); };
@@ -1296,7 +1303,7 @@ const NEWS = [
     ["Barra de marcadores", "Opcional: Ctrl Mayús B (o en Ajustes) muestra tus marcadores en una fila fina bajo la barra de direcciones. Clic para abrir, rueda o Ctrl clic para abrir en otra pestaña, clic derecho para quitar."],
     ["Navegador predeterminado", "En Ajustes → Navegación, «Usar Limbo» lo registra en Windows para que los enlaces de otros programas se abran aquí (Windows te pide confirmarlo). También puedes abrir un PDF o una página con clic derecho → Abrir con → Limbo."],
     ["Abrir archivos del ordenador", "Ctrl O abre PDFs, imágenes, vídeos o páginas guardadas de tu ordenador en una pestaña (puedes elegir varios a la vez)."],
-    ["Detalles de navegador", "Abrir la página en el móvil con un código QR (clic derecho), elegir la voz de «Escuchar» en el modo lectura, zoom recordado por web, visor de JSON, descargas directas a tu carpeta, los inicios de sesión con Google y similares funcionan en su ventanita, y los enlaces de correo, Spotify o Zoom piden confirmación antes de abrir el programa. Ctrl + rueda hace zoom, los botones laterales del ratón van atrás y adelante, y clic derecho en la barra → «Pegar e ir»."],
+    ["Detalles de navegador", "Abrir la página en el móvil con un código QR (clic derecho), elegir la voz de «Escuchar» en el modo lectura, zoom recordado por web, visor de JSON, descargas directas a tu carpeta, los inicios de sesión con Google y similares funcionan en su ventanita, y los enlaces de correo, Spotify o Zoom piden confirmación antes de abrir el programa. Ctrl + rueda hace zoom, los botones laterales del ratón van atrás y adelante, y clic derecho en la barra → «Pegar e ir». También: guardar una página en un solo archivo para verla sin internet (Ctrl K), la lista de pestañas cerradas en el menú y borrar solo la última hora del historial en Ajustes."],
     ["Aviso de webs peligrosas", "Antes de abrir una web conocida por suplantar a bancos, tiendas o servicios (phishing) o por repartir virus, Limbo la para y avisa. Usa listas públicas que se renuevan cada día; se puede desactivar en Ajustes. Además, los enlaces http:// se abren con conexión segura (https) siempre que la web lo admita."],
     ["Lo que no puede reproducir", "Netflix, Spotify web, Disney+ y otras plataformas usan vídeo o música protegidos (DRM) que solo funcionan en navegadores con licencia. Limbo lo detecta y te ofrece abrir esa web en tu otro navegador con un clic."],
   ]],
