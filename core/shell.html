@@ -292,6 +292,7 @@ let S = {}; let BM = [];
 const isHome = u => (u || "").startsWith(HOME);
 const looksUrl = s => /^(https?|file):\/\//i.test(s) || /^localhost(:\d+)?(\/|$)/.test(s) || /^[\w-]+(\.[\w-]+)+(:\d+)?(\/\S*)?$/.test(s) || /^\d{1,3}(\.\d{1,3}){3}(:\d+)?/.test(s);
 const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
+const DARK_FAV = /(^|\.)(github\.com|x\.com|twitter\.com|tiktok\.com|medium\.com|apple\.com|notion\.so|notion\.site|vercel\.com|threads\.net|openai\.com|chatgpt\.com|nytimes\.com|uber\.com|substack\.com|ft\.com|economist\.com|wsj\.com|kick\.com)$/;
 const favURL = u => { const h = hostOf(u); return h ? `https://icons.duckduckgo.com/ip3/${h}.ico` : ""; };
 function resolve(text) {
   text = text.trim(); if (!text) return HOME;
@@ -662,7 +663,7 @@ function paintBM() {
   document.body.classList.toggle("bmbar", !!S.bmbar);
   const bar = $("#bmbar"); if (!S.bmbar) { bar.innerHTML = ""; return; }
   const list = (BM || []).slice(0, 60);
-  bar.innerHTML = list.length ? list.map((b, i) => `<a data-i="${i}" title="${esc((b.title || b.url) + "\n" + b.url)}"><img src="${esc(favURL(b.url))}" onerror="this.style.visibility='hidden'"><span>${esc((b.title || hostOf(b.url) || b.url).slice(0, 40))}</span></a>`).join("") + `<a class="more" title="Más marcadores" style="display:none">»</a>` : `<span class="empty">Guarda páginas con Ctrl D y aparecerán aquí</span>`;
+  bar.innerHTML = list.length ? list.map((b, i) => `<a data-i="${i}" title="${esc((b.title || b.url) + "\n" + b.url)}"><img src="${esc(favURL(b.url))}"${DARK_FAV.test(hostOf(b.url)) ? ' style="filter:invert(1)"' : ""} onerror="this.style.visibility='hidden'"><span>${esc((b.title || hostOf(b.url) || b.url).slice(0, 40))}</span></a>`).join("") + `<a class="more" title="Más marcadores" style="display:none">»</a>` : `<span class="empty">Guarda páginas con Ctrl D y aparecerán aquí</span>`;
   requestAnimationFrame(() => {   // lo que no cabe va al botón »
     const more = bar.querySelector(".more"); if (!more) return; const right = bar.getBoundingClientRect().right - 40; let hidden = 0;
     bar.querySelectorAll("a[data-i]").forEach(a => { const out = a.getBoundingClientRect().right > right; a.style.display = out ? "none" : ""; if (out) hidden++; });

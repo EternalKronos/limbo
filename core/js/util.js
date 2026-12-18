@@ -21,9 +21,11 @@ function siteName(u) {
   const known = { wikipedia: "Wikipedia", youtube: "YouTube", github: "GitHub", stackoverflow: "Stack Overflow", nasa: "NASA", bbc: "BBC", elpais: "El País", rtve: "RTVE", nationalgeographic: "National Geographic", reddit: "Reddit", amazon: "Amazon", xataka: "Xataka", elmundo: "El Mundo", abc: "ABC", lavanguardia: "La Vanguardia", eldiario: "elDiario.es", "20minutos": "20minutos", marca: "Marca", as: "AS", investopedia: "Investopedia", britannica: "Britannica", mozilla: "MDN", microsoft: "Microsoft", apple: "Apple", google: "Google", x: "X", twitter: "X", instagram: "Instagram", facebook: "Facebook", linkedin: "LinkedIn", tiktok: "TikTok", spotify: "Spotify", netflix: "Netflix", imdb: "IMDb", rae: "RAE", wordreference: "WordReference", quora: "Quora", medium: "Medium" };
   return known[b] || (b ? b.charAt(0).toUpperCase() + b.slice(1) : "");
 }
+// webs cuyo icono es negro sobre transparente: sobre fondo oscuro se invierte para que se vea
+const DARK_FAV = /(^|\.)(github\.com|x\.com|twitter\.com|tiktok\.com|medium\.com|apple\.com|notion\.so|notion\.site|vercel\.com|threads\.net|openai\.com|chatgpt\.com|nytimes\.com|uber\.com|substack\.com|wikipedia\.org|wiktionary\.org|wikimedia\.org|ft\.com|economist\.com|stackexchange\.com|wsj\.com|kick\.com)$/;
 function favIMG(u, cls = "fav") {
   const h = host(u);
-  return `<span class="${cls}" data-l="${esc(h.charAt(0))}"><img src="https://icons.duckduckgo.com/ip3/${esc(h)}.ico" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.textContent=this.parentNode.dataset.l"></span>`;
+  return `<span class="${cls}${DARK_FAV.test(h) ? " inv" : ""}" data-l="${esc(h.charAt(0))}"><img src="https://icons.duckduckgo.com/ip3/${esc(h)}.ico" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.textContent=this.parentNode.dataset.l"></span>`;
 }
 const MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 function fmtDate(d) {

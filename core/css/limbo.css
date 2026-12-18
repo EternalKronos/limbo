@@ -525,3 +525,4 @@ form.drop{border-color:var(--acc)!important;box-shadow:0 0 0 3px #c9bfa622}
 .ffm i{width:20px;height:20px;border-radius:5px;display:grid;place-items:center;font:600 10.5px var(--mono);font-style:normal}.ffm i.w{background:#2f3d2f;color:#a9c4a5}.ffm i.d{background:#33333a;color:#aaa}.ffm i.l{background:#3d2c2c;color:#c9a1a1}
 .fsub{font:11.5px var(--mono);color:var(--dim);margin:12px 0 4px}
 .fst td,.fst th{text-align:center}.fst td:nth-child(2),.fst th:nth-child(2){text-align:left}.fst .fteam{display:flex;align-items:center;gap:8px;color:var(--txt);cursor:pointer}.fst tr.top td:first-child{box-shadow:inset 2px 0 #6b7f6a}.fst tr.low td:first-child{box-shadow:inset 2px 0 #7f5f5f}
+.inv img{filter:invert(1) brightness(.92)}
