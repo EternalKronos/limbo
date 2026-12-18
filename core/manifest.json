@@ -1,5 +1,5 @@
 {
-  "version": "1.89.0",
+  "version": "1.90.0",
   "minEngine": "1.0.0",
   "engine": {
     "version": "1.0.0",
@@ -19,13 +19,13 @@
     "fonts.css": "fbc432c5e9589bb049f8e671d75e4793cea7c2c1e83141bc45aa905e6cd97fab",
     "home.html": "bbbf83f3e9e492b4fb8a52ee5b6fc62aa4e4c97fd64462cb3cf063f9f226482d",
     "icon.png": "0962d9e002291f2ffd36d3e7a3d57e1e8b32123987c021d1af7ab107630f7a89",
-    "js/answers.js": "b63ead780427b166200e9c520dac37dcc0d5882c6947653101c227cd0a263fa5",
-    "js/app.js": "42fcd0f783795e698a3f7f9a697f1a422858c40c69327b2b01afda887d7474e8",
+    "js/answers.js": "dd1aa3ad907b694e334bba10975cff77ee7667ed642e7379a1d48368d3e70559",
+    "js/app.js": "58e2464e0426d50cec87e0837484ccd09f61fe25c86ed89d287003d75d40a32b",
     "js/cas.js": "bb9755cac4cf377177e237dfc2eefc8550f7b4febb8fe6583210550e9b9a4f6e",
     "js/complex.js": "1a222654e8319e8efd5c93fe6c72f3256b52447746f93ca51694d6438912b91d",
     "js/econ.js": "dfeb174a8ef776ad78994feacda5f36477ee9d75320c427b7fb18f6bf2a080e6",
     "js/figuras.js": "83667155661f887a35528764ad8ffea0115fdb32f9490c0b78f53b0b47dff53b",
-    "js/formulas.js": "34abe04984a8c01bda7e77751fea15a558e42aac3315cc9158d035253453d188",
+    "js/formulas.js": "2741d48e54f8f960ab6a2b12cc34e93c44700d507f58760f9b7c521caeecc408",
     "js/metrica.js": "5465629055e8eaf4bc84e6718379e55de5ae8756955bf513790c3dbeff07c296",
     "js/phrasal.js": "a9bd4c748b57ca258e275648bbc1bebd8009a5da977f4dc11017ecc2736ba920",
     "js/sources.js": "b11d20363c3767e0be61d46448875e0f1945ad8dd97aaf1096c77cc9ab876fbd",

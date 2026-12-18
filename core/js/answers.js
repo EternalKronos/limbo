@@ -1194,7 +1194,7 @@ const ANSWERS = [
     if (/^(formulario|f[oó]rmulas)( de f[ií]sica)?$|^(physics )?formulas?( sheet)?$|^f[oó]rmulas f[ií]sica$/i.test(t)) return { f: null };
     const pre = t.match(/^(?:f[oó]rmula(?: de(?:l| la| los| las)?)?|calcular(?: el| la| los| las)?|calculadora(?: de(?:l| la)?)?|formula for|calculate(?: the)?)\s+(.+)$/i) || t.match(/^(.+?)\s+(?:f[oó]rmula|formula)$/i);
     if (pre) { const f = FS.find(pre[1]); return f ? { f } : null; }
-    const f = FS.find(t); if (f && /(ley|law|arco|arc length|sector|young|modulus|centr[ií]pet|cin[eé]tica|potencial|kinetic|potential|resistividad|resistivity|refracci|refractive|cr[ií]tico|critical|interna|internal|electromotriz|emf|gravitaci|=|momentum|momento lineal|fot[oó]n|photon|hooke|snell|coulomb|ohm)/i.test(t)) return { f };
+    const f = FS.find(t); if (f && /(ley|law|stokes|upthrust|empuje|arqu[ií]medes|archimedes|arco|arc length|sector|young|modulus|centr[ií]pet|cin[eé]tica|potencial|kinetic|potential|resistividad|resistivity|refracci|refractive|cr[ií]tico|critical|interna|internal|electromotriz|emf|gravitaci|=|momentum|momento lineal|fot[oó]n|photon|hooke|snell|coulomb|ohm)/i.test(t)) return { f };
     return null;
   }, run: (m, el) => {
     const FS = window.FORMULAS, groups = [...new Set(FS.F.map(f => f.g))];
@@ -1532,6 +1532,47 @@ const ANSWERS = [
       };
       next();
     };
+  } },
+  { id: "vectors", test: q => {
+    const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
+    const F = [...t.matchAll(/(-?[\d.,]+)\s*n\s*(?:a|at|con|formando)?\s*(-?[\d.,]+)\s*(?:°|º|grados|degrees)/g)].map(x => [+x[1].replace(",", "."), +x[2].replace(",", ".")]);
+    if (/^(resolver (una )?fuerza|descomponer (una )?fuerza|componentes de (una )?fuerza|resultante de (las |dos |varias )?fuerzas|fuerza resultante|suma de (fuerzas|vectores)|sumar vectores|resolving forces|resolve (a )?force|resultant force|vector components|components of a force|adding vectors)\b/.test(t)) return { F };
+    if (F.length >= 1 && /(fuerza|force|vector|resultante|resultant|componentes|components)/.test(t)) return { F };
+    return null;
+  }, run: (m, el) => {
+    const D = Math.PI / 180, init = m.F.length ? m.F : [[10, 30], [8, 120]];
+    el.innerHTML = card("mecánica · fuerzas: componentes y resultante", `<canvas style="width:100%;height:240px;display:block;margin-bottom:10px"></canvas><div class="vrows"></div><div class="row"><button class="copy vadd">+ otra fuerza</button></div><div class="cas vo" style="margin-top:8px"></div><div class="sm" style="margin-top:6px">Ángulos medidos desde el eje <i>x</i> positivo (horizontal, hacia la derecha), en sentido antihorario.</div>`);
+    const rows = $(".vrows", el), cv = $("canvas", el), o = $(".vo", el), f = x => fmt(Math.round(x * 1000) / 1000).replace("-", "−");
+    const addRow = (F = "", a = "") => { if ($$(".vr", rows).length >= 4) return; rows.insertAdjacentHTML("beforeend", `<div class="sv vr" style="grid-template-columns:1fr 1fr;margin-bottom:6px"><label><b>F<sub>${$$(".vr", rows).length + 1}</sub></b><span>módulo</span><input data-k="F" inputmode="decimal" value="${String(F).replace(".", ",")}" placeholder="?"><i>N</i></label><label><b>θ<sub>${$$(".vr", rows).length + 1}</sub></b><span>ángulo</span><input data-k="a" inputmode="decimal" value="${String(a).replace(".", ",")}" placeholder="?"><i>°</i></label></div>`); };
+    init.forEach(([F, a]) => addRow(F, a)); if (init.length === 1) addRow();
+    const val = i => { const s = i.value.trim().replace(",", "."); return s === "" || !isFinite(+s) ? null : +s; };
+    const line = (l, r, big) => `<div class="cl${big ? " cbig" : ""}"><span>${l}</span><b>${r}</b></div>`, hd = t => `<div class="cl" style="margin-top:12px"><span style="font:11.5px var(--mono);color:var(--dim)">${t}</span></div>`;
+    const calc = () => {
+      const Fs = $$(".vr", rows).map(r => [val($("[data-k=F]", r)), val($("[data-k=a]", r))]).filter(([F, a]) => F != null && a != null);
+      if (!Fs.length) { o.innerHTML = `<div class="sm">Escribe el módulo y el ángulo de cada fuerza.</div>`; draw([], null); return; }
+      let H = hd("componentes de cada fuerza"), X = 0, Y = 0;
+      Fs.forEach(([F, a], i) => { const x = F * Math.cos(a * D), y = F * Math.sin(a * D); X += x; Y += y;
+        H += line(`<i>F</i><sub>${i + 1}</sub>:`, `<i>x</i> = ${f(F)} cos ${f(a)}° = ${f(x)} N &nbsp;·&nbsp; <i>y</i> = ${f(F)} sen ${f(a)}° = ${f(y)} N`); });
+      let R = null;
+      if (Fs.length > 1) {
+        R = [X, Y]; const mag = Math.hypot(X, Y), ang = Math.atan2(Y, X) / D;
+        H += hd("se suman las componentes") + line("<i>R<sub>x</sub></i> =", `${Fs.map(([F, a]) => f(F * Math.cos(a * D))).join(" + ").replace(/\+ −/g, "− ")} = ${f(X)} N`) + line("<i>R<sub>y</sub></i> =", `${Fs.map(([F, a]) => f(F * Math.sin(a * D))).join(" + ").replace(/\+ −/g, "− ")} = ${f(Y)} N`)
+          + hd("resultante") + line("|<i>R</i>| = √(<i>R<sub>x</sub></i><sup>2</sup> + <i>R<sub>y</sub></i><sup>2</sup>) =", `√(${f(X)}<sup>2</sup> + ${f(Y)}<sup>2</sup>) = ${f(mag)} N`, true)
+          + line("dirección:", `θ = arctg ${CAS.frac(f(Y), f(X))}${X < 0 ? " (+180° porque R<sub>x</sub> &lt; 0)" : ""} = ${f(ang)}°`, true)
+          + (mag < 1e-9 ? line("", "la resultante es cero: las fuerzas están en equilibrio") : "");
+      }
+      o.innerHTML = H; draw(Fs, R);
+    };
+    const draw = (Fs, R) => {
+      const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext("2d"); g.scale(dpr, dpr);
+      const cx = W / 2, cy = H / 2, vecs = Fs.map(([F, a]) => [F * Math.cos(a * D), F * Math.sin(a * D)]).concat(R ? [R] : []), mx = Math.max(1e-9, ...vecs.map(v => Math.hypot(...v))), k = (Math.min(W, H) / 2 - 24) / mx;
+      g.strokeStyle = "#2a2a30"; g.beginPath(); g.moveTo(0, cy); g.lineTo(W, cy); g.moveTo(cx, 0); g.lineTo(cx, H); g.stroke();
+      const arrow = (x, y, col, lbl, dash) => { const ex = cx + x * k, ey = cy - y * k, an = Math.atan2(ey - cy, ex - cx); g.strokeStyle = g.fillStyle = col; g.lineWidth = 2; g.setLineDash(dash ? [6, 4] : []); g.beginPath(); g.moveTo(cx, cy); g.lineTo(ex, ey); g.stroke(); g.setLineDash([]); g.beginPath(); g.moveTo(ex, ey); g.lineTo(ex - 9 * Math.cos(an - .4), ey - 9 * Math.sin(an - .4)); g.lineTo(ex - 9 * Math.cos(an + .4), ey - 9 * Math.sin(an + .4)); g.closePath(); g.fill(); g.font = "12px IBM Plex Mono, Consolas, monospace"; g.fillText(lbl, ex + (x >= 0 ? 6 : -6 - g.measureText(lbl).width), ey + (y >= 0 ? -6 : 14)); };
+      Fs.forEach(([F, a], i) => arrow(F * Math.cos(a * D), F * Math.sin(a * D), "#8a8a92", "F" + (i + 1)));
+      if (R && Math.hypot(...R) > 1e-9) arrow(R[0], R[1], "#c9bfa6", "R", true);
+    };
+    $(".vadd", el).onclick = () => { addRow(); calc(); };
+    el.oninput = calc; requestAnimationFrame(calc);
   } },
   { id: "money", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
