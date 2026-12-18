@@ -1258,7 +1258,7 @@ async function runCmd(c, arg) {
     }
     case "capture-text": run("capture-area", "text"); break;
     case "following": go("limbo://siguiendo"); break;
-    case "open-file": { const urls = await L.pickFile().catch(() => []); urls.forEach((u, i) => newTab(u, i === urls.length - 1)); break; }
+    case "open-file": { const urls = await L.pickFile().catch(() => []); let after = active; urls.forEach((u, i) => { after = newTab(u, i === urls.length - 1, { after }); }); break; }
     case "yt-thumb": { const id = ((t.url || "").match(/youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/)([\w-]{11})/) || [])[1]; if (!id) { toast("Abre primero un vídeo de YouTube"); break; } L.thumb(t.wcid, id); break; }
     case "panel": P.on = !P.on; paintPanel(); pSave(); if (P.on && P.cur === "notas") setTimeout(() => $("#notes").focus(), 50); break;
     case "notes": P.on = true; P.cur = "notas"; paintPanel(); pSave(); setTimeout(() => $("#notes").focus(), 50); break;
@@ -1333,7 +1333,7 @@ function tabMenuAction(t, a) { if (a === "pin") { t.pinned = !t.pinned; t.el.cla
 
 // archivos soltados sobre la barra de pestañas o la de direcciones: se abren en pestañas nuevas
 document.addEventListener("dragover", e => { if ([...(e.dataTransfer?.types || [])].includes("Files")) e.preventDefault(); });
-document.addEventListener("drop", e => { const fs = [...(e.dataTransfer?.files || [])]; if (!fs.length) return; e.preventDefault(); fs.slice(0, 20).map(f => L.fileURL(f)).filter(Boolean).forEach((u, i, a) => newTab(u, i === a.length - 1)); });
+document.addEventListener("drop", e => { const fs = [...(e.dataTransfer?.files || [])]; if (!fs.length) return; e.preventDefault(); let after = active; fs.slice(0, 20).map(f => L.fileURL(f)).filter(Boolean).forEach((u, i, a) => { after = newTab(u, i === a.length - 1, { after }); }); });
 L.on("cmd", run);
 L.on("toast", msg => toast(msg));
 L.on("perm-ask", p => {
@@ -1372,7 +1372,9 @@ L.on("focus-block", (wcid, url) => { const t = tabs.find(x => x.wcid === wcid) |
 let FOCUS = { until: 0 };
 async function paintFocus() { try { FOCUS = await L.get("focus"); } catch {} const left = FOCUS.until - Date.now(), el = $("#focus"); if (left > 0) { el.classList.add("on"); el.querySelector("span").textContent = "foco " + Math.floor(left / 60e3) + ":" + String(Math.floor(left % 60e3 / 1e3)).padStart(2, "0"); } else el.classList.remove("on"); }
 setInterval(() => { if (FOCUS.until > Date.now() || $("#focus").classList.contains("on")) { const left = FOCUS.until - Date.now(); if (left <= 0) { $("#focus").classList.remove("on"); if (FOCUS.until) toast("Fin del modo foco. ¡Buen trabajo!"); FOCUS.until = 0; } else $("#focus span").textContent = "foco " + Math.floor(left / 60e3) + ":" + String(Math.floor(left % 60e3 / 1e3)).padStart(2, "0"); } }, 1000);
-L.on("open-tab", (url, focus) => newTab(url, focus, { hlQ: active && serpQ(active.url) }));
+// varias seguidas (enlaces abiertos desde otro programa, varios archivos): se quedan en el orden en que llegan
+let burst = { t: 0, after: null };
+L.on("open-tab", (url, focus) => { const now = Date.now(), after = now - burst.t < 400 && burst.after && tabs.includes(burst.after) ? burst.after : active; const t = newTab(url, focus, { hlQ: active && serpQ(active.url), after }); burst = { t: now, after: t }; });
 L.on("search-tab", q => newTab(HOME + "#" + new URLSearchParams({ q }).toString(), true));
 L.on("win-fullscreen", on => { if (!on) document.body.classList.remove("fs"); });
 L.on("data-cleared", () => toast("Datos borrados. Se han cerrado todas las sesiones."));
