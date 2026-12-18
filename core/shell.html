@@ -287,7 +287,7 @@ const I = {
   mute: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9h4l5-4v14l-5-4H4zM17 9l4 6M21 9l-4 6"/></svg>',
 };
 const tabs = []; let active = null, seq = 0, split = null;
-const closed = [];
+const closed = [], closedInfo = new Map();
 let S = {}; let BM = [];
 const isHome = u => (u || "").startsWith(HOME);
 const looksUrl = s => /^(https?|file):\/\//i.test(s) || /^localhost(:\d+)?(\/|$)/.test(s) || /^[\w-]+(\.[\w-]+)+(:\d+)?(\/\S*)?$/.test(s) || /^\d{1,3}(\.\d{1,3}){3}(:\d+)?/.test(s);
@@ -347,6 +347,8 @@ function mount(t) {
   wv.setAttribute("allowpopups", "");
   wv.setAttribute("webpreferences", "contextIsolation=yes");
   wv.setAttribute("src", t.url);
+  // si la pestaña ya se cerró o aún no ha cargado, estas funciones fallan en el acto: se convierten en promesas rechazadas (que sí se recogen)
+  for (const k of ["executeJavaScript", "insertCSS", "removeInsertedCSS", "capturePage"]) { const f = wv[k].bind(wv); wv[k] = (...a) => { try { return f(...a); } catch (e) { return Promise.reject(e); } }; }
   wv.addEventListener("dom-ready", () => { t.darkKeys = []; t.hideKeys = []; if (t.ready) { applyDark(t); applyHide(t); applyZoom(t); } if (!t.ready) { t.ready = true; t.wcid = wv.getWebContentsId(); if (t.zoom) wv.setZoomLevel(t.zoom); if (t.muted) wv.setAudioMuted(true); applyDark(t); applyHide(t); } if (t === active) syncNav(); });
   wv.addEventListener("did-start-loading", () => { t.loading = true; t.failed = ""; paintTab(t); if (t === active) { syncNav(); bar(25); } });
   wv.addEventListener("did-stop-loading", () => {
@@ -446,7 +448,7 @@ function layout() {
 }
 function closeTab(t) {
   const i = tabs.indexOf(t); if (i < 0) return;
-  if (!t.incog && !isHome(t.url)) closed.push(t.failed || t.url);
+  if (!t.incog && !isHome(t.url)) { closed.push(t.failed || t.url); closedInfo.set(t.failed || t.url, t.title || ""); if (closed.length > 50) closed.shift(); }
   if (split && (t === split.a || t === split.b)) split = null;
   tabs.splice(i, 1); t.el.remove(); if (t.wv) t.wv.remove();
   if (!tabs.length) { newTab(); return; }
@@ -1034,7 +1036,7 @@ $("#tabs").addEventListener("wheel", e => { $("#tabs").scrollLeft += e.deltaY; }
 
 function mainMenu(x, y) {
   popMenu([
-    ["Nueva pestaña", "Ctrl T", () => run("new-tab")], ["Nueva pestaña de incógnito", "Ctrl Mayús N", () => run("incognito")], ["Reabrir pestaña cerrada", "Ctrl Mayús T", () => run("reopen")], ["Abrir archivo…", "Ctrl O", () => run("open-file")],
+    ["Nueva pestaña", "Ctrl T", () => run("new-tab")], ["Nueva pestaña de incógnito", "Ctrl Mayús N", () => run("incognito")], ["Reabrir pestaña cerrada", "Ctrl Mayús T", () => run("reopen")], ["Pestañas cerradas…", "", () => run("closed-tabs")], ["Abrir archivo…", "Ctrl O", () => run("open-file")],
     null,
     ["Historial", "Ctrl H", () => run("history")], ["Marcadores", "Ctrl Mayús O", () => run("bookmarks")], ["Subrayados", "", () => run("marks")], ["Webs que sigo", "", () => run("following")], ["Páginas vigiladas", "", () => run("watches")], ["Descargas", "Ctrl J", () => run("downloads")],
     null,
@@ -1058,7 +1060,7 @@ $("#fClose").onclick = closeFind;
 
 /* ---------- paleta de comandos (Ctrl K) ---------- */
 const CMDS = [
-  ["Nueva pestaña", "new-tab", "Ctrl T"], ["Nueva pestaña de incógnito", "incognito", "Ctrl Mayús N"], ["Reabrir pestaña cerrada", "reopen", "Ctrl Mayús T"], ["Cerrar pestaña", "close-tab", "Ctrl W"],
+  ["Nueva pestaña", "new-tab", "Ctrl T"], ["Nueva pestaña de incógnito", "incognito", "Ctrl Mayús N"], ["Reabrir pestaña cerrada", "reopen", "Ctrl Mayús T"], ["Pestañas cerradas recientemente", "closed-tabs", ""], ["Cerrar pestaña", "close-tab", "Ctrl W"],
   ["Historial", "history", "Ctrl H"], ["Marcadores", "bookmarks", ""], ["Subrayados", "marks", ""], ["Oscurecer / aclarar esta web", "dark-site", ""], ["Resumir esta página", "summary", ""], ["Leer más tarde (guardar sin conexión)", "later", ""], ["Guardar pestañas como colección", "save-collection", ""], ["Cerrar pestañas duplicadas", "close-dupes", ""], ["Pestañas en vertical / arriba", "vtabs", ""], ["Avisarme si cambia esta página", "watch", ""], ["Páginas vigiladas", "watches", ""], ["Tiempo en cada web", "usage", ""], ["Abrir esta página en el móvil (código QR)", "qr", ""], ["Oscurecer todas las webs claras (activar/desactivar)", "auto-dark", ""], ["Recortar una captura", "capture-area", "Ctrl Mayús S"], ["Copiar el texto de una zona (de una imagen, un PDF escaneado, un vídeo…)", "capture-text", "Ctrl Mayús X"], ["Captura de la página entera", "capture-full", ""], ["Quitar subrayados de esta página", "unmark-page", ""], ["Siguiente coincidencia de mi búsqueda", "hl-next", ""], ["Guardar en marcadores", "bookmark", "Ctrl D"], ["Barra de marcadores: mostrar / ocultar", "bmbar", "Ctrl Mayús B"], ["Descargas", "downloads", "Ctrl J"], ["Ajustes", "settings", "Ctrl ,"],
   ["Modo lectura", "reader", "F9"], ["Leer la página en voz alta", "read-aloud", ""], ["Traducir página al español", "translate", ""], ["Captura de lo visible", "capture", ""], ["Imprimir", "print", "Ctrl P"], ["Guardar página como PDF", "pdf", ""], ["Guardar página (un solo archivo para verla sin internet)", "save-page", ""], ["Vista dividida", "split", ""], ["Pantalla completa", "fullscreen", "F11"],
   ["Buscar en la página", "find", "Ctrl F"], ["Silenciar / activar sonido de la pestaña", "mute", ""], ["Fijar / desfijar pestaña", "pin", ""], ["Duplicar pestaña", "duplicate", ""],
@@ -1125,6 +1127,12 @@ async function runCmd(c, arg) {
     case "incognito": newTab(arg && /^https?:/.test(arg) ? arg : HOME, true, { incog: true }); break;
     case "close-tab": closeTab(t); break;
     case "reopen": if (closed.length) newTab(closed.pop()); else toast("No hay pestañas cerradas que reabrir"); break;
+    case "closed-tabs": {
+      if (!closed.length) { toast("No has cerrado ninguna pestaña todavía"); break; }
+      const r = $("#bMenu").getBoundingClientRect();
+      popMenu(closed.slice(-12).reverse().map(u => [(closedInfo.get(u) || hostOf(u) || u).slice(0, 60), hostOf(u), () => { const i = closed.lastIndexOf(u); if (i >= 0) closed.splice(i, 1); newTab(u); }]), r.right - 340, r.bottom + 4);
+      break;
+    }
     case "focus-address": $("#url").focus(); break;
     case "reload": wv && wv.reload(); break;
     case "back": if (wv && wv.canGoBack()) wv.goBack(); break;
