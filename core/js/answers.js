@@ -853,6 +853,73 @@ const ANSWERS = [
     };
     el.oninput = calc; calc();
   } },
+  { id: "incl", test: q => {
+    const t = q.trim().toLowerCase();
+    if (!/^(calculadora de |fuerzas en (un|el) )?(plano inclinado|(rough |smooth )?inclined plane|particle on an? (rough |smooth )?(inclined )?plane)\b/.test(t)) return null;
+    const num = re => { const x = t.match(re); return x ? +x[1].replace(",", ".") : null; };
+    return { m: num(/([\d.,]+)\s*kg/), th: num(/([\d.,]+)\s*(?:°|º|grados|degrees|deg)/), mu: num(/(?:μ|mu|coeficiente(?: de rozamiento)?|coefficient(?: of friction)?)\s*=?\s*([\d.,]+)/), P: num(/([\d.,]+)\s*n\b/), smooth: /smooth|liso|sin rozamiento/.test(t) };
+  }, run: (m, el) => {
+    const V = [["m", "masa", "kg", m.m ?? ""], ["th", "ángulo", "°", m.th ?? ""], ["mu", "coef. de rozamiento", "μ", m.smooth ? "0" : m.mu ?? ""], ["P", "fuerza paralela al plano", "N", m.P ?? "0"], ["g", "gravedad", "m/s²", "9,8"]];
+    el.innerHTML = card("mecánica · partícula en un plano inclinado", `<canvas style="width:100%;height:230px;display:block;margin-bottom:10px"></canvas><div class="sv">${V.map(([k, n, u, d]) => `<label><b>${k === "th" ? "θ" : k === "mu" ? "μ" : k}</b><span>${n}</span><input data-k="${k}" inputmode="decimal" value="${String(d).replace(".", ",")}" placeholder="?" spellcheck="false"><i>${u}</i></label>`).join("")}</div>
+      <div class="cas" id="io" style="margin-top:12px"></div><div class="sm" style="margin-top:6px">Parte del reposo. P va paralela al plano: positiva hacia arriba (o hacia la derecha si θ = 0), negativa hacia abajo. Con θ = 0 es un suelo horizontal.</div>`);
+    const v = k => { const s = $(`[data-k=${k}]`, el).value.trim().replace(",", "."); return s === "" || !isFinite(+s) ? null : +s; };
+    const f = x => fmt(Math.round(x * 1000) / 1000).replace(/^-/, "−"), line = (l, r, big) => `<div class="cl${big ? " cbig" : ""}"><span>${l}</span><b>${r}</b></div>`,
+      hd = t => `<div class="cl" style="margin-top:12px"><span style="font:11.5px var(--mono);color:var(--dim)">${t}</span></div>`;
+    const cv = $("canvas", el);
+    const draw = (th, arrows) => {
+      const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext("2d"); g.scale(dpr, dpr);
+      const r = Math.max(0, Math.min(70, th)) * Math.PI / 180, base = Math.min(W * 0.62, 420), x0 = (W - base) / 2 - 20, y0 = H - 18, hgt = Math.min(base * Math.tan(r), H - 40), bx = hgt / Math.tan(r || 1e-9);
+      const ex = r ? x0 + bx : x0 + base, ey = y0 - hgt;
+      g.strokeStyle = "#62626a"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x0, y0); g.lineTo(r ? ex : x0 + base, y0); if (r) { g.lineTo(ex, ey); g.closePath(); } g.stroke();
+      if (r) { g.beginPath(); g.arc(x0, y0, 34, -r, 0); g.stroke(); g.fillStyle = "#8a8a92"; g.font = "12px IBM Plex Mono, Consolas, monospace"; g.fillText("θ", x0 + 40, y0 - 6); }
+      // bloque a mitad de la rampa
+      const L = Math.hypot(ex - x0, ey - y0), t = 0.55, cx = x0 + (ex - x0) * t, cy = y0 + (ey - y0) * t, ux = (ex - x0) / L, uy = (ey - y0) / L, nx = uy, ny = -ux; // n: normal hacia fuera
+      const s = 30, px = cx + nx * s / 2, py = cy + ny * s / 2;
+      g.save(); g.translate(px, py); g.rotate(Math.atan2(uy, ux)); g.fillStyle = "#26262b"; g.strokeStyle = "#c9bfa6"; g.lineWidth = 1.5; g.fillRect(-s / 2, -s / 2, s, s); g.strokeRect(-s / 2, -s / 2, s, s); g.restore();
+      const arrow = (x, y, dx, dy, col, lbl) => {
+        const len = Math.hypot(dx, dy); if (len < 2) return; const ax = x + dx, ay = y + dy, a2 = Math.atan2(dy, dx);
+        g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.lineTo(ax, ay); g.stroke();
+        g.beginPath(); g.moveTo(ax, ay); g.lineTo(ax - 9 * Math.cos(a2 - .4), ay - 9 * Math.sin(a2 - .4)); g.lineTo(ax - 9 * Math.cos(a2 + .4), ay - 9 * Math.sin(a2 + .4)); g.closePath(); g.fill();
+        g.font = "12px IBM Plex Mono, Consolas, monospace"; g.fillText(lbl, ax + (dx >= 0 ? 6 : -6 - g.measureText(lbl).width), ay + (dy >= 0 ? 14 : -6));
+      };
+      if (!arrows) return;
+      const k = 62 / Math.max(...arrows.map(a => Math.abs(a.v)), 1e-9);
+      for (const a of arrows) {
+        const len = Math.max(Math.abs(a.v) * k, a.v ? 16 : 0);
+        if (a.d === "W") arrow(px, py, 0, len, "#8a8a92", a.l);
+        else if (a.d === "R") arrow(px + nx * s / 2, py + ny * s / 2, nx * len, ny * len, "#c9bfa6", a.l);
+        else { const sg = Math.sign(a.v), o = a.d === "F" ? -s / 2 + 4 : s / 2 - 4; const sx = px + ux * sg * s / 2 + nx * (a.d === "F" ? -s / 2 + 3 : 0), sy = py + uy * sg * s / 2 + ny * (a.d === "F" ? -s / 2 + 3 : 0); arrow(sx, sy, ux * sg * len, uy * sg * len, a.d === "F" ? "#c97878" : "#e6e4df", a.l); void o; }
+      }
+    };
+    const calc = () => {
+      const M = v("m"), th = v("th"), mu = v("mu") ?? 0, P = v("P") || 0, g = v("g") || 9.8, o = $("#io", el);
+      if (M == null || th == null) { o.innerHTML = `<div class="sm">Escribe la masa y el ángulo del plano.</div>`; draw(th ?? 30); return; }
+      if (M <= 0 || th < 0 || th >= 90 || mu < 0) { o.innerHTML = `<div class="sm">Revisa los datos: masa > 0, ángulo entre 0° y 90° y μ ≥ 0.</div>`; draw(30); return; }
+      const r = th * Math.PI / 180, Wt = M * g, R = Wt * Math.cos(r), Wd = Wt * Math.sin(r), Fmax = mu * R, D = P - Wd; // D > 0: tiende a subir
+      const UP = th ? "hacia arriba" : "hacia la derecha", DN = th ? "hacia abajo" : "hacia la izquierda", PL = th ? " del plano" : "";
+      let Hh = hd("peso") + line("<i>W</i> = <i>mg</i> =", `${f(M)} · ${f(g)} = ${f(Wt)} N`);
+      Hh += hd("perpendicular al plano (no se mueve en esa dirección)") + line("<i>R</i> = <i>mg</i> cos θ =", `${f(Wt)} · cos ${f(th)}° = ${f(R)} N`, true);
+      if (th) Hh += hd("componente del peso a lo largo del plano (hacia abajo)") + line("<i>mg</i> sen θ =", `${f(Wt)} · sen ${f(th)}° = ${f(Wd)} N`);
+      Hh += hd("rozamiento máximo") + line("<i>F</i><sub>máx</sub> = μ<i>R</i> =", mu ? `${f(mu)} · ${f(R)} = ${f(Fmax)} N` : "0 N (plano liso)");
+      Hh += hd("fuerzas a lo largo del plano sin contar el rozamiento") + line("", `${P ? f(Math.abs(P)) + " N " + (P > 0 ? UP : DN) : th ? "solo el peso" : "ninguna"}${th && P ? " y " + f(Wd) + " N hacia abajo" : ""} → ${Math.abs(D) < 1e-9 ? (th || P ? "se equilibran" : "nada lo empuja") : f(Math.abs(D)) + " N " + (D > 0 ? UP : DN) + PL}`);
+      let Fr = 0, a = 0;
+      if (Math.abs(D) <= Fmax + 1e-9) {
+        Fr = -D;
+        Hh += hd("¿se mueve?") + line("", `${f(Math.abs(D))} N ≤ ${f(Fmax)} N → el rozamiento lo frena: <b>sigue en reposo</b>${Math.abs(Math.abs(D) - Fmax) < 1e-6 && D ? " (equilibrio límite)" : ""}`, true)
+          + line("rozamiento real:", Math.abs(D) < 1e-9 ? "0 N (no hace falta)" : `${f(Math.abs(D))} N ${D > 0 ? DN : UP}${PL} (no llega al máximo)`);
+      } else {
+        const up = D > 0; Fr = up ? -Fmax : Fmax; a = (Math.abs(D) - Fmax) / M;
+        Hh += hd("¿se mueve?") + line("", `${f(Math.abs(D))} N > ${f(Fmax)} N → <b>se mueve ${up ? UP : DN}</b>${Fmax ? " y el rozamiento es el máximo, en contra" : " (no hay rozamiento que lo frene)"}`)
+          + hd("segunda ley de Newton a lo largo del plano (<i>F</i> = <i>ma</i>)") + line("", Fmax ? `${f(Math.abs(D))} − ${f(Fmax)} = ${f(M)} · <i>a</i>` : `${f(Math.abs(D))} = ${f(M)} · <i>a</i>`) + line("<i>a</i> =", `${CAS.frac(f(Math.abs(D) - Fmax), f(M))} = ${f(a)} m/s<sup>2</sup> ${up ? UP : DN}${PL}`, true);
+      }
+      if (th && !P) Hh += hd("dato útil") + line("para que no deslice hace falta", `μ ≥ tan θ = tan ${f(th)}° = ${f(Math.tan(r))}`);
+      o.innerHTML = Hh;
+      const arr = [{ d: "W", v: Wt, l: "mg" }, { d: "R", v: R, l: "R" }];
+      if (P) arr.push({ d: "P", v: P, l: "P" }); if (Math.abs(Fr) > 1e-9) arr.push({ d: "F", v: Fr, l: "F" });
+      draw(th, arr);
+    };
+    el.oninput = calc; requestAnimationFrame(calc);
+  } },
   { id: "money", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
     if (/^(calculadora de )?(inter[eé]s compuesto|compound interest( calculator)?)$/.test(t)) return { k: "ci" };

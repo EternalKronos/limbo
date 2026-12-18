@@ -1,5 +1,5 @@
 {
-  "version": "1.72.2",
+  "version": "1.73.0",
   "minEngine": "1.0.0",
   "engine": {
     "version": "1.0.0",
@@ -19,8 +19,8 @@
     "fonts.css": "fbc432c5e9589bb049f8e671d75e4793cea7c2c1e83141bc45aa905e6cd97fab",
     "home.html": "3047a778199b49d9b8ce5b7a1c08710a8c47cdede597cf7294ce60be749e662a",
     "icon.png": "0962d9e002291f2ffd36d3e7a3d57e1e8b32123987c021d1af7ab107630f7a89",
-    "js/answers.js": "267997fcfbf4e76c928b85a29fdbc7dd202b8e449f05fa5dceaa2eb419a07bcc",
-    "js/app.js": "24537b76c0628e636928abd36660e7b104fd53fe02136fae0e98aeb91c193a29",
+    "js/answers.js": "c837858c1990aceafa4b3ebcd39ee0d78801fa7b1f4065cbe74fbc4c1ed640ce",
+    "js/app.js": "65a97324b6198197a916b9294082cba71627a40f4410d54facd95817a74c04b7",
     "js/cas.js": "bb9755cac4cf377177e237dfc2eefc8550f7b4febb8fe6583210550e9b9a4f6e",
     "js/sources.js": "3d1000729bc01dd39511165ddd064ababcad29fde10a7a11487f68fb0c56e3e5",
     "js/util.js": "0ff4fa18d26d16cf454d6bc942af4c015d3a467d716beb28ed9c50e0a7b185b5",
