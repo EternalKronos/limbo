@@ -952,6 +952,7 @@ async function pageSettings() {
       <div class="opt" id="hidebox"><div class="l"><b>Elementos ocultados</b><span>Clic derecho en una web → «Ocultar este elemento» para quitar banners, avisos fijos o lo que estorbe. Se recuerda por web.</span></div></div>
     </div>
     <div class="sec"><h2>Leer y estudiar</h2>
+      ${sw("lookup", "Diccionario al hacer doble clic", "En webs en inglés, al hacer doble clic en una palabra aparece «Definir»: significado, pronunciación y traducción al español.")}
       ${sw("highlightQ", "Resaltar lo que buscaste", "Al abrir un resultado, marca tus palabras en la página. El botón del lápiz en la barra salta de una a otra.")}
       ${sw("resume", "Seguir leyendo donde lo dejaste", "Recuerda por dónde ibas en los artículos largos y te ofrece volver a ese punto. También aparecen en la página de inicio.")}
       ${sw("memory", "Memoria de páginas", "Guarda el texto de las webs que visitas (solo en este ordenador) para encontrarlas después buscando lo que decían.")}

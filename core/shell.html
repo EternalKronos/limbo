@@ -495,7 +495,8 @@ async function saveZoom(t) {
 function applyZoom(t) {
   if (!t || !t.wv || !t.ready || !/^https?:/.test(t.url)) return;
   const z = (S.zoomSites || {})[hostOf(t.url)] || 0;
-  if (z !== t.zoom) { t.zoom = z; t.wv.setZoomLevel(z); if (t === active) syncNav(); }
+  let real = t.zoom; try { real = t.wv.getZoomLevel(); } catch {}
+  if (z !== t.zoom || z !== real) { t.zoom = z; t.wv.setZoomLevel(z); if (t === active) syncNav(); }
 }
 
 /* ---------- información del sitio (candado) ---------- */

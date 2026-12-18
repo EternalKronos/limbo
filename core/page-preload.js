@@ -84,3 +84,45 @@ if (/^https?:$/.test(location.protocol) && window === window.top) {
   });
   ipcRenderer.on("limbo:pw-probe", () => ipcRenderer.send("limbo:pw-probe-answer", !!document.querySelector("input[type=password]")));
 }
+
+// Diccionario al hacer doble clic (webs en inglés): aparece «Definir» junto a la palabra
+if (/^https?:$/.test(location.protocol)) {
+  let on = true; try { on = ipcRenderer.sendSync("limbo:lookup-pref"); } catch {}
+  if (on) {
+    let host = null, root = null;
+    const close = () => { if (host) { host.remove(); host = null; } };
+    const ensure = () => {
+      close(); host = document.createElement("limbo-lookup"); root = host.attachShadow({ mode: "closed" });
+      root.innerHTML = `<style>:host{all:initial}.w{position:absolute;z-index:2147483647;font:13px/1.45 "Segoe UI",system-ui,sans-serif;color:#e6e4df}
+        .chip{background:#18181c;border:1px solid #3f3f46;border-radius:7px;padding:3px 9px;cursor:pointer;color:#e6e4df;font:12px "Segoe UI",system-ui,sans-serif;box-shadow:0 6px 18px #0009}.chip:hover{border-color:#c9bfa6}
+        .card{width:330px;max-height:360px;overflow:auto;background:#121215;border:1px solid #2e2e35;border-radius:12px;padding:14px 16px;box-shadow:0 18px 50px #000c}
+        .hd{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.wd{font:600 19px Georgia,serif}.ipa{font:12px Consolas,monospace;color:#9a9aa2}.sp{background:none;border:1px solid #2e2e35;border-radius:6px;color:#e6e4df;cursor:pointer;font-size:11px;padding:1px 7px}
+        .es{margin:6px 0 2px;color:#c9bfa6}.pos{margin-top:10px;font:11px Consolas,monospace;color:#c9bfa6}ol{margin:4px 0 0;padding-left:18px}li{margin:3px 0}.ex{color:#9a9aa2;font-style:italic}.syn{color:#62626a;font-size:12px;margin-top:3px}
+        .ft{margin-top:10px;font-size:11.5px;color:#62626a}.ft a{color:#9a9aa2}.ld{color:#9a9aa2}</style><div class="w"></div>`;
+      document.documentElement.appendChild(host); return root.querySelector(".w");
+    };
+    const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    addEventListener("dblclick", () => setTimeout(() => {
+      const lang = (document.documentElement.lang || "").toLowerCase();
+      if (lang && !lang.startsWith("en")) return;
+      const sel = getSelection(), word = sel.toString().trim();
+      if (!/^[A-Za-z][A-Za-z'-]{1,29}$/.test(word) || !sel.rangeCount) return;
+      const r = sel.getRangeAt(0).getBoundingClientRect(); if (!r.width) return;
+      const box = ensure(); box.style.left = (scrollX + r.left) + "px"; box.style.top = (scrollY + r.bottom + 6) + "px";
+      box.innerHTML = `<button class="chip">Definir</button>`;
+      box.querySelector(".chip").onclick = async ev => {
+        ev.stopPropagation(); box.innerHTML = `<div class="card"><span class="ld">Buscando «${esc(word)}»…</span></div>`;
+        const left = Math.min(scrollX + r.left, scrollX + innerWidth - 350); box.style.left = Math.max(scrollX + 8, left) + "px";
+        const d = await ipcRenderer.invoke("limbo:lookup", word).catch(() => null);
+        if (!host) return;
+        if (!d || (!d.meanings.length && !d.es)) { box.innerHTML = `<div class="card"><span class="ld">No encuentro «${esc(word)}» en el diccionario.</span></div>`; return; }
+        box.innerHTML = `<div class="card"><div class="hd"><span class="wd">${esc(d.word)}</span>${d.ipa ? `<span class="ipa">${esc(d.ipa)}</span>` : ""}${d.audio ? `<button class="sp">▶ oír</button>` : ""}</div>${d.es ? `<div class="es">${esc(d.es)}</div>` : ""}
+          ${d.meanings.map(m => `<div class="pos">${esc(m.pos)}</div><ol>${m.defs.map(x => `<li>${esc(x.d)}${x.ex ? `<div class="ex">“${esc(x.ex)}”</div>` : ""}</li>`).join("")}</ol>${m.syn.length ? `<div class="syn">sinónimos: ${esc(m.syn.join(", "))}</div>` : ""}`).join("")}
+          <div class="ft"><a href="https://dictionary.cambridge.org/dictionary/english/${encodeURIComponent(d.word)}" target="_blank">Cambridge</a> · <a href="https://www.wordreference.com/es/translation.asp?tranword=${encodeURIComponent(d.word)}" target="_blank">WordReference</a></div></div>`;
+        const sp = box.querySelector(".sp"); if (sp) sp.onclick = () => { try { new Audio(d.audio).play(); } catch {} };
+      };
+    }, 10), true);
+    addEventListener("mousedown", e => { if (host && !e.composedPath().includes(host)) close(); }, true);
+    addEventListener("keydown", e => { if (e.key === "Escape") close(); }, true);
+  }
+}

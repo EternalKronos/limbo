@@ -40,6 +40,7 @@ const DEFAULTS = {
     resume: true,             // recordar por dónde ibas leyendo
     autoDark: false,          // oscurecer todas las webs claras
     autoPip: false,           // al cambiar de pestaña, el vídeo que suena sigue en una ventanita
+    lookup: true,             // diccionario al hacer doble clic en webs en inglés
     darkSites: [],            // webs que el usuario ha pedido oscurecer
     customBangs: "",          // atajos propios: una línea por atajo, «!clave dirección-con-%s»
     hideRules: {},            // elementos ocultados por el usuario: { "web.com": ["selector", …] }
@@ -330,6 +331,20 @@ function applySettings() {
 }
 // las webs solo pueden preguntar si hay que rechazar avisos de cookies (nada más)
 ipcMain.on("limbo:cookie-pref", e => { e.returnValue = !!DB.settings.cookieReject; });
+ipcMain.on("limbo:lookup-pref", e => { e.returnValue = DB.settings.lookup !== false; });
+// Diccionario de inglés para las webs (doble clic): solo consulta estas dos fuentes con la palabra, nada más
+ipcMain.handle("limbo:lookup", async (e, word) => {
+  if (e.sender.getType() !== "webview" || DB.settings.lookup === false) return null;
+  const w = String(word || "").toLowerCase().trim(); if (!/^[a-z][a-z'-]{1,29}$/.test(w)) return null;
+  const [d, t] = await Promise.all([
+    rawFetch("https://api.dictionaryapi.dev/api/v2/entries/en/" + encodeURIComponent(w), { timeout: 8000 }).then(r => r.status === 200 ? JSON.parse(r.text) : null).catch(() => null),
+    rawFetch("https://api.mymemory.translated.net/get?" + new URLSearchParams({ q: w, langpair: "en|es" }), { timeout: 8000 }).then(r => JSON.parse(r.text)).catch(() => null),
+  ]);
+  const e0 = Array.isArray(d) && d[0], tr = t && t.responseData && t.responseData.translatedText;
+  return { word: w, ipa: e0 ? (e0.phonetic || (e0.phonetics || []).map(p => p.text).find(Boolean) || "") : "", audio: e0 ? ((e0.phonetics || []).find(p => p.audio) || {}).audio || "" : "",
+    meanings: Array.isArray(d) ? d.flatMap(x => x.meanings || []).slice(0, 3).map(mm => ({ pos: mm.partOfSpeech, defs: (mm.definitions || []).slice(0, 2).map(x => ({ d: x.definition, ex: x.example || "" })), syn: (mm.synonyms || []).slice(0, 4) })) : [],
+    es: tr && !/MYMEMORY WARNING|INVALID/i.test(tr) && tr.toLowerCase() !== w ? tr : "" };
+});
 // imprimir y guardar como PDF
 ipcMain.handle("limbo:pdf", guard(async (_e, wcid, title) => {
   const wc = require("electron").webContents.fromId(wcid); if (!wc) throw new Error("pestaña no encontrada");
