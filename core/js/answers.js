@@ -2571,6 +2571,9 @@ const ANSWERS = [
     let secs = 0; const t = m[1] || "5 min";
     for (const x of t.matchAll(/(\d+(?:[.,]\d+)?)\s*(h|hora|horas|m|min|minutos?|s|seg|segundos?)\b/g)) { const v = num(x[1]); secs += /^h/.test(x[2]) ? v * 3600 : /^m/.test(x[2]) ? v * 60 : v; }
     if (!secs && /^\d+$/.test(t)) secs = +t * 60;
+    // «alarma 7:30» o «alarma a las 18:45»: hasta esa hora (hoy, o mañana si ya ha pasado)
+    const at = t.match(/^(?:a las?\s+|para las?\s+)?(\d{1,2})[:.h](\d{2})$/);
+    if (!secs && at && +at[1] < 24 && +at[2] < 60) { const now = new Date(), d = new Date(now); d.setHours(+at[1], +at[2], 0, 0); if (d <= now) d.setDate(d.getDate() + 1); secs = (d - now) / 1000; }
     return secs ? { secs } : null;
   }, run: (m, el) => {
     const f = s => { s = Math.max(0, Math.ceil(s)); const h = Math.floor(s / 3600), mi = Math.floor(s % 3600 / 60), se = s % 60; return (h ? h + ":" + String(mi).padStart(2, "0") : String(mi).padStart(2, "0")) + ":" + String(se).padStart(2, "0"); };
