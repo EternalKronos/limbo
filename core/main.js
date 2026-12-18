@@ -40,6 +40,7 @@ const DEFAULTS = {
     resume: true,             // recordar por dónde ibas leyendo
     autoDark: false,          // oscurecer todas las webs claras
     darkSites: [],            // webs que el usuario ha pedido oscurecer
+    perms: {},                // permisos por sitio: { "https://meet.google.com": { media: "allow" } }
     focusSites: ["youtube.com", "tiktok.com", "instagram.com", "x.com", "twitter.com", "reddit.com", "twitch.tv", "netflix.com", "facebook.com", "9gag.com"],
   },
   history: [], bookmarks: [], blocked: [], raised: [], session: [], searches: [], focus: { until: 0 }, marks: [], reading: {}, searchLog: [], collections: [],
@@ -440,6 +441,31 @@ ipcMain.handle("limbo:downloads", guard(() => downloads));
 ipcMain.on("limbo:show-file", (e, p) => { if (isInternal(e) && downloads.some(d => d.path === p)) shell.showItemInFolder(p); });
 ipcMain.on("limbo:open-file", (e, p) => { if (isInternal(e) && downloads.some(d => d.path === p && d.state === "completed")) shell.openPath(p); });
 
+/* Permisos de las webs (cámara, micrófono, ubicación…): se pregunta al usuario y se recuerda por sitio */
+const SAFE_PERMS = new Set(["fullscreen", "clipboard-sanitized-write", "pointerLock", "window-management"]);
+const ASK_PERMS = { media: "usar la cámara o el micrófono", geolocation: "saber tu ubicación", notifications: "enviarte notificaciones", "display-capture": "ver y grabar tu pantalla", midi: "usar dispositivos MIDI", midiSysex: "usar dispositivos MIDI", "clipboard-read": "leer el portapapeles", hid: "usar dispositivos USB", serial: "usar puertos serie", usb: "usar dispositivos USB" };
+const pendingPerms = new Map(); let permSeq = 0;
+function askPermission(wc, perm, cb, details, incog) {
+  if (SAFE_PERMS.has(perm)) return cb(true);
+  if (!ASK_PERMS[perm]) return cb(false);
+  let origin = ""; try { origin = new URL(details.requestingUrl || wc.getURL()).origin; } catch {}
+  if (!/^https?:/.test(origin)) return cb(false);
+  const saved = incog ? null : (DB.settings.perms?.[origin] || {})[perm];
+  if (saved) return cb(saved === "allow");
+  const id = ++permSeq;
+  let what = ASK_PERMS[perm];
+  if (perm === "media" && details.mediaTypes) { const t = details.mediaTypes; what = t.includes("video") && t.includes("audio") ? "usar la cámara y el micrófono" : t.includes("video") ? "usar la cámara" : t.includes("audio") ? "usar el micrófono" : what; }
+  pendingPerms.set(id, { cb, origin, perm, incog });
+  send("perm-ask", { id, wcid: wc.id, origin, perm, what, incog });
+  setTimeout(() => { const p = pendingPerms.get(id); if (p) { pendingPerms.delete(id); p.cb(false); send("perm-done", id); } }, 120e3);
+}
+ipcMain.on("limbo:perm-answer", (e, id, allow, remember) => {
+  if (!isInternal(e)) return;
+  const p = pendingPerms.get(id); if (!p) return; pendingPerms.delete(id);
+  if (remember && !p.incog) { const all = { ...(DB.settings.perms || {}) }; all[p.origin] = { ...(all[p.origin] || {}), [p.perm]: allow ? "allow" : "deny" }; DB.settings.perms = all; save(); broadcast("limbo:changed", "settings"); }
+  p.cb(!!allow);
+});
+
 app.whenReady().then(() => {
   searchSes = session.fromPartition("persist:limbo-search");
   searchSes.setUserAgent(UA);
@@ -449,7 +475,14 @@ app.whenReady().then(() => {
   for (const name of ["persist:limbo", "incognito"]) {
     const ses = session.fromPartition(name);
     ses.setUserAgent(UA);
-    ses.setPermissionRequestHandler((_wc, perm, cb) => cb(["fullscreen", "clipboard-sanitized-write", "media", "pointerLock", "geolocation", "notifications"].includes(perm) && (perm !== "notifications")));
+    const incog = name === "incognito";
+    ses.setPermissionRequestHandler((wc, perm, cb, details) => askPermission(wc, perm, cb, details, incog));
+    ses.setPermissionCheckHandler((_wc, perm, origin) => {
+      if (SAFE_PERMS.has(perm)) return true;
+      if (!ASK_PERMS[perm]) return false;
+      let o = origin; try { o = new URL(origin).origin; } catch {}
+      return !incog && (DB.settings.perms?.[o] || {})[perm] === "allow";
+    });
     attachAdblock(ses);
     ses.webRequest.onBeforeSendHeaders({ urls: ["http://*/*", "https://*/*"] }, (d, cb) => {
       if (DB.settings.gpc) { d.requestHeaders["Sec-GPC"] = "1"; d.requestHeaders["DNT"] = "1"; }

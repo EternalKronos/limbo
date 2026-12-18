@@ -861,6 +861,7 @@ async function pageSettings() {
       ${sw("adblock", "Bloquear anuncios y rastreadores", "Usa una lista pública de más de 3.000 dominios de publicidad y rastreo.")}
       ${sw("darkWeb", "Webs en modo oscuro", "Pide a las webs que tengan modo oscuro que lo usen (YouTube, GitHub, Wikipedia…).")}
       ${sw("history", "Guardar historial", "Webs visitadas y búsquedas, solo en este ordenador. Las pestañas de incógnito nunca guardan nada.")}
+      <div class="opt" id="permsbox"><div class="l"><b>Permisos de las webs</b><span>Cámara, micrófono, ubicación y notificaciones: Limbo pregunta la primera vez y recuerda tu respuesta.</span></div></div>
       ${sw("autoDark", "Oscurecer las webs claras", "Invierte los colores de las páginas con fondo blanco para que todo sea oscuro (las fotos se quedan como están). Cada web se puede cambiar con clic derecho → «Oscurecer / aclarar esta web».")}
       ${sw("resume", "Seguir leyendo donde lo dejaste", "Recuerda por dónde ibas en los artículos largos y te ofrece volver a ese punto. También aparecen en la página de inicio.")}
       ${sw("highlightQ", "Resaltar lo que buscaste", "Al abrir un resultado, marca tus palabras en la página. El botón del lápiz en la barra salta de una a otra.")}
@@ -892,6 +893,14 @@ async function pageSettings() {
       ${[["Ctrl T / Ctrl W", "nueva pestaña / cerrar"], ["Ctrl Mayús T", "reabrir pestaña cerrada"], ["Ctrl Mayús N", "pestaña de incógnito"], ["Ctrl K", "paleta de comandos"], ["Ctrl L", "ir a la barra"], ["Ctrl D", "guardar en marcadores"], ["Ctrl H / Ctrl J", "historial / descargas"], ["Ctrl F", "buscar en la página"], ["F9", "modo lectura"], ["Ctrl Mayús S", "captura de pantalla"], ["j / k", "moverse por los resultados"], ["Espacio", "vista previa del resultado"], ["/", "ir al buscador"]].map(([a, b]) => `<span>${a}</span><span style="color:var(--mut)">${b}</span>`).join("")}
     </div></div></div>`;
   $$(".sw").forEach(b => b.onclick = async () => { b.classList.toggle("on"); await API.set("settings", { [b.dataset.k]: b.classList.contains("on") }); toast("Guardado"); });
+  const PN = { media: "cámara/micrófono", geolocation: "ubicación", notifications: "notificaciones", "display-capture": "pantalla", midi: "MIDI", midiSysex: "MIDI", "clipboard-read": "portapapeles", hid: "USB", serial: "puertos serie", usb: "USB" };
+  const drawPerms = async () => {
+    const st = await API.get("settings"), pm = st.perms || {}, rows = Object.entries(pm).filter(([, v]) => Object.keys(v).length);
+    const box = $("#permsbox"); if (!box) return; $$(".permrow").forEach(x => x.remove());
+    box.insertAdjacentHTML("afterend", rows.length ? rows.map(([o, v]) => `<div class="opt permrow"><div class="l"><b style="font-weight:400">${esc(o.replace(/^https?:\/\//, ""))}</b><span>${Object.entries(v).map(([k, x]) => `${PN[k] || k}: ${x === "allow" ? "permitido" : "bloqueado"}`).join(" · ")}</span></div><button class="btn ghost" data-po="${esc(o)}">Olvidar</button></div>`).join("") : `<div class="opt permrow"><div class="l"><span>Ninguna web tiene permisos guardados.</span></div></div>`);
+    $$("[data-po]").forEach(b => b.onclick = async () => { const cur2 = { ...((await API.get("settings")).perms || {}) }; delete cur2[b.dataset.po]; await API.set("settings", { perms: cur2 }); drawPerms(); });
+  };
+  drawPerms();
   $$("select[data-k], input[data-k]").forEach(x => x.onchange = async () => { await API.set("settings", { [x.dataset.k]: x.value }); toast("Guardado"); });
   $$("[data-rm]").forEach(b => b.onclick = async () => { const k = b.dataset.rm; await API.set(k, (await API.get(k)).filter(h => h !== b.dataset.h)); await loadSettings(); pageSettings(); });
   $("#clh").onclick = async () => { if (!confirm("¿Borrar todo el historial, las búsquedas guardadas y la memoria de páginas?")) return; await API.set("history", []); await API.set("searches", []); await API.set("searchLog", []); await API.forgetMemory(); toast("Historial borrado"); };

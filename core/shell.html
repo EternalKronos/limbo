@@ -124,6 +124,12 @@ body.split #splitline{display:block}
 .bt button,.pbtn{height:34px;padding:0 14px;border-radius:8px;border:1px solid var(--line2);background:var(--surface);color:var(--txt);cursor:pointer}
 .bt button:hover{border-color:var(--acc)}
 
+/* aviso de permisos */
+#perm{position:fixed;top:86px;left:50%;transform:translateX(-50%);z-index:60;display:flex;flex-direction:column;gap:8px;width:min(560px,94vw)}
+#perm .pq{background:var(--raise);border:1px solid var(--line2);border-radius:12px;box-shadow:0 18px 50px #000b;padding:14px 16px}
+#perm .pt{font-size:14px;color:var(--txt);line-height:1.45}#perm .pt b{font-weight:600}#perm .pr{display:flex;align-items:center;gap:8px;margin-top:12px}
+#perm label{flex:1;font-size:12.5px;color:var(--mut);display:flex;gap:6px;align-items:center;cursor:pointer}#perm input{accent-color:#c9bfa6}
+
 /* diálogo de texto */
 #ask .box{width:min(460px,92vw);background:var(--raise);border:1px solid var(--line2);border-radius:14px;box-shadow:0 24px 70px #000c;padding:18px}
 #ask .aq{font-size:14px;color:var(--mut);margin-bottom:10px}#ask input{width:100%;height:40px;border-radius:9px;border:1px solid var(--line2);background:var(--surface);color:var(--txt);font:15px var(--sans);padding:0 12px;outline:0;user-select:text}
@@ -185,6 +191,7 @@ body.split #splitline{display:block}
   <div class="st" id="aSt"></div>
   <div class="bt"><button id="aCheck">Buscar actualizaciones</button><button id="aRestart" style="display:none">Reiniciar y actualizar</button><button id="aClose" style="margin-left:auto">Cerrar</button></div>
 </div></div>
+<div id="perm"></div>
 <div class="modal" id="ask"><div class="box"><div class="aq" id="askt"></div><input id="aski" spellcheck="false"><div class="ab"><button class="pbtn" id="askn">Cancelar</button><button class="pbtn" id="asky">Aceptar</button></div></div></div>
 <div class="modal" id="pal"><div class="box"><input id="palq" placeholder="Escribe un comando, una pestaña o un marcador…" spellcheck="false"><div class="ls" id="pall"></div></div></div>
 
@@ -845,6 +852,14 @@ async function runCmd(c, arg) {
 function tabMenuAction(t, a) { if (a === "pin") { t.pinned = !t.pinned; t.el.classList.toggle("pin", t.pinned); tabs.splice(tabs.indexOf(t), 1); tabs.splice(tabs.filter(x => x.pinned).length, 0, t); tabs.forEach(x => $("#tabs").appendChild(x.el)); saveSession(); } }
 
 L.on("cmd", run);
+L.on("perm-ask", p => {
+  const t = tabs.find(x => x.wcid === p.wcid);
+  const el = document.createElement("div"); el.className = "pq"; el.dataset.id = p.id;
+  el.innerHTML = `<div class="pt"><b>${esc(p.origin.replace(/^https?:\/\//, ""))}</b> quiere ${esc(p.what)}${t && t !== active ? ` <span style="color:var(--dim)">(en otra pestaña: ${esc((t.title || "").slice(0, 40))})</span>` : ""}.</div><div class="pr">${p.incog ? "<label></label>" : `<label><input type="checkbox" checked> recordar para esta web</label>`}<button class="pbtn" data-a="0">Bloquear</button><button class="pbtn" data-a="1">Permitir</button></div>`;
+  el.onclick = e => { const b = e.target.closest("[data-a]"); if (!b) return; L.permAnswer(p.id, b.dataset.a === "1", !!(el.querySelector("input") || {}).checked); el.remove(); };
+  $("#perm").appendChild(el);
+});
+L.on("perm-done", id => { const el = $(`#perm [data-id="${id}"]`); if (el) el.remove(); });
 L.on("focus-block", (wcid, url) => { const t = tabs.find(x => x.wcid === wcid) || active; go(HOME + "#" + new URLSearchParams({ foco: url }).toString(), t); });
 let FOCUS = { until: 0 };
 async function paintFocus() { try { FOCUS = await L.get("focus"); } catch {} const left = FOCUS.until - Date.now(), el = $("#focus"); if (left > 0) { el.classList.add("on"); el.querySelector("span").textContent = "foco " + Math.floor(left / 60e3) + ":" + String(Math.floor(left % 60e3 / 1e3)).padStart(2, "0"); } else el.classList.remove("on"); }

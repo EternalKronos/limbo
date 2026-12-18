@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld("limbo", {
   saveCapture: (dataUrl, name) => ipcRenderer.invoke("limbo:save-capture", dataUrl, name),
   captureFull: (wcid, name) => ipcRenderer.invoke("limbo:capture-full", wcid, name),
   offlineSave: (url, data) => ipcRenderer.invoke("limbo:offline-save", url, data),
+  permAnswer: (id, allow, remember) => ipcRenderer.send("limbo:perm-answer", id, allow, remember),
   readabilitySrc: () => ipcRenderer.invoke("limbo:readability-src"),
   pdf: (wcid, title) => ipcRenderer.invoke("limbo:pdf", wcid, title),
   copy: text => ipcRenderer.send("limbo:copy", text),
