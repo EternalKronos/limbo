@@ -56,7 +56,7 @@ function search(q, t) {
 function route() {
   const p = params(); closeOverlays();
   const page = [...p.keys()][0] || "";
-  if (["ajustes", "historial", "marcadores", "descargas", "subrayados", "vigiladas"].includes(page.split("/")[0])) return renderPage(page.split("/")[0]);
+  if (["ajustes", "historial", "marcadores", "descargas", "subrayados", "vigiladas", "novedades"].includes(page.split("/")[0])) return renderPage(page.split("/")[0]);
   if (p.get("lector") || p.get("id")) return renderReader(p.get("id"), p.get("u"));
   if (p.has("foco")) return renderFocus(p.get("foco"));
   const q = p.get("q");
@@ -134,9 +134,9 @@ async function renderStart() {
   const list = [...top, ...defaults].slice(0, 8);
   $("#tiles").innerHTML = list.map(([h, c]) => `<a class="tile" href="${esc(c.url)}"><button class="rm" data-h="${esc(h)}" title="Quitar">×</button><span class="ic">${favIMG(c.url, "x").replace('class="x"', 'style="display:contents"')}</span><span>${esc(siteName(c.url) || h)}</span></a>`).join("");
   $$(".tile .rm").forEach(b => b.onclick = async e => { e.preventDefault(); e.stopPropagation(); const st = await API.get("settings"); await API.set("settings", { hiddenTiles: [...(st.hiddenTiles || []), b.dataset.h] }); renderStart(); });
-  // lo que dejaste a medias
-  if (s.resume === false) return;
-  const rd = Object.entries((await API.get("reading")) || {}).filter(([, r]) => Date.now() - r.t < 21 * 864e5).sort((a, b) => b[1].t - a[1].t).slice(0, 3);
+  // novedades, repaso pendiente y lo que dejaste a medias
+  if (s.newsSeen !== NEWS_VER) $("#start").insertAdjacentHTML("beforeend", `<a class="revlink" href="#novedades">novedades en Limbo →</a>`);
+  const rd = s.resume === false ? [] : Object.entries((await API.get("reading")) || {}).filter(([, r]) => Date.now() - r.t < 21 * 864e5).sort((a, b) => b[1].t - a[1].t).slice(0, 3);
   const mk = (await API.get("marks")) || [], pend = mk.filter(m => m.box && m.due && m.due <= Date.now()).length;
   if (pend) $("#start").insertAdjacentHTML("beforeend", `<a class="revlink" href="#subrayados/repasar">${pend} ${pend === 1 ? "subrayado" : "subrayados"} para repasar hoy →</a>`);
   if (rd.length) $("#start").insertAdjacentHTML("beforeend", `<div class="resume"><div class="rh">seguir leyendo</div>${rd.map(([u, r]) => `<a class="ri" href="${esc(u)}">${favIMG(u)}<div><b>${esc(r.title || u)}</b><span>${esc(host(u))} · ${esc(fmtDate(new Date(r.t)))}</span></div><i style="--p:${Math.min(95, Math.round(100 * r.y / r.h))}%"></i></a>`).join("")}</div>`);
@@ -382,6 +382,23 @@ async function localPack(my, q) {
   darkMap($("#lmap"), top, { mini: true, zoom: 15 });
   $$(".lpack .pl").forEach(el => el.addEventListener("click", e => { if (!e.target.closest("a")) go({ q, t: "maps" }); }));
 }
+// «¿Quisiste decir…?»: la primera sugerencia, si es la misma búsqueda con alguna palabra corregida
+function lev(a, b) { const m = a.length, n = b.length; if (Math.abs(m - n) > 2) return 3; let p = Array.from({ length: n + 1 }, (_, j) => j); for (let i = 1; i <= m; i++) { const c = [i]; for (let j = 1; j <= n; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; } return p[n]; }
+async function didYouMean(q) {
+  const words = q.trim().toLowerCase().split(/\s+/); if (!words.length || words.length > 6 || /[0-9:/.@!]/.test(q)) return null;
+  const sug = await suggest(q).catch(() => []);
+  for (const s of sug.slice(0, 3)) {
+    const sw = s.toLowerCase().split(/\s+/); if (sw.length !== words.length) continue;
+    let changed = 0, ok = true;
+    for (let i = 0; i < sw.length; i++) {
+      if (sw[i] === words[i]) continue;
+      if (norm(sw[i]) === norm(words[i])) { changed++; continue; }   // solo tildes
+      const d = lev(norm(words[i]), norm(sw[i])); if (d > (words[i].length > 6 ? 2 : 1) || words[i].length < 4) { ok = false; break; } changed++;
+    }
+    if (ok && changed) return s;
+  }
+  return null;
+}
 function showMemory(my, box, seen) {
   if (!API || !box) return;
   API.recall(cur.q).then(mem => {
@@ -432,8 +449,9 @@ async function renderWeb(my) {
   const secs = ((performance.now() - t0) / 1000).toFixed(2).replace(".", ",");
   const st = { page: 1, seen: new Set(), n: 0, hidden: 0, done: false, loading: false };
   const res = $("#res");
-  res.innerHTML = `<div class="meta"><span>${secs} s</span><span>fuente: ${esc(r.via)}</span>${cur.f.lens ? `<span>lente: ${esc(LENSES[cur.f.lens].name)}</span>` : ""}<span id="hidn"></span></div>` + (r.fix ? `<div class="fix">Mostrando resultados de <a data-q="${esc(r.fix)}">${esc(r.fix)}</a></div>` : "") + `<div id="feat"></div><div id="list"></div><div id="more" class="loadmore"></div>`;
+  res.innerHTML = `<div class="meta"><span>${secs} s</span><span>fuente: ${esc(r.via)}</span>${cur.f.lens ? `<span>lente: ${esc(LENSES[cur.f.lens].name)}</span>` : ""}<span id="hidn"></span></div>` + (r.fix ? `<div class="fix">Mostrando resultados de <a data-q="${esc(r.fix)}">${esc(r.fix)}</a></div>` : "") + `<div id="dym"></div><div id="feat"></div><div id="list"></div><div id="more" class="loadmore"></div>`;
   addResults(r.list, st);
+  if (!r.fix && !cur.f.exact) didYouMean(cur.q).then(s => { if (s && !stale(my) && $("#dym")) $("#dym").innerHTML = `<div class="fix">¿Quisiste decir <a data-q="${esc(s)}">${esc(s)}</a>?</div>`; }).catch(() => {});
   if (!cur.f.lens && !cur.f.exact && isQuestion(cur.q)) featured(cur.q, r.list).then(f => { if (!stale(my) && f && $("#feat")) $("#feat").innerHTML = featuredHTML(f); }).catch(() => {});
   if (!cur.f.lens) localPack(my, cur.q).catch(() => {});
   if (!cur.f.lens && !cur.f.site) moreQuestions(cur.q).then(qs => { if (stale(my) || qs.length < 3) return; const at = $$("#list .r")[2] || $$("#list .r").pop(); if (!at) return; at.insertAdjacentHTML("afterend", questionsHTML(qs)); bindQuestions(qs, my); }).catch(() => {});
@@ -921,7 +939,7 @@ async function renderFocus(url) {
 async function renderPage(page) {
   cur = null;
   if (!API) { document.body.innerHTML = `<div class="page"><h1>${page}</h1><p class="lead">Solo disponible dentro de Limbo.</p></div>`; return; }
-  ({ ajustes: pageSettings, historial: pageHistory, marcadores: pageBookmarks, descargas: pageDownloads, subrayados: pageMarks, vigiladas: pageWatches })[page]();
+  ({ ajustes: pageSettings, historial: pageHistory, marcadores: pageBookmarks, descargas: pageDownloads, subrayados: pageMarks, vigiladas: pageWatches, novedades: pageNews })[page]();
 }
 async function pageSettings() {
   document.title = "Ajustes";
@@ -1150,6 +1168,45 @@ function review(mk, done) {
     document.onkeydown = e => { if (!$(".rev")) { document.onkeydown = null; return; } if (e.key === " " && $("#rvs")) { e.preventDefault(); reveal(); } else if (e.key === "1" && $("#rvn")) grade(false); else if (e.key === "2" && $("#rvy")) grade(true); else if (e.key === "Escape") done(); };
   };
   card();
+}
+/* Novedades: qué hay nuevo y cómo se usa */
+const NEWS_VER = "noche-1";
+const NEWS = [
+  ["Buscar", [
+    ["Respuestas que se leen solas", "En preguntas («qué es…», «por qué…», «cómo…») Limbo lee los primeros resultados y saca el párrafo que responde, o los pasos si es un «cómo». Debajo, «Otras preguntas» se despliegan con su respuesta."],
+    ["¿Quisiste decir…?", "Si escribes con alguna falta, te propone la búsqueda corregida."],
+    ["Mapas", "Pestaña nueva con lugares de OpenStreetMap sobre un mapa oscuro: abierto o cerrado ahora, teléfono, web y cómo llegar. Busca «farmacias en Murcia» o «farmacias cerca de mí»."],
+    ["Académico y Libros", "Artículos científicos con número de citas, PDF gratis cuando existe y botón para copiar la cita en APA. Y libros de Open Library, con préstamo digital o lectura gratis."],
+    ["Noticias agrupadas", "La misma noticia contada por varios medios aparece junta en «Cobertura completa»."],
+    ["Más respuestas al momento", "Bolsa («acciones santander», «ibex 35»), amanecer y atardecer, festivos con los de tu comunidad y los puentes, IVA, letra del DNI, porcentajes («qué porcentaje es 30 de 120»), media y mediana de tus notas, mcd y mcm, factores primos, regla de tres, números romanos y binario."],
+    ["Calculadora mientras escribes", "Escribe una operación en la barra o en la caja y el resultado sale ya en las sugerencias."],
+    ["Tus propios atajos", "En Ajustes puedes crear atajos como «!pc https://www.pccomponentes.com/buscar/?query=%s» y luego buscar «!pc teclado»."],
+  ]],
+  ["Leer y estudiar", [
+    ["Tus palabras, resaltadas", "Al abrir un resultado, lo que buscaste queda marcado en la página. El lápiz de la barra salta de una coincidencia a otra."],
+    ["Subrayar y repasar", "Selecciona texto en cualquier web, clic derecho → «Subrayar». Se queda marcado al volver, sale al buscar y en Subrayados puedes repasarlos como tarjetas: Limbo oculta una palabra clave y te los vuelve a preguntar más espaciados cuanto mejor te los sabes."],
+    ["Resumir y Ponme a prueba", "En el modo lectura (F9), «Resumir» marca las frases más importantes y «Ponme a prueba» te hace preguntas con huecos sobre ellas, con el texto difuminado."],
+    ["Diccionario de inglés", "En webs en inglés, doble clic en una palabra → «Definir»: significado, pronunciación con audio, ejemplos y traducción."],
+    ["Seguir leyendo", "Limbo recuerda por dónde ibas en los artículos largos y te ofrece volver a ese punto. Lo que dejaste a medias aparece en la página de inicio."],
+    ["Leer sin conexión", "«Leer más tarde» guarda una copia limpia del artículo para leerlo aunque no haya internet."],
+    ["Buscar en todas las pestañas", "Ctrl K y escribe una frase: te dice en qué pestaña abierta aparece y te lleva a ella."],
+    ["Historial por investigaciones", "El historial agrupa cada búsqueda con las páginas que abriste desde ella."],
+  ]],
+  ["Navegar", [
+    ["Todo oscuro", "Clic derecho → «Oscurecer / aclarar esta web» invierte las webs blancas (las fotos se quedan igual), y en Ajustes puedes hacerlo con todas."],
+    ["Fuera lo que molesta", "Clic derecho → «Ocultar este elemento» quita banners y avisos fijos, y Limbo lo recuerda en esa web."],
+    ["Contraseñas", "Al iniciar sesión, Limbo ofrece guardar la contraseña cifrada en este ordenador. Para rellenarla, pulsa la llave que aparece en la barra."],
+    ["Permisos y candado", "Las webs ya no usan la cámara, el micrófono ni la ubicación sin preguntarte. Pulsando el candado ves rastreadores bloqueados, cookies y permisos, y puedes borrar los datos de esa web."],
+    ["Vigilar páginas", "Clic derecho → «Avisarme si cambia esta página» (por ejemplo, la de notas). Limbo la revisa en segundo plano y te avisa con lo que ha cambiado."],
+    ["Pestañas", "Guarda todas las pestañas como una colección y reábrelas cuando quieras, cierra duplicadas, y al pasar el ratón por una pestaña ves una miniatura. El vídeo puede seguir en una ventanita al cambiar de pestaña (Ajustes)."],
+    ["Capturas", "Ctrl Mayús S para recortar una zona y copiarla o guardarla; también captura de la página entera."],
+    ["Detalles de navegador", "Zoom recordado por web, visor de JSON, descargas directas a tu carpeta, los inicios de sesión con Google y similares funcionan en su ventanita, y los enlaces de correo, Spotify o Zoom piden confirmación antes de abrir el programa."],
+  ]],
+];
+async function pageNews() {
+  document.title = "Novedades";
+  document.body.innerHTML = `<div class="page"><h1>novedades</h1><p class="lead">Lo que ha aprendido Limbo. Todo funciona solo, sin configurar nada; aquí tienes cómo sacarle partido.</p>${NEWS.map(([sec, items]) => `<div class="sec"><h2>${esc(sec)}</h2>${items.map(([t, d]) => `<div class="nw"><b>${esc(t)}</b><p>${esc(d)}</p></div>`).join("")}</div>`).join("")}</div>`;
+  if (API) API.set("settings", { newsSeen: NEWS_VER }).catch(() => {});
 }
 async function pageWatches() {
   document.title = "Páginas vigiladas";

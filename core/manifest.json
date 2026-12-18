@@ -1,5 +1,5 @@
 {
-  "version": "1.37.1",
+  "version": "1.38.0",
   "minEngine": "1.0.0",
   "engine": {
     "version": "1.0.0",
@@ -7,7 +7,7 @@
     "sha256": "6c16ca8bfb5964711ecf3c49e3bd0a73eb0c53e5d1a76db5bbd4d25fa50121b3"
   },
   "files": {
-    "css/limbo.css": "1df8b7bad877568c86876e3db9cee61ee79258a0dcc1d1675f9051ede8107fe1",
+    "css/limbo.css": "de0ac7ed911d1d1eef8be45e23bc857c42ebeabb1291846e774fcf7a2764fc58",
     "fonts/ibm-plex-mono-latin-400-normal.woff2": "7ced53420784c93cecccb7c27237594f0e41e5a7990581565f0aef8eda9e9d2f",
     "fonts/ibm-plex-mono-latin-500-normal.woff2": "6e618344335cc436ffd25deba4f4cb5a60ca6c3a4832e67f236ca43922f74eea",
     "fonts/ibm-plex-sans-latin-400-normal.woff2": "3b646991d30055a93a4ecc499713d4347953a74a947ecab435ab72070cbdab0e",
@@ -20,13 +20,13 @@
     "home.html": "c1ee0f03a8c5ac1eee8e5c9b1956bf15e4fda6c4d17c59fdf4c2ea5965886df9",
     "icon.png": "0962d9e002291f2ffd36d3e7a3d57e1e8b32123987c021d1af7ab107630f7a89",
     "js/answers.js": "45579cdc5bd92c4702695b57ad2d96a8d142ccced022a417fc24d07af9602e08",
-    "js/app.js": "5eedafce1d0008228ff0e553689d540de21d9f6bb1baa84ee0ddb941c743ae8e",
+    "js/app.js": "2812b796e582c644fe3b0f8d6e9242d8a99c529332b393eb81fb215a6498682b",
     "js/sources.js": "f7485f003278690879bf9fb6a7c54ab8d54e59ffb42c9192596129c46a560acb",
     "js/util.js": "d18e21a459e9787992e29fb81fc588bf5b3287e53e21a3beb4ad595eb1b4b0fe",
     "main.js": "9a1c2e442d0345bcfa093d0baa6e493f802804244ba11bf2d107fe491bba401e",
     "page-preload.js": "147534749321cd129ffb471db3884d91f42d68cc394297046ed2ec678efaab00",
     "preload.js": "74e92b56186ef2907529f097f3429ae27331393ea0f605a4b37f582838702e86",
-    "shell.html": "dbaaba0e1a406572206db1afddb2574c9a11a14f2a4f706e12731703fc02ceab",
+    "shell.html": "7377ac5e458575f7569980e345f86bdcd8c02c1eb10fab45a3abd222f14eb027",
     "vendor/Readability.js": "34dcab3d0832d0019f02990eed6b6124e029e8c32b9f0c6f2550544ff8dff174",
     "vendor/maplibre/LICENSE.txt": "ee5fc05a0677eaf69601d2c7db0d9ecd6cc27c3abc1d0733bc9ed34707cf8ef2",
     "vendor/maplibre/maplibre-gl.css": "ab1e70d59ec40465bae7e7030da2f3ccf28133fd502e62bd598eefbadfd7a732",
