@@ -127,14 +127,16 @@ const sboxHTML = (id, ph, val = "") => `<form class="sbox" id="${id}f" autocompl
 /* =========================================================
    Inicio
    ========================================================= */
+let START_GEN = 0;
 async function renderStart() {
-  cur = null; document.title = "Nueva pestaña";
+  cur = null; document.title = "Nueva pestaña"; const gen = ++START_GEN, gone = () => gen !== START_GEN;
   document.body.innerHTML = `<div id="start"><div class="logo">limbo<i>_</i></div>${sboxHTML("sq", "Busca o escribe una dirección")}<div class="tiles" id="tiles"></div>
     <div class="starthint"><b>!yt</b> youtube · <b>!w</b> wikipedia · <b>!g</b> google · <b>Ctrl K</b> comandos · <b>Ctrl ,</b> ajustes</div><div class="startinfo" id="sinfo"></div></div>`;
   const inp = $("#sq"); attachSuggest($("#sqf"), inp, v => search(v)); setTimeout(() => inp.focus(), 30);
   if (!API) return;
   if (SET.startInfo !== false) startInfo();
   const [hist, s] = await Promise.all([API.get("history"), API.get("settings")]);
+  if (gone()) return;   // se volvió a pintar el inicio mientras tanto: no duplicar nada
   const hidden = new Set(s.hiddenTiles || []), cnt = new Map(), since = Date.now() - 60 * 864e5;
   for (const h of hist) { if (h.t < since) break; const k = host(h.url); if (!k || hidden.has(k)) continue; const c = cnt.get(k) || { n: 0, url: "https://" + new URL(h.url).hostname + "/", title: "" }; c.n++; cnt.set(k, c); }
   const pinned = (s.pinnedTiles || []).map(p => [host(p.url), { url: p.url, title: p.title, pin: true }]).filter(([h]) => h && !hidden.has(h));
@@ -158,13 +160,18 @@ async function renderStart() {
       renderStart();
     };
   }
+  // próximos exámenes (los que apuntas con «añadir examen …» o en «mis exámenes»)
+  const ex = (s.exams || []).map(x => { const [y, mo, d] = x.date.split("-").map(Number), t = new Date(y, mo - 1, d), n0 = new Date(); n0.setHours(0, 0, 0, 0); return { ...x, dd: Math.round((t - n0) / 864e5) }; }).filter(x => x.dd >= 0 && x.dd <= 60).slice(0, 3);
+  if (ex.length) $("#start").insertAdjacentHTML("beforeend", `<a class="exstart" data-q="mis exámenes">${ex.map(x => `<span><b>${esc(x.name)}</b> ${x.dd === 0 ? "hoy" : x.dd === 1 ? "mañana" : "en " + x.dd + " días"}</span>`).join("")}</a>`);
   // novedades, repaso pendiente y lo que dejaste a medias
   if (s.newsSeen !== NEWS_VER) $("#start").insertAdjacentHTML("beforeend", `<a class="revlink" href="#novedades">novedades en Limbo →</a>`);
-  const rd = s.resume === false ? [] : Object.entries((await API.get("reading")) || {}).filter(([, r]) => Date.now() - r.t < 21 * 864e5).sort((a, b) => b[1].t - a[1].t).slice(0, 3);
-  const mk = (await API.get("marks")) || [], pend = mk.filter(m => m.box && m.due && m.due <= Date.now()).length;
+  const rdRaw = s.resume === false ? {} : (await API.get("reading")) || {}; if (gone()) return;
+  const rd = s.resume === false ? [] : Object.entries(rdRaw).filter(([, r]) => Date.now() - r.t < 21 * 864e5).sort((a, b) => b[1].t - a[1].t).slice(0, 3);
+  const mk = (await API.get("marks")) || []; if (gone()) return; const pend = mk.filter(m => m.box && m.due && m.due <= Date.now()).length;
   if (pend) $("#start").insertAdjacentHTML("beforeend", `<a class="revlink" href="#subrayados/repasar">${pend} ${pend === 1 ? "subrayado" : "subrayados"} para repasar hoy →</a>`);
   if (rd.length) $("#start").insertAdjacentHTML("beforeend", `<div class="resume"><div class="rh">seguir leyendo</div>${rd.map(([u, r]) => `<a class="ri" href="${esc(u)}">${favIMG(u)}<div><b>${esc(r.title || u)}</b><span>${esc(host(u))} · ${esc(fmtDate(new Date(r.t)))}</span></div><i style="--p:${Math.min(95, Math.round(100 * r.y / r.h))}%"></i></a>`).join("")}</div>`);
-  startFeeds((await API.get("feeds")) || []).catch(() => {});
+  const fdz = (await API.get("feeds")) || []; if (gone()) return;
+  startFeeds(fdz).catch(() => {});
 }
 
 let WX_CACHE = null;
@@ -1354,6 +1361,7 @@ const NEWS = [
     ["Enlace a un texto concreto", "Selecciona una frase en cualquier web, clic derecho → «Copiar enlace a este texto». Quien lo abra irá directo a esa frase, marcada."],
   ]],
   ["Organizarte", [
+    ["Cuenta atrás de exámenes", "Escribe «añadir examen Economics 11/01» (o «mis exámenes» para verlos, añadir con fecha y quitar). En la página de inicio salen los próximos con los días que faltan."],
     ["Panel lateral con notas", "Ctrl Mayús E (o el botón del panel, junto al menú) abre un panel a la derecha con tus notas, que se guardan solas. Selecciona texto en una web → clic derecho → «Añadir a mis notas» y se copia con la web de la que viene. Las notas se pueden copiar o guardar como .txt."],
     ["Webs fijas en el panel", "Con el «+» del panel fijas la web que estás viendo (WhatsApp Web, Claude, YouTube Music, Classroom, un PDF…) y la tienes siempre al lado mientras navegas. El borde del panel se arrastra para hacerlo más ancho."],
     ["Seguir webs y canales", "Clic derecho en una web → «Seguir esta web»: periódicos, blogs y también canales de YouTube (sin cuenta). Lo nuevo aparece en la página de inicio, y todo junto en «Webs que sigo» (Ctrl K)."],

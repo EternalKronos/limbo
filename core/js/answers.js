@@ -2062,6 +2062,35 @@ const ANSWERS = [
     else { res = rep ? BigInt(n) ** BigInt(n) : F(n); H = line(`P<sub>${n}</sub> = ${n}! =`, B(res), true); why = "Se ordenan todos los elementos."; }
     el.innerHTML = card("combinatoria · " + kind + (rep ? " con repetición" : ""), `<div class="cas">${H}</div><div class="sm" style="margin-top:6px">${why} ¿Importa el orden? Variaciones o permutaciones. ¿No importa? Combinaciones.</div>`);
   } },
+  { id: "exams", test: q => {
+    const t = q.trim().replace(/[¿?]/g, "");
+    if (/^(mis ex[aá]menes|ex[aá]menes|cuenta atr[aá]s (de |para )?(los )?ex[aá]menes|calendario de ex[aá]menes|pr[oó]ximos ex[aá]menes|my exams)$/i.test(t)) return {};
+    const m = t.match(/^(?:a[ñn]adir|apuntar|apunta|nuevo|a[ñn]ade|guardar)\s+(?:un\s+)?examen\s+(?:de\s+)?(.+?)\s+(?:el\s+(?:d[ií]a\s+)?)?(\d{1,2})\s*(?:[\/\-.]|de\s+)\s*(\d{1,2}|[a-záéíóú]+)(?:\s*(?:[\/\-.]|de\s+)\s*(\d{2,4}))?$/i);
+    if (!m) return null;
+    const MES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"], mo = /^\d+$/.test(m[3]) ? +m[3] : MES.findIndex(x => x.startsWith(m[3].toLowerCase().slice(0, 3))) + 1;
+    if (!(mo >= 1 && mo <= 12)) return null; const now = new Date(); let y = m[4] ? +m[4] : now.getFullYear(); if (y < 100) y += 2000;
+    let d = new Date(y, mo - 1, +m[2]); if (!m[4] && d < new Date(now.getFullYear(), now.getMonth(), now.getDate())) d = new Date(y + 1, mo - 1, +m[2]);
+    if (d.getMonth() !== mo - 1) return null;
+    return { add: { name: m[1].trim(), date: d.getFullYear() + "-" + String(mo).padStart(2, "0") + "-" + String(+m[2]).padStart(2, "0") } };
+  }, run: async (m, el) => {
+    if (!API) throw new Error("sin almacenamiento");
+    const load = async () => ((await API.get("settings")).exams || []).filter(x => x && x.date);
+    const save = async L => API.set("settings", { exams: L.sort((a, b) => a.date.localeCompare(b.date)) });
+    if (m.add) { const L = await load(); L.push(m.add); await save(L); }
+    const days = s => { const [y, mo, d] = s.split("-").map(Number), t = new Date(y, mo - 1, d), n = new Date(); n.setHours(0, 0, 0, 0); return Math.round((t - n) / 864e5); };
+    const fd = s => { const [y, mo, d] = s.split("-").map(Number); return new Date(y, mo - 1, d).toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short", year: y !== new Date().getFullYear() ? "numeric" : undefined }); };
+    const paint = async () => {
+      const L = await load(), up = L.filter(x => days(x.date) >= 0), past = L.filter(x => days(x.date) < 0);
+      el.innerHTML = card("organizarte · exámenes", `${m.add ? `<div class="sm" style="margin:0 0 8px">Apuntado: <b>${esc(m.add.name)}</b>, ${esc(fd(m.add.date))}.</div>` : ""}
+        <div class="exl">${up.length ? up.map(x => { const dd = days(x.date); return `<div class="exi"><b>${esc(x.name)}</b><span>${esc(fd(x.date))}</span><em class="${dd <= 3 ? "soon" : ""}">${dd === 0 ? "hoy" : dd === 1 ? "mañana" : "faltan " + dd + " días"}</em><button class="ib exd" data-k="${esc(x.name + "|" + x.date)}" title="Quitar">×</button></div>`; }).join("") : `<div class="sm">No tienes exámenes apuntados.</div>`}</div>
+        <div class="row" style="gap:6px"><input class="exn" placeholder="asignatura" style="flex:1;min-width:140px"><input class="exdt" type="date" style="width:160px;color-scheme:dark"><button class="btn exa">Añadir</button></div>
+        <div class="sm" style="margin-top:6px">Salen en la página de inicio con los días que faltan. También puedes escribir en la barra «añadir examen Física 15/01».${past.length ? ` <a class="exclr">Borrar los ${past.length} ya pasados</a>` : ""}</div>`);
+      $$(".exd", el).forEach(bt => bt.onclick = async () => { const L2 = (await load()).filter(x => x.name + "|" + x.date !== bt.dataset.k); await save(L2); m.add = null; paint(); });
+      $(".exa", el).onclick = async () => { const n = $(".exn", el).value.trim(), d = $(".exdt", el).value; if (!n || !d) return; const L2 = await load(); L2.push({ name: n, date: d }); await save(L2); m.add = { name: n, date: d }; paint(); };
+      const cl = $(".exclr", el); if (cl) cl.onclick = async () => { await save((await load()).filter(x => days(x.date) >= 0)); m.add = null; paint(); };
+    };
+    await paint();
+  } },
   { id: "money", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
     if (/^(calculadora de )?(inter[eé]s compuesto|compound interest( calculator)?)$/.test(t)) return { k: "ci" };
