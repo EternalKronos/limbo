@@ -496,6 +496,15 @@ function fromRoman(r) { let n = 0; for (let i = 0; i < r.length; i++) { const a 
    Lista de respuestas. test() devuelve datos si la búsqueda encaja; run() pinta la tarjeta.
    ========================================================= */
 const ANSWERS = [
+  { id: "surd", test: q => {
+    if (!window.SURD) return null; const t = q.trim().replace(/[¿?]/g, "");
+    const m = t.match(/^(?:(?:simplifica(?:r)?|simplify|racionaliza(?:r)?|rationali[sz]e|calcula(?:r)?|opera(?:r)?)(?: la expresi[oó]n| la ra[ií]z| el denominador de)?:?\s+)?(.+)$/i), ex = m[1];
+    if (!/√|sqrt\s*\(|ra[ií]z(?: cuadrada)? de\s*\d/i.test(ex) || /[a-zñ]/i.test(SURD.prep(ex).replace(/√/g, ""))) return null;
+    try { const r = SURD.run(ex); return { ex, r }; } catch { return null; }
+  }, run: (m, el) => {
+    const r = m.r, line = (l, x, big) => `<div class="cl${big ? " cbig" : ""}"><span>${l}</span><b>${x}</b></div>`, hd = t => `<div class="cl" style="margin-top:12px"><span style="font:11.5px var(--mono);color:var(--dim)">${t}</span></div>`;
+    el.innerHTML = card("matemáticas · raíces exactas", `<div class="cas">${r.steps.map(([h, x]) => hd(h) + line("", x)).join("")}${hd("resultado")}${line("", r.html + (r.v.size && ![...r.v.keys()].every(n => n === 1) ? ` <span style="color:var(--dim);font-size:.75em">≈ ${fmt(Math.round(r.val * 1e6) / 1e6)}</span>` : ""), true)}</div>`);
+  } },
   { id: "calc", test: q => looksMath(q), run: (m, el) => {
     el.innerHTML = card("calculadora", `<div class="row" style="margin-top:0"><input id="cx" value="${esc(m.s)}" style="flex:1;font:16px var(--mono)" spellcheck="false"></div><div class="big" id="cr" style="margin-top:14px">= ${fmt(m.v)}</div><div class="sm" id="ce"></div>`, `<button class="copy" id="cc">copiar</button>`);
     const upd = () => { try { const v = calc($("#cx", el).value); $("#cr", el).textContent = "= " + fmt(v); $("#ce", el).textContent = ""; } catch { $("#ce", el).textContent = "Expresión incompleta"; } };
