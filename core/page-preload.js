@@ -76,7 +76,7 @@ if (/^https?:$/.test(location.protocol) && window === window.top) {
   const closeSug = () => { if (sug) { sug.remove(); sug = null; } };
   addEventListener("focusin", e => {
     const i = e.target; if (!(i instanceof HTMLInputElement) || i.type !== "password" || i.value) return closeSug();
-    const isNew = /new-password/i.test(i.autocomplete || "") || [...document.querySelectorAll("input[type=password]")].filter(x => x.offsetParent !== null).length >= 2 || /registr|sign ?up|crear (una )?cuenta|create (an )?account|regist/i.test((i.form || document.body).innerText.slice(0, 3000));
+    const isNew = /new-password/i.test(i.autocomplete || "") || [...document.querySelectorAll("input[type=password]")].filter(x => x.offsetParent !== null).length >= 2;
     if (!isNew) return closeSug();
     closeSug(); sug = document.createElement("limbo-pwsug"); const root = sug.attachShadow({ mode: "closed" }), r = i.getBoundingClientRect();
     root.innerHTML = `<style>.b{position:fixed;z-index:2147483647;left:${Math.round(r.left)}px;top:${Math.round(r.bottom + 6)}px;background:#121215;color:#e6e4df;border:1px solid #2e2e35;border-radius:10px;padding:8px 12px;font:13px "Segoe UI",system-ui,sans-serif;cursor:pointer;box-shadow:0 10px 30px #0008}.b:hover{border-color:#c9bfa6}.s{display:block;font:11px Consolas,monospace;color:#8a8a92;margin-top:2px}</style><div class="b">Usar una contraseña segura<span class="s">la genera Limbo y te ofrece guardarla</span></div>`;
