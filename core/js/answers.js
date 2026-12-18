@@ -1141,7 +1141,7 @@ const ANSWERS = [
     if (/^(formulario|f[oó]rmulas)( de f[ií]sica)?$|^(physics )?formulas?( sheet)?$|^f[oó]rmulas f[ií]sica$/i.test(t)) return { f: null };
     const pre = t.match(/^(?:f[oó]rmula(?: de(?:l| la| los| las)?)?|calcular(?: el| la| los| las)?|calculadora(?: de(?:l| la)?)?|formula for|calculate(?: the)?)\s+(.+)$/i) || t.match(/^(.+?)\s+(?:f[oó]rmula|formula)$/i);
     if (pre) { const f = FS.find(pre[1]); return f ? { f } : null; }
-    const f = FS.find(t); if (f && /(ley|law|young|modulus|centr[ií]pet|cin[eé]tica|potencial|kinetic|potential|resistividad|resistivity|refracci|refractive|cr[ií]tico|critical|interna|internal|electromotriz|emf|gravitaci|=|momentum|momento lineal|fot[oó]n|photon|hooke|snell|coulomb|ohm)/i.test(t)) return { f };
+    const f = FS.find(t); if (f && /(ley|law|arco|arc length|sector|young|modulus|centr[ií]pet|cin[eé]tica|potencial|kinetic|potential|resistividad|resistivity|refracci|refractive|cr[ií]tico|critical|interna|internal|electromotriz|emf|gravitaci|=|momentum|momento lineal|fot[oó]n|photon|hooke|snell|coulomb|ohm)/i.test(t)) return { f };
     return null;
   }, run: (m, el) => {
     const FS = window.FORMULAS, groups = [...new Set(FS.F.map(f => f.g))];
@@ -1539,7 +1539,13 @@ const ANSWERS = [
     const opts = sel => list.map(u => `<option ${u === sel ? "selected" : ""} value="${esc(u)}">${esc(dim === "temp" ? "°" + u : u)}</option>`).join("");
     el.innerHTML = card("conversor · " + (dim === "temp" ? "temperatura" : dim), `<div class="big" id="ur"></div>
       <div class="row"><input id="uv" value="${esc(String(m.v).replace(".", ","))}" style="width:140px;font-family:var(--mono)"><select id="ua">${opts(m.a.k)}</select><span class="dim">=</span><input id="uo" readonly style="width:170px;font-family:var(--mono)"><select id="ub">${opts(m.b.k)}</select></div>`);
-    const upd = () => { const v = num($("#uv", el).value), r = conv(v, $("#ua", el).value, $("#ub", el).value); const u = x => dim === "temp" ? "°" + x : x; $("#uo", el).value = fmt(r); $("#ur", el).innerHTML = `${fmt(v)} <small>${esc(u($("#ua", el).value))}</small> = ${fmt(r)} <small>${esc(u($("#ub", el).value))}</small>`; };
+    const upd = () => { const v = num($("#uv", el).value), r = conv(v, $("#ua", el).value, $("#ub", el).value); const u = x => dim === "temp" ? "°" + x : x; $("#uo", el).value = fmt(r); $("#ur", el).innerHTML = `${fmt(v)} <small>${esc(u($("#ua", el).value))}</small> = ${fmt(r)} <small>${esc(u($("#ub", el).value))}</small>${piForm(v, $("#ua", el).value, $("#ub", el).value)}`; };
+    // grados a radianes: también como múltiplo exacto de π (30° = π/6)
+    function piForm(v, a, b2) {
+      if (dim !== "ángulo" || !/^(grado|deg)$/.test(a) || !/^(rad|radian)$/.test(b2) || !v) return "";
+      const x = v / 180; for (let q = 1; q <= 360; q++) { const p = Math.round(x * q); if (Math.abs(p / q - x) < 1e-12) { const g = CAS.gcd(p, q), P = p / g, Q = q / g, top = (P < 0 ? "−" : "") + (Math.abs(P) === 1 ? "" : Math.abs(P)) + "π"; return ` <small>= ${Q === 1 ? top : CAS.frac(top, Q)} rad</small>`; } }
+      return "";
+    }
     ["uv", "ua", "ub"].forEach(i => $("#" + i, el).oninput = upd); upd();
   } },
 
