@@ -1,5 +1,5 @@
 {
-  "version": "1.72.1",
+  "version": "1.72.2",
   "minEngine": "1.0.0",
   "engine": {
     "version": "1.0.0",
@@ -22,7 +22,7 @@
     "js/answers.js": "267997fcfbf4e76c928b85a29fdbc7dd202b8e449f05fa5dceaa2eb419a07bcc",
     "js/app.js": "24537b76c0628e636928abd36660e7b104fd53fe02136fae0e98aeb91c193a29",
     "js/cas.js": "bb9755cac4cf377177e237dfc2eefc8550f7b4febb8fe6583210550e9b9a4f6e",
-    "js/sources.js": "f7485f003278690879bf9fb6a7c54ab8d54e59ffb42c9192596129c46a560acb",
+    "js/sources.js": "3d1000729bc01dd39511165ddd064ababcad29fde10a7a11487f68fb0c56e3e5",
     "js/util.js": "0ff4fa18d26d16cf454d6bc942af4c015d3a467d716beb28ed9c50e0a7b185b5",
     "main.js": "45d6193405c36d2912bba91112e49e268896a8be3dcfa366b98fbc15d581f6a3",
     "page-preload.js": "fbc926b004dfeef2b38b14da141692991525ff29908497d265776e005326e446",
