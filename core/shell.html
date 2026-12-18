@@ -863,6 +863,7 @@ const SCOPES = [
   { k: "historial", alt: ["history"], d: "en lo que has visitado" },
   { k: "marcadores", alt: ["bookmarks", "favoritos"], d: "en tus marcadores" },
   { k: "subrayados", alt: ["marks"], d: "en lo que has subrayado" },
+  { k: "notas", alt: ["notes", "apuntes"], d: "en tus notas del panel" },
 ];
 async function scopeSugg(q, my) {
   const m = q.match(/^@(\S*)(\s+)?(.*)$/), w = (m[1] || "").toLowerCase();
@@ -881,6 +882,11 @@ async function scopeSugg(q, my) {
   if (sc.k === "subrayados") {
     const ms = (await L.get("marks").catch(() => [])) || []; if (my !== sSeq) return null;
     ms.slice().reverse().filter(x => has(x.text + " " + (x.title || ""))).slice(0, 8).forEach(x => out.push({ k: "mark", t: x.text.slice(0, 120), u: x.title || hostOf(x.url), act: () => go(x.url) }));
+  }
+  if (sc.k === "notas") {
+    await loadNotes(); if (my !== sSeq) return null;
+    const all = $("#notes").value; let at = 0;
+    for (const para of all.split(/\n\s*\n/)) { const i0 = all.indexOf(para, at); at = i0 + para.length; if (out.length < 8 && para.trim() && has(para)) out.push({ k: "mark", t: para.replace(/\s+/g, " ").trim().slice(0, 120), u: "notas", act: () => { run("notes"); setTimeout(() => { const ta = $("#notes"); ta.focus(); ta.setSelectionRange(i0, i0 + para.length); const lh = 23; ta.scrollTop = Math.max(0, all.slice(0, i0).split("\n").length * lh - 60); }, 80); } }); }
   }
   if (!out.length) out.push({ k: "scope", t: "Nada " + sc.d.replace(/^en /, "en ") + (n ? " con «" + m[3].trim() + "»" : ""), u: "", act: () => {} });
   return out;

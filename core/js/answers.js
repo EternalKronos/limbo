@@ -114,6 +114,31 @@ async function translate(text, to, from) {
 }
 
 /* ---------- diccionario (Wikcionario en español) ---------- */
+// Conjugación completa de un verbo (tablas de Wikcionario), con las letras irregulares marcadas
+async function conjugate(verb) {
+  for (const page of [...new Set([verb, verb.replace(/se$/, "")])]) {
+    const j = await net("https://es.wiktionary.org/w/api.php?" + new URLSearchParams({ action: "parse", page, prop: "text", format: "json", formatversion: "2", redirects: "1", origin: "*" }), { json: true, cloud: false }).catch(() => null);
+    const html = j && j.parse && j.parse.text; if (!html) continue;
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const tab = [...doc.querySelectorAll("table")].find(t => /Modo indicativo/.test(t.textContent)); if (!tab) continue;
+    const cell = td => { td.querySelectorAll(".movil, sup").forEach(x => x.remove()); let out = ""; const walk = n => { for (const c of n.childNodes) { if (c.nodeType === 3) out += esc(c.textContent); else if (c.nodeType === 1 && c.tagName === "SPAN" && /bold/.test(c.getAttribute("style") || "")) out += `<b>${esc(c.textContent)}</b>`; else if (c.nodeType === 1) walk(c); } }; walk(td); return out.replace(/\s+/g, " ").replace(/\u2002/g, " ").trim(); };
+    const np = {}, moods = []; let mood = null;
+    for (const tr of tab.querySelectorAll("tr")) {
+      const ths = tr.querySelectorAll("th"), tds = tr.querySelectorAll("td"), h = (ths[0] ? ths[0].textContent : "").trim();
+      if (!tds.length && ths.length === 1 && /^Modo /.test(h)) { mood = { name: h.replace(/^Modo /, ""), tenses: [] }; moods.push(mood); continue; }
+      if (/^(Infinitivo|Gerundio|Participio)$/.test(h) && tds.length) { np[h] = cell(tds[0]); continue; }
+      if (!mood || tds.length < 6 || !h) continue;
+      const forms = [...tds].map(cell).filter((_, i) => i !== 2);   // sin «vos»
+      mood.tenses.push({ name: h.replace(/†/g, "").trim(), old: /†/.test(h), forms: mood.name === "imperativo" ? forms.slice(1) : forms });
+    }
+    if (!moods.length) continue;
+    const ind = moods.find(m => m.name === "indicativo"), cond = moods.find(m => m.name === "condicional");
+    if (ind) ind.tenses.forEach(t => { if (t.name === "Pretérito perfecto") t.name = "Pretérito perfecto simple"; });
+    if (ind && cond) { ind.tenses.push(...cond.tenses); moods.splice(moods.indexOf(cond), 1); }
+    return { verb: page, np, moods };
+  }
+  return null;
+}
 async function define(word) {
   const j = await net("https://es.wiktionary.org/w/api.php?" + new URLSearchParams({ action: "parse", page: word.toLowerCase(), prop: "wikitext", format: "json", formatversion: "2", redirects: "1", origin: "*" }), { json: true, cloud: false });
   const wt = j.parse?.wikitext || ""; if (!wt) return null;
@@ -550,6 +575,22 @@ const ANSWERS = [
     await go();
   } },
 
+  { id: "conj", test: q => {
+    const t = q.trim().toLowerCase().replace(/[¿?«»"]/g, "");
+    const m = t.match(/^(?:conjugar|conjuga|conjugaci[oó]n(?:\s+de(?:l\s+verbo)?)?|verbo)\s+(?:el\s+verbo\s+)?([a-záéíóúüñ]*(?:ar|er|ir|ír)(?:se)?)$/) || t.match(/^([a-záéíóúüñ]*(?:ar|er|ir|ír)(?:se)?)\s+(?:conjugaci[oó]n|conjugado)$/);
+    return m ? { v: m[1] } : null;
+  }, run: async (m, el) => {
+    const c = await conjugate(m.v); if (!c) throw new Error("sin conjugación");
+    const P = ["yo", "tú", "él, ella", "nosotros", "vosotros", "ellos"], PI = ["tú", "usted", "nosotros", "vosotros", "ustedes"];
+    const block = (t, imp) => `<div class="tb${t.old ? " old" : ""}"><div class="tn">${esc(t.name)}${t.old ? " · en desuso" : ""}</div>${t.forms.map((f, i) => `<div class="tf"><span>${esc((imp ? PI : P)[i] || "")}</span><i>${f.replace(/^(?:que\s+)?(?:yo|tú|él, ella, usted|él, que ella, que usted|nosotros|vosotros|ustedes, ellos|ustedes, que ellos|\((?:tú|usted|nosotros|vosotros|ustedes)\))\s+/, "")}</i></div>`).join("")}</div>`;
+    el.innerHTML = card("conjugación · wikcionario", `<div class="conj"><div class="cv"><b>${esc(c.verb)}</b><span>${["Gerundio", "Participio"].filter(k => c.np[k]).map(k => k.toLowerCase() + " <i>" + c.np[k] + "</i>").join(" · ")}</span></div>
+      <div class="seg">${c.moods.map((mo, i) => `<button data-m="${i}" class="${i ? "" : "on"}">${esc(mo.name[0].toUpperCase() + mo.name.slice(1))}</button>`).join("")}<span class="sm" style="margin:0 0 0 auto">en <b class="irr">color</b>, lo irregular</span></div>
+      <div class="cg"></div></div>
+      <div class="row"><a class="btn ghost" href="https://dle.rae.es/${encodeURIComponent(c.verb)}#conjugacion">Conjugación en la RAE ↗</a><a class="btn ghost" href="https://es.wiktionary.org/wiki/${encodeURIComponent(c.verb)}">Wikcionario ↗</a></div>`);
+    const show = i => { $$(".seg button", el).forEach(b => b.classList.toggle("on", +b.dataset.m === i)); const mo = c.moods[i]; $(".cg", el).innerHTML = mo.tenses.map(t => block(t, mo.name === "imperativo")).join(""); };
+    $(".seg", el).onclick = e => { const b = e.target.closest("[data-m]"); if (b) show(+b.dataset.m); };
+    show(0);
+  } },
   { id: "define", test: q => {
     const m = q.trim().replace(/[¿?]/g, "").match(/^(?:definici[oó]n\s+(?:de\s+)?|qu[eé]\s+significa\s+|significado\s+(?:de\s+)?|sin[oó]nimos?\s+(?:de\s+)?)["«]?([a-záéíóúüñ-]+)["»]?$/i);
     return m ? { w: m[1], syn: /^sin[oó]nimo/i.test(q.trim()) } : null;

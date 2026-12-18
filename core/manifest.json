@@ -1,5 +1,5 @@
 {
-  "version": "1.48.0",
+  "version": "1.49.0",
   "minEngine": "1.0.0",
   "engine": {
     "version": "1.0.0",
@@ -7,7 +7,7 @@
     "sha256": "6c16ca8bfb5964711ecf3c49e3bd0a73eb0c53e5d1a76db5bbd4d25fa50121b3"
   },
   "files": {
-    "css/limbo.css": "174fb5e5bde48e3990adbe4bf832a598915645abe14acee0e5e2fd99239b80b7",
+    "css/limbo.css": "47dc0354546a8720ec21d281ae51a5cffd6f0203d9c04989f2e69bf3b3058b2f",
     "fonts/ibm-plex-mono-latin-400-normal.woff2": "7ced53420784c93cecccb7c27237594f0e41e5a7990581565f0aef8eda9e9d2f",
     "fonts/ibm-plex-mono-latin-500-normal.woff2": "6e618344335cc436ffd25deba4f4cb5a60ca6c3a4832e67f236ca43922f74eea",
     "fonts/ibm-plex-sans-latin-400-normal.woff2": "3b646991d30055a93a4ecc499713d4347953a74a947ecab435ab72070cbdab0e",
@@ -19,14 +19,14 @@
     "fonts.css": "fbc432c5e9589bb049f8e671d75e4793cea7c2c1e83141bc45aa905e6cd97fab",
     "home.html": "c1ee0f03a8c5ac1eee8e5c9b1956bf15e4fda6c4d17c59fdf4c2ea5965886df9",
     "icon.png": "0962d9e002291f2ffd36d3e7a3d57e1e8b32123987c021d1af7ab107630f7a89",
-    "js/answers.js": "ce00ccb8848df512462ed1958a1e9609f6389bb95d055a0342ba01531b418108",
-    "js/app.js": "f69c86fec841a261c8574a885912f427d9f1489ba07f7b064197e28de0fd4fcb",
+    "js/answers.js": "79043683615b4295d2b2e10b80b78ed4552f983cb1d22aded0a0a9deb7a7617b",
+    "js/app.js": "62c583d303d85c84958e1ea246100e45009b452a92f3f2dc1d85cf82b7f78f03",
     "js/sources.js": "f7485f003278690879bf9fb6a7c54ab8d54e59ffb42c9192596129c46a560acb",
     "js/util.js": "d18e21a459e9787992e29fb81fc588bf5b3287e53e21a3beb4ad595eb1b4b0fe",
     "main.js": "c2b7549140c00f941cd40dc4002bc5b793716fe5d5d53cd80da72d3b038540e7",
     "page-preload.js": "f4b662d9984f585040968b42df2c1166d0e933aaf87d648270668a769fcd2cb5",
     "preload.js": "0909a55c74cf6c836000ebef81427782cfdc91681a3fe904e434e36eb93feb1a",
-    "shell.html": "82f6126e17306dc72667af964d39805368bb959dc9bcd063664c44fb19eea913",
+    "shell.html": "a9cbd71bf73c4da8058327736875d0a596571673e7c7e0b3541340764ef4a6b1",
     "vendor/Readability.js": "34dcab3d0832d0019f02990eed6b6124e029e8c32b9f0c6f2550544ff8dff174",
     "vendor/maplibre/LICENSE.txt": "ee5fc05a0677eaf69601d2c7db0d9ecd6cc27c3abc1d0733bc9ed34707cf8ef2",
     "vendor/maplibre/maplibre-gl.css": "ab1e70d59ec40465bae7e7030da2f3ccf28133fd502e62bd598eefbadfd7a732",
