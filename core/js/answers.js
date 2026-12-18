@@ -1944,6 +1944,28 @@ const ANSWERS = [
       <details style="margin-top:10px"><summary class="sm" style="cursor:pointer">con qué jugada acaba ${esc(m.hs[0].label)}</summary><div class="pkc">${cats.map(([n, p]) => `<div><span>${esc(n)}</span><b>${f1(p)} %</b></div>`).join("")}</div></details>
       <div class="sm" style="margin-top:8px">${fmt(N)} repartos al azar de las cartas que faltan${m.hs.some(h => h.combos.length > 1) ? "; los rangos (AKs, QQ…) se reparten entre todas sus combinaciones posibles" : ""}.</div>`);
   } },
+  { id: "idioms", test: q => {
+    const I = window.IDIOMS; if (!I) return null; const t = q.trim().toLowerCase().replace(/[¿?'’]/g, "").replace(/\s+/g, " ");
+    if (/^(english idioms|idioms|idioms in english|expresiones (idiom[aá]ticas )?en ingl[eé]s|modismos en ingl[eé]s|idioms (b2|c1|c2|cpe|advanced|proficiency))$/.test(t)) return { i: -1 };
+    const m = t.match(/^(?:what does |que significa |significado de |meaning of )?(.+?)(?: mean| meaning| significado| idiom| en espa[nñ]ol)?$/);
+    if (!m || !/(mean|significa|significado|idiom|español|espanol)/.test(t)) return null;
+    const i = I.findIndex(x => x.v.replace(/['’]/g, "") === m[1]); return i >= 0 ? { i } : null;
+  }, run: (m, el) => {
+    const I = window.IDIOMS, row = (x, big) => `<div class="egl${big ? " big1" : ""}"><b>${esc(x.v)}</b><span>${esc(x.es)}</span><p><i>${esc(x.ex)}</i></p></div>`;
+    el.innerHTML = card("inglés · idioms", `${m.i >= 0 ? row(I[m.i], true) : ""}<div class="row" style="margin-top:${m.i >= 0 ? 12 : 0}px;gap:8px"><input class="ids" placeholder="busca en inglés o en español: moon, ojo de la cara…" spellcheck="false" style="flex:1;min-width:180px;border-radius:10px;border:1px solid var(--line2);background:var(--bg);color:var(--txt);padding:9px 12px;outline:0;font-size:14.5px"><button class="copy idq">repasar (test)</button></div><div class="idl" style="margin-top:6px${m.i >= 0 ? ";display:none" : ""}"></div>`);
+    const list = $(".idl", el), s = $(".ids", el);
+    const paint = () => { const t = norm(s.value.trim()); const L = I.filter(x => !t || norm(x.v + " " + x.es).includes(t)); list.innerHTML = `<div class="sm" style="margin:6px 0">${L.length} de ${I.length}</div>` + L.map(x => row(x)).join(""); };
+    s.oninput = () => { list.style.display = ""; paint(); }; paint();
+    $(".idq", el).onclick = () => {
+      list.style.display = ""; let ok = 0, n = 0;
+      const next = () => {
+        const pick = [...I].sort(() => Math.random() - .5).slice(0, 4), ans = pick[0], opts = [...pick].sort(() => Math.random() - .5);
+        list.innerHTML = `<div style="padding:10px 0"><div class="sm" style="margin:0 0 6px">¿Qué idiom significa…?</div><div style="font:18px/1.5 var(--serif);color:var(--txt)">${esc(ans.es)}</div></div><div class="egopts">${opts.map(o => `<button class="copy" data-t="${esc(o.v)}">${esc(o.v)}</button>`).join("")}</div><div class="sm idr" style="min-height:20px;margin-top:8px"></div><div class="sm">llevas ${ok} de ${n}</div>`;
+        $$(".egopts button", list).forEach(bt => bt.onclick = () => { n++; const good = bt.dataset.t === ans.v; if (good) ok++; $$(".egopts button", list).forEach(x => { x.disabled = true; if (x.dataset.t === ans.v) x.classList.add("on"); }); $(".idr", list).innerHTML = (good ? "✓ " : "✗ era ") + `<b>${esc(ans.v)}</b> · <i>${esc(ans.ex)}</i>`; setTimeout(next, good ? 1100 : 2600); });
+      };
+      next();
+    };
+  } },
   { id: "money", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
     if (/^(calculadora de )?(inter[eé]s compuesto|compound interest( calculator)?)$/.test(t)) return { k: "ci" };
