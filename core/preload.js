@@ -17,7 +17,7 @@ contextBridge.exposeInMainWorld("limbo", {
   fetch: (url, opts = {}) => ipcRenderer.invoke("limbo:fetch", { url, ...opts }),
   get: key => ipcRenderer.invoke("limbo:get", key),
   set: (key, value) => ipcRenderer.invoke("limbo:set", key, value),
-  visit: (url, title, incognito) => ipcRenderer.send("limbo:visit", url, title, incognito),
+  visit: (url, title, incognito, from) => ipcRenderer.send("limbo:visit", url, title, incognito, from),
   saveSession: urls => ipcRenderer.send("limbo:session", urls),
   handoff: data => ipcRenderer.invoke("limbo:handoff-put", data),
   saveCapture: (dataUrl, name) => ipcRenderer.invoke("limbo:save-capture", dataUrl, name),

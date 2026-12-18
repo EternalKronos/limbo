@@ -399,3 +399,11 @@ kbd{font:11px var(--mono);color:var(--dim);border:1px solid var(--line2);border-
 .sumbox{border:1px solid var(--line);border-radius:12px;padding:14px 18px 8px;margin:6px 0 26px;background:var(--surface)}
 .sumbox .sh{font:11.5px var(--mono);color:var(--dim);margin-bottom:8px}.sumbox ul{margin:0;padding-left:18px}.sumbox li{margin:0 0 8px;font-size:.92em;line-height:1.55}
 mark.sum-hl{background:rgba(226,196,92,.16);color:inherit;border-bottom:1px solid #6f6340;padding:0 1px}
+
+/* historial por investigaciones */
+.btn.on{border-color:var(--dim);color:var(--txt)}
+.jy{border:1px solid var(--line);border-radius:12px;padding:12px 14px 8px;margin:0 0 10px}
+.jh{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:6px}.jh a{display:flex;gap:8px;align-items:center;cursor:pointer;min-width:0;color:var(--txt)}.jh a:hover b{text-decoration:underline}
+.jh b{font-weight:500;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.jh svg{flex:none;width:14px;height:14px;color:var(--dim)}.jh span{font:11.5px var(--mono);color:var(--dim);white-space:nowrap}
+.jp{display:flex;gap:10px;align-items:center;padding:5px 4px 5px 22px;border-radius:8px;font-size:13.5px}.jp:hover{background:var(--hover)}.jp b{font-weight:400;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--txt)}.jp span{font:11.5px var(--mono);color:var(--dim)}
+.jmore{font:11.5px var(--mono);color:var(--dim);padding:4px 0 4px 22px}

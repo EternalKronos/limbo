@@ -42,7 +42,6 @@ function search(q, t) {
   const words = q.split(/\s+/), bang = words.find(w => EXT[w.toLowerCase()]);
   if (bang) { const rest = words.filter(w => w !== bang).join(" "); location.href = EXT[bang.toLowerCase()] + encodeURIComponent(rest); return; }
   if (/^(https?|file):\/\//i.test(q) || (/^[\w-]+(\.[\w-]+)+(:\d+)?(\/\S*)?$/.test(q) && !/\s/.test(q) && !/^\d+([.,]\d+)?$/.test(q))) { location.href = /^[a-z]+:\/\//i.test(q) ? q : "https://" + q; return; }
-  if (API) API.logSearch(q);
   const p = params(); const keep = cur && cur.q !== q ? {} : Object.fromEntries([...p].filter(([k]) => !["q", "p"].includes(k)));
   go({ ...keep, q, t: t || p.get("t") || "web" });
 }
@@ -57,6 +56,7 @@ function route() {
   if (!q) return renderStart();
   const bw = q.trim().split(/\s+/), bang = bw.find(w => EXT[w.toLowerCase()]);
   if (bang) { location.replace(EXT[bang.toLowerCase()] + encodeURIComponent(bw.filter(w => w !== bang).join(" "))); return; }
+  if (API && (!cur || cur.q !== q)) API.logSearch(q);
   cur = { q, t: p.get("t") || "web", f: { exact: p.get("exact") || "", license: p.get("license") || "", lang: p.get("lang") || "", time: p.get("time") || "", lens: p.get("lens") || "", size: p.get("size") || "", color: p.get("color") || "", itype: p.get("itype") || "", dur: p.get("dur") || "", sort: p.get("sort") || "" } };
   renderSerp();
 }
@@ -871,7 +871,7 @@ async function pageSettings() {
   $$(".sw").forEach(b => b.onclick = async () => { b.classList.toggle("on"); await API.set("settings", { [b.dataset.k]: b.classList.contains("on") }); toast("Guardado"); });
   $$("select[data-k], input[data-k]").forEach(x => x.onchange = async () => { await API.set("settings", { [x.dataset.k]: x.value }); toast("Guardado"); });
   $$("[data-rm]").forEach(b => b.onclick = async () => { const k = b.dataset.rm; await API.set(k, (await API.get(k)).filter(h => h !== b.dataset.h)); await loadSettings(); pageSettings(); });
-  $("#clh").onclick = async () => { if (!confirm("¿Borrar todo el historial, las búsquedas guardadas y la memoria de páginas?")) return; await API.set("history", []); await API.set("searches", []); await API.forgetMemory(); toast("Historial borrado"); };
+  $("#clh").onclick = async () => { if (!confirm("¿Borrar todo el historial, las búsquedas guardadas y la memoria de páginas?")) return; await API.set("history", []); await API.set("searches", []); await API.set("searchLog", []); await API.forgetMemory(); toast("Historial borrado"); };
   $("#fsites").onchange = async e => { await API.set("settings", { focusSites: e.target.value.split(/[\s,]+/).map(x => x.trim().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "")).filter(Boolean) }); toast("Guardado"); };
   $("#clc").onclick = () => { if (confirm("¿Borrar cookies, datos de webs e inicios de sesión?")) API.shell("clear-data"); };
   $("#upd").onclick = () => API.shell("updates");
@@ -892,23 +892,50 @@ async function pageSettings() {
 }
 async function pageHistory() {
   document.title = "Historial";
-  const hist = await API.get("history"), srch = await API.get("searches");
-  document.body.innerHTML = `<div class="page"><h1>historial</h1><p class="lead">${hist.length} páginas y ${srch.length} búsquedas guardadas solo en este ordenador.</p><input class="search-in" id="hf" placeholder="Buscar en el historial"><div class="row" style="display:flex;gap:8px;margin-bottom:10px"><button class="btn ghost" id="hc">Borrar todo</button><button class="btn ghost" id="hs">Ver búsquedas</button></div><div class="list" id="hsl" style="display:none"></div><div class="list" id="hl"></div></div>`;
-  $("#hs").onclick = () => { const v = $("#hsl").style.display === "none"; $("#hsl").style.display = v ? "" : "none"; $("#hs").textContent = v ? "Ocultar búsquedas" : "Ver búsquedas"; drawS(); };
-  const drawS = () => { $("#hsl").innerHTML = `<div class="day">búsquedas</div>` + (srch.map((q, i) => `<div class="it"><span class="fav">${ICON.search}</span><a class="tt" data-q="${esc(q)}" style="cursor:pointer"><b>${esc(q)}</b></a><button class="ib" data-ds="${i}" title="Quitar">${ICON.x}</button></div>`).join("") || `<div class="dim" style="padding:10px">Sin búsquedas.</div>`); $$("[data-ds]").forEach(b => b.onclick = async () => { srch.splice(+b.dataset.ds, 1); await API.set("searches", srch); drawS(); }); };
-  const draw = () => {
-    const f = norm($("#hf").value); let day = "", html = "";
+  const hist = await API.get("history"), srch = await API.get("searches"), slog = (await API.get("searchLog")) || [], marks = (await API.get("marks")) || [];
+  let mode = localStorage.getItem("hmode") || "inv";
+  document.body.innerHTML = `<div class="page"><h1>historial</h1><p class="lead">${hist.length} páginas y ${srch.length} búsquedas guardadas solo en este ordenador.</p>
+    <div class="mkbar" style="grid-template-columns:1fr auto auto auto"><input class="search-in" id="hf" placeholder="Buscar en el historial"><button class="btn ghost" id="hm1">Investigaciones</button><button class="btn ghost" id="hm2">Lista</button><button class="btn ghost" id="hc">Borrar todo</button></div><div class="list" id="hl"></div></div>`;
+  const mkCount = new Map(); marks.forEach(m => mkCount.set(m.url, (mkCount.get(m.url) || 0) + 1));
+  // investigaciones: cada búsqueda con las páginas que abriste desde ella
+  const journeys = () => {
+    const byQ = new Map();
+    for (const h of hist) { if (!h.q) continue; const k = norm(h.q); if (!byQ.has(k)) byQ.set(k, { q: h.q, pages: [], t: 0 }); const j = byQ.get(k); if (!j.pages.some(p => p.url === h.url)) j.pages.push(h); j.t = Math.max(j.t, h.t); }
+    for (const s of slog) { const k = norm(s.q); if (!byQ.has(k)) byQ.set(k, { q: s.q, pages: [], t: s.t }); else byQ.get(k).t = Math.max(byQ.get(k).t, s.t); }
+    return [...byQ.values()].sort((a, b) => b.t - a.t);
+  };
+  const drawInv = f => {
+    let day = "", html = "";
+    for (const j of journeys()) {
+      if (f && !norm(j.q + " " + j.pages.map(p => p.title + " " + p.url).join(" ")).includes(f)) continue;
+      const ds = new Date(j.t).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" });
+      if (ds !== day) { day = ds; html += `<div class="day">${esc(ds)}</div>`; }
+      const nm = j.pages.reduce((a, p) => a + (mkCount.get(p.url.split("#")[0].replace(/\/$/, "")) || 0), 0);
+      html += `<div class="jy"><div class="jh"><a data-q="${esc(j.q)}">${SVG_SEARCH}<b>${esc(j.q)}</b></a><span>${j.pages.length ? j.pages.length + (j.pages.length === 1 ? " página" : " páginas") : "sin páginas abiertas"}${nm ? " · " + nm + (nm === 1 ? " subrayado" : " subrayados") : ""} · ${new Date(j.t).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}</span></div>
+        ${j.pages.slice(0, 6).map(p => `<a class="jp" href="${esc(p.url)}">${favIMG(p.url)}<b>${esc(p.title || p.url)}</b><span>${esc(host(p.url))}</span></a>`).join("")}${j.pages.length > 6 ? `<div class="jmore">y ${j.pages.length - 6} más</div>` : ""}</div>`;
+    }
+    return html;
+  };
+  const drawList = f => {
+    let day = "", html = "";
     hist.forEach((h, i) => {
       if (f && !norm(h.title + " " + h.url).includes(f)) return;
       const d = new Date(h.t), ds = d.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" });
       if (ds !== day) { day = ds; html += `<div class="day">${esc(ds)}</div>`; }
-      html += `<div class="it">${favIMG(h.url)}<a class="tt" href="${esc(h.url)}"><b>${esc(h.title || h.url)}</b><span>${esc(crumbs(h.url))}</span></a><span class="tm">${d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}</span><button class="ib" data-del="${i}" title="Quitar">${ICON.x}</button></div>`;
+      html += `<div class="it">${favIMG(h.url)}<a class="tt" href="${esc(h.url)}"><b>${esc(h.title || h.url)}</b><span>${esc(crumbs(h.url))}${h.q ? ` · desde «${esc(h.q)}»` : ""}</span></a><span class="tm">${d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}</span><button class="ib" data-del="${i}" title="Quitar">${ICON.x}</button></div>`;
     });
-    $("#hl").innerHTML = html || `<div class="dim" style="padding:20px 10px">Nada por aquí.</div>`;
+    return html;
+  };
+  const draw = () => {
+    const f = norm($("#hf").value);
+    $("#hm1").classList.toggle("on", mode === "inv"); $("#hm2").classList.toggle("on", mode === "list");
+    $("#hl").innerHTML = (mode === "inv" ? drawInv(f) : drawList(f)) || `<div class="dim" style="padding:20px 10px">${mode === "inv" ? "Aquí aparecerán tus búsquedas con las páginas que abriste desde cada una." : "Nada por aquí."}</div>`;
     $$("[data-del]").forEach(b => b.onclick = async () => { hist.splice(+b.dataset.del, 1); await API.set("history", hist); draw(); });
   };
+  $("#hm1").onclick = () => { mode = "inv"; try { localStorage.setItem("hmode", mode); } catch {} draw(); };
+  $("#hm2").onclick = () => { mode = "list"; try { localStorage.setItem("hmode", mode); } catch {} draw(); };
   $("#hf").oninput = draw; draw(); $("#hf").focus();
-  $("#hc").onclick = async () => { if (!confirm("¿Borrar todo el historial?")) return; await API.set("history", []); hist.length = 0; draw(); };
+  $("#hc").onclick = async () => { if (!confirm("¿Borrar todo el historial y las búsquedas?")) return; await API.set("history", []); await API.set("searches", []); await API.set("searchLog", []); hist.length = 0; slog.length = 0; draw(); };
 }
 async function pageBookmarks() {
   document.title = "Marcadores";

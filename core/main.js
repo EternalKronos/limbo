@@ -42,7 +42,7 @@ const DEFAULTS = {
     darkSites: [],            // webs que el usuario ha pedido oscurecer
     focusSites: ["youtube.com", "tiktok.com", "instagram.com", "x.com", "twitter.com", "reddit.com", "twitch.tv", "netflix.com", "facebook.com", "9gag.com"],
   },
-  history: [], bookmarks: [], blocked: [], raised: [], session: [], searches: [], focus: { until: 0 }, marks: [], reading: {},
+  history: [], bookmarks: [], blocked: [], raised: [], session: [], searches: [], focus: { until: 0 }, marks: [], reading: {}, searchLog: [],
 };
 let DB;
 try { DB = JSON.parse(fs.readFileSync(DATA_FILE, "utf8")); } catch { DB = {}; }
@@ -122,19 +122,22 @@ ipcMain.handle("limbo:set", guard((_e, key, value) => {
   broadcast("limbo:changed", key);
   return DB[key];
 }));
-function addHistory(url, title) {
+function addHistory(url, title, from) {
   if (!DB.settings.history || !/^https?:/.test(url)) return;
   const now = Date.now(), last = DB.history[0];
-  if (last && last.url === url) { last.title = title || last.title; last.t = now; }
-  else DB.history.unshift({ url, title: title || "", t: now });
+  if (last && last.url === url) { last.title = title || last.title; last.t = now; if (from) last.q = from; }
+  else DB.history.unshift({ url, title: title || "", t: now, ...(from ? { q: String(from).slice(0, 200) } : {}) });
   if (DB.history.length > 6000) DB.history.length = 6000;
   save();
 }
-ipcMain.on("limbo:visit", (e, url, title, incognito) => { if (isInternal(e) && !incognito) addHistory(url, title); });
+ipcMain.on("limbo:visit", (e, url, title, incognito, from) => { if (isInternal(e) && !incognito) addHistory(url, title, from); });
 ipcMain.on("limbo:session", (e, urls) => { if (isInternal(e)) { DB.session = urls.slice(0, 40); save(); } });
 ipcMain.on("limbo:search-log", (e, q) => {
   if (!isInternal(e) || !DB.settings.history || !q) return;
-  DB.searches = [q, ...DB.searches.filter(x => x !== q)].slice(0, 200); save();
+  DB.searches = [q, ...DB.searches.filter(x => x !== q)].slice(0, 200);
+  const last = DB.searchLog[0]; if (!(last && last.q === q && Date.now() - last.t < 60e3)) DB.searchLog.unshift({ q, t: Date.now() });
+  if (DB.searchLog.length > 800) DB.searchLog.length = 800;
+  save();
 });
 
 /* Memoria: texto de las páginas visitadas, guardado solo en este ordenador para poder buscarlo después */
