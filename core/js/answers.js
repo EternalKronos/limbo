@@ -2009,6 +2009,39 @@ const ANSWERS = [
       + hd("tabla de signos") + tbl + hd("solución (" + (want > 0 ? "positivo" : "negativo") + (eq ? " o cero" : "") + ")") + line("", parts.length ? parts.join(" ∪ ") : "no tiene solución", true);
     el.innerHTML = card("álgebra · inecuación racional", `<div class="cas">${H}</div>`);
   } },
+  { id: "fstudy", test: q => {
+    const t = q.trim().replace(/[¿?]/g, "").replace(/−/g, "-");
+    const m = t.match(/^(?:estudio(?: de la funci[oó]n)?|estudiar(?: la funci[oó]n)?|monoton[ií]a(?: y extremos)?|crecimiento y decrecimiento|intervalos de crecimiento(?: y decrecimiento)?|m[aá]ximos y m[ií]nimos|extremos(?: relativos)?|puntos cr[ií]ticos|puntos de inflexi[oó]n|curvatura|concavidad|stationary points|turning points|maxima and minima)\s+(?:de\s+|of\s+)?(?:la funci[oó]n\s+)?(?:f\(x\)\s*=\s*|y\s*=\s*)?(.+)$/i);
+    if (!m) return null; const c = polyParse(m[1]); if (!c || c.length < 3 || c.length > 6) return null;
+    return { c };
+  }, run: (m, el) => {
+    const { rH, R, rMul } = CAS, c = m.c, deg = c.length - 1;
+    const der = p => p.slice(0, -1).map((k, i) => rMul(k, [p.length - 1 - i, 1]));
+    const pv = (p, x) => p.reduce((s, k) => s * x + k[0] / k[1], 0), nf = v => fmt(Math.round(v * 1e4) / 1e4).replace("-", "−");
+    const pH = p => { const d = p.length - 1; let s = ""; p.forEach((k, i) => { if (!k[0]) return; const e = d - i, ng = k[0] < 0, ab = [Math.abs(k[0]), k[1]], co = (ab[0] === ab[1] && e > 0) ? "" : rH(ab); s += (s ? (ng ? " − " : " + ") : (ng ? "−" : "")) + co + (e > 0 ? "<i>x</i>" + (e > 1 ? "<sup>" + e + "</sup>" : "") : ""); }); return s || "0"; };
+    const roots = p => { if (p.length < 2) return []; const out = []; for (let v = -1000; v < 1000; v += 0.01) { const a = pv(p, v), b2 = pv(p, v + 0.01); if (Math.abs(a) < 1e-10) out.push(v); else if (a * b2 < 0) { let lo = v, hi = v + 0.01; for (let i = 0; i < 60; i++) { const md = (lo + hi) / 2; if (pv(p, lo) * pv(p, md) <= 0) hi = md; else lo = md; } out.push((lo + hi) / 2); } }
+      return out.filter((x, i, A) => i === 0 || Math.abs(x - A[i - 1]) > 1e-6).map(x => { for (let q = 1; q <= 12; q++) { const pp = Math.round(x * q); if (Math.abs(pp / q - x) < 1e-7) return { v: pp / q, h: rH(R(pp, q)) }; } return { v: x, h: "≈ " + nf(x) }; }); };
+    const valH = x => { for (let q = 1; q <= 60; q++) { const pp = Math.round(x * q); if (Math.abs(pp / q - x) < 1e-7) return rH(R(pp, q)); } return nf(x); };
+    const d1 = der(c), d2 = der(d1), cr = roots(d1), ip = roots(d2);
+    const line = (l, x, big) => `<div class="cl${big ? " cbig" : ""}"><span>${l}</span><b>${x}</b></div>`, hd = t => `<div class="cl" style="margin-top:12px"><span style="font:11.5px var(--mono);color:var(--dim)">${t}</span></div>`;
+    const tramos = (p, rs) => { const pts = [-Infinity, ...rs.map(r => r.v), Infinity], out = []; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b2 = pts[i + 1], t = a === -Infinity ? (b2 === Infinity ? 0 : b2 - 1) : b2 === Infinity ? a + 1 : (a + b2) / 2; out.push({ a: i ? rs[i - 1] : null, b: i < rs.length ? rs[i] : null, s: Math.sign(pv(p, t)) }); } return out; };
+    const iv = t => `(${t.a ? t.a.h : "−∞"}, ${t.b ? t.b.h : "+∞"})`;
+    let H = line("", `<i>f</i>(<i>x</i>) = ${pH(c)}`) + hd("derivada") + line("", `<i>f</i> ′(<i>x</i>) = ${pH(d1)}`);
+    H += hd("puntos críticos: <i>f</i> ′(<i>x</i>) = 0") + line("", cr.length ? cr.map(r => `<i>x</i> = ${r.h}`).join(", ") : "no hay (la derivada no se anula)");
+    const T1 = tramos(d1, cr);
+    H += hd("signo de <i>f</i> ′ → crece o decrece") + `<table class="fst sgt"><tr><th></th>${T1.map(t => `<th>${iv(t)}</th>`).join("")}</tr><tr><td><i>f</i> ′</td>${T1.map(t => `<td>${t.s > 0 ? "+" : t.s < 0 ? "−" : "0"}</td>`).join("")}</tr><tr><td><i>f</i></td>${T1.map(t => `<td>${t.s > 0 ? "↗ crece" : t.s < 0 ? "↘ decrece" : "—"}</td>`).join("")}</tr></table>`;
+    const up = T1.filter(t => t.s > 0).map(iv), dn = T1.filter(t => t.s < 0).map(iv);
+    if (up.length) H += line("crece en:", up.join(" ∪ ")); if (dn.length) H += line("decrece en:", dn.join(" ∪ "));
+    const ext = []; cr.forEach((r, i) => { const L = T1[i].s, Rr = T1[i + 1].s; if (L > 0 && Rr < 0) ext.push(["máximo relativo", r]); else if (L < 0 && Rr > 0) ext.push(["mínimo relativo", r]); else ext.push(["punto de inflexión con tangente horizontal (no es extremo)", r]); });
+    if (ext.length) H += hd("extremos") + ext.map(([k, r]) => line(k + ":", `(${r.h}, ${valH(pv(c, r.v))})`, true)).join("");
+    if (d2.length >= 2) {
+      const T2 = tramos(d2, ip);
+      H += hd("segunda derivada → curvatura") + line("", `<i>f</i> ″(<i>x</i>) = ${pH(d2)}`) + (T2.length > 1 ? line("cóncava hacia arriba (∪) en:", T2.filter(t => t.s > 0).map(iv).join(" ∪ ") || "—") + line("cóncava hacia abajo (∩) en:", T2.filter(t => t.s < 0).map(iv).join(" ∪ ") || "—") : line("", T2[0].s > 0 ? "siempre cóncava hacia arriba (∪)" : "siempre cóncava hacia abajo (∩)"));
+      const infl = ip.filter((r, i) => T2[i].s !== T2[i + 1].s); if (infl.length) H += line("puntos de inflexión:", infl.map(r => `(${r.h}, ${valH(pv(c, r.v))})`).join(", "));
+    }
+    const plotS = c.map((k, i) => { const e = deg - i, v = k[0] / k[1]; if (!v) return ""; return (v < 0 ? "-" : "+") + Math.abs(v) + (e ? "*x" + (e > 1 ? "^" + e : "") : ""); }).join("").replace(/^\+/, "");
+    el.innerHTML = card("análisis · estudio de la función", `<div class="cas">${H}</div><div class="row"><a class="copy" data-q="gráfica de y = ${esc(plotS)}">ver la gráfica</a></div>`);
+  } },
   { id: "money", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
     if (/^(calculadora de )?(inter[eé]s compuesto|compound interest( calculator)?)$/.test(t)) return { k: "ci" };
