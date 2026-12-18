@@ -1,5 +1,5 @@
 {
-  "version": "1.86.0",
+  "version": "1.87.0",
   "minEngine": "1.0.0",
   "engine": {
     "version": "1.0.0",
@@ -7,7 +7,7 @@
     "sha256": "6c16ca8bfb5964711ecf3c49e3bd0a73eb0c53e5d1a76db5bbd4d25fa50121b3"
   },
   "files": {
-    "css/limbo.css": "2a1c3d9ad7ecf3f9258bd0678297fec44fb47fc55715a008ef440b6b0081c31f",
+    "css/limbo.css": "26bed4e7482976538635b3e16fdb9e9f43a04f2733225e9fb152a45629ccdd5e",
     "fonts/ibm-plex-mono-latin-400-normal.woff2": "7ced53420784c93cecccb7c27237594f0e41e5a7990581565f0aef8eda9e9d2f",
     "fonts/ibm-plex-mono-latin-500-normal.woff2": "6e618344335cc436ffd25deba4f4cb5a60ca6c3a4832e67f236ca43922f74eea",
     "fonts/ibm-plex-sans-latin-400-normal.woff2": "3b646991d30055a93a4ecc499713d4347953a74a947ecab435ab72070cbdab0e",
@@ -17,15 +17,16 @@
     "fonts/source-serif-4-latin-400-normal.woff2": "02194deb92d3975dd30e11a3824a1f1db32b48c93654e60560cb81ce8e7b5f95",
     "fonts/source-serif-4-latin-600-normal.woff2": "f2b7e1cf1d277b7608231868135648f8ad8e2b58d8e97ca088bee15dc357bee7",
     "fonts.css": "fbc432c5e9589bb049f8e671d75e4793cea7c2c1e83141bc45aa905e6cd97fab",
-    "home.html": "aa436fbbaa17f933765b4dcb3607134d457f703b40f271c505027edfac4e647f",
+    "home.html": "1ea969ddd8e2e3fe13080241638416ab19455ca78e51309e331698280432830a",
     "icon.png": "0962d9e002291f2ffd36d3e7a3d57e1e8b32123987c021d1af7ab107630f7a89",
-    "js/answers.js": "56e94bbaeee497245603285d1c40d88fabd408e9e23fb4aae7a7083e0a924ae8",
-    "js/app.js": "98bde4f9ed6bdefe0581be14c2db5140832c5824cc537bf3f3d23d2c9f106683",
+    "js/answers.js": "e6801d27dc2c5b3e1386e3574bc4044d8bdc903d0994166e4213e65dcf838859",
+    "js/app.js": "7717817788ceb07c892b20b5538209e664ca10da6f1fd5918befef2f6697b8f2",
     "js/cas.js": "bb9755cac4cf377177e237dfc2eefc8550f7b4febb8fe6583210550e9b9a4f6e",
     "js/complex.js": "1a222654e8319e8efd5c93fe6c72f3256b52447746f93ca51694d6438912b91d",
     "js/figuras.js": "83667155661f887a35528764ad8ffea0115fdb32f9490c0b78f53b0b47dff53b",
     "js/formulas.js": "34abe04984a8c01bda7e77751fea15a558e42aac3315cc9158d035253453d188",
     "js/metrica.js": "5465629055e8eaf4bc84e6718379e55de5ae8756955bf513790c3dbeff07c296",
+    "js/phrasal.js": "a9bd4c748b57ca258e275648bbc1bebd8009a5da977f4dc11017ecc2736ba920",
     "js/sources.js": "b11d20363c3767e0be61d46448875e0f1945ad8dd97aaf1096c77cc9ab876fbd",
     "js/surds.js": "6a6394879fb846c000680510240b1f47e4b0869d0b6f015eab0dc26239afe9ec",
     "js/util.js": "0ff4fa18d26d16cf454d6bc942af4c015d3a467d716beb28ed9c50e0a7b185b5",

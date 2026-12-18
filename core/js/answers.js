@@ -1449,6 +1449,39 @@ const ANSWERS = [
       <div class="row">${m.c && m.c.u ? `<a class="btn" href="${esc(m.c.u)}">Ver en ${esc(m.c.n)}</a>` : ""}${m.c && m.c.intl ? `<a class="btn" href="https://www.correos.es/es/es/herramientas/localizador/envios/detalle?tracking-number=${esc(m.code)}">Ver en Correos</a>` : ""}<a class="${m.c && (m.c.u || m.c.intl) ? "copy" : "btn"}" href="${esc(u17)}">Buscar en 17TRACK (todas las empresas)</a><button class="copy" id="tkc">copiar código</button></div>`);
     $("#tkc", el).onclick = () => copyText(m.code);
   } },
+  { id: "phrasal", test: q => {
+    const P = window.PHRASAL; if (!P) return null; const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
+    if (/^(phrasal verbs?|verbos frasales|lista de phrasal verbs|phrasal verbs (list|lista|b2|c1|c2|cpe|advanced|proficiency))$/.test(t)) return { v: "" };
+    let m = t.match(/^phrasal verbs? (?:with|con|de|del verbo) (\w+)$/) || t.match(/^(\w+) phrasal verbs$/);
+    if (m && P.some(x => x.v.split(" ")[0] === m[1])) return { v: m[1] };
+    m = t.match(/^(?:what does |qu[eé] significa |significado de |meaning of )?([a-z]+(?: [a-z]+){1,2})(?: mean| meaning| significado| phrasal verb| en espa[nñ]ol)?$/);
+    if (m && /phrasal|mean|significa|significado|español|espanol/.test(t)) { const e = P.find(x => x.v.replace(/ \(.*\)/, "") === m[1] || x.v.split("/").some(a => a === m[1])); if (e) return { one: e, v: e.v.split(" ")[0] }; }
+    return null;
+  }, run: (m, el) => {
+    // todas las formas del verbo (take, takes, taking, took, taken…) para resaltarlo o taparlo en el ejemplo
+    const forms = v0 => { const out = new Set(); for (const bv of v0.split("/")) { out.add(bv).add(bv + "s").add(bv + "es").add(bv + "ed").add(bv + "d").add(bv.replace(/e$/, "") + "ing").add(bv + bv.slice(-1) + "ing").add(bv + bv.slice(-1) + "ed").add(bv.replace(/y$/, "ied")); const ir = IRV.find(r => r.b === bv); if (ir) (ir.p + "/" + ir.pp).split("/").forEach(f => out.add(f)); } return [...out].sort((a2, b2) => b2.length - a2.length); };
+    const pvRe = v => { const w = v.replace(/ \(.*\)/, "").split(" "); return new RegExp("\\b(" + forms(w[0]).join("|") + ")\\b(.{0,24}?)\\b(" + w.slice(1).join("|").replace(/\//g, "|") + ")\\b", "i"); };
+    const P = window.PHRASAL, hl = (ex, v) => esc(ex).replace(pvRe(v), "<b>$1</b>$2<b>$3</b>");
+    const row = x => `<div class="phr"><b>${esc(x.v)}</b><span>${esc(x.es)}</span><i>${hl(x.ex, x.v)}</i></div>`;
+    el.innerHTML = card("inglés · phrasal verbs", `${m.one ? `<div class="phr big1">${row(m.one).replace(/^<div class="phr">|<\/div>$/g, "")}</div>` : ""}
+      <div class="row" style="margin-top:${m.one ? 12 : 0}px;gap:8px"><input class="phs" placeholder="busca: get, put off, aguantar…" value="${esc(m.one ? m.v : m.v)}" spellcheck="false" style="flex:1;min-width:180px;border-radius:10px;border:1px solid var(--line2);background:var(--bg);color:var(--txt);padding:9px 12px;outline:0;font-size:14.5px"><button class="copy phq">practicar</button></div><div class="phl" style="margin-top:6px"></div>`);
+    const list = $(".phl", el), s = $(".phs", el);
+    const paint = () => { const t = s.value.trim().toLowerCase(); const L = P.filter(x => !t || x.v.split(" ")[0] === t || (t.length > 2 && (x.v.includes(t) || norm(x.es).includes(norm(t))))); list.innerHTML = `<div class="sm" style="margin:6px 0">${L.length} de ${P.length}</div>` + L.map(row).join(""); };
+    s.oninput = paint; paint();
+    // práctica: se da el significado y el ejemplo con hueco; hay que escribir el phrasal verb
+    $(".phq", el).onclick = () => {
+      const t = s.value.trim().toLowerCase(), pool = P.filter(x => !t || x.v.split(" ")[0] === t || (t.length > 2 && x.v.includes(t)));
+      let ok = 0, n = 0, cur;
+      const next = () => { cur = pool[Math.floor(Math.random() * pool.length)]; const re = pvRe(cur.v);
+        list.innerHTML = `<div style="padding:10px 0 4px"><div style="font-size:15px;color:var(--mut)">${esc(cur.es)}</div><i style="display:block;margin-top:4px;font:italic 18px var(--serif);color:var(--txt)">${esc(cur.ex).replace(re, (a, v1, mid) => "____" + mid + "____")}</i></div><div class="row"><input class="pha" placeholder="escribe el phrasal verb" spellcheck="false" autocomplete="off" style="flex:1;border-radius:10px;border:1px solid var(--line2);background:var(--bg);color:var(--txt);padding:9px 12px;outline:0;font:15px var(--mono)"><button class="btn phok">comprobar</button><button class="copy phsk">no lo sé</button></div><div class="sm phr2" style="min-height:20px"></div><div class="sm">llevas ${ok} de ${n}</div>`;
+        const inp = $(".pha", list); inp.focus();
+        const check = give => { const a = inp.value.trim().toLowerCase().replace(/\s+/g, " "), good = cur.v.replace(/ \(.*\)/, "").split("/").concat(cur.v.replace(/\(|\)/g, "")).map(x => x.trim()); n++; const right = !give && good.some(g => g === a || g.replace(/^(\w+)\/(\w+) (.*)$/, "$1 $3") === a || g.replace(/^(\w+)\/(\w+) (.*)$/, "$2 $3") === a); if (right) ok++;
+          $(".phr2", list).innerHTML = (right ? "✓ " : "✗ ") + "<b>" + esc(cur.v) + "</b>"; setTimeout(next, right ? 900 : 2200); };
+        $(".phok", list).onclick = () => check(false); $(".phsk", list).onclick = () => check(true); inp.onkeydown = e => { if (e.key === "Enter") check(false); };
+      };
+      next();
+    };
+  } },
   { id: "money", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
     if (/^(calculadora de )?(inter[eé]s compuesto|compound interest( calculator)?)$/.test(t)) return { k: "ci" };
