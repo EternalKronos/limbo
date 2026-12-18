@@ -1,5 +1,5 @@
 {
-  "version": "1.81.0",
+  "version": "1.81.1",
   "minEngine": "1.0.0",
   "engine": {
     "version": "1.0.0",
@@ -19,13 +19,13 @@
     "fonts.css": "fbc432c5e9589bb049f8e671d75e4793cea7c2c1e83141bc45aa905e6cd97fab",
     "home.html": "e368bd83f945347c595620af561b2b86be9459ce2e9598525c7a68a0e2a840c0",
     "icon.png": "0962d9e002291f2ffd36d3e7a3d57e1e8b32123987c021d1af7ab107630f7a89",
-    "js/answers.js": "056d5e29609ffae40952f1617e25ca873f3f493e510633e4281be1eecde9cdec",
+    "js/answers.js": "4d6283a927f029de61581131bc33d2b32f033059f44f2a30c20d0d6fded5bc46",
     "js/app.js": "ee7852cc65a7141bfa45af42733873774729e3661abbbb9aa1b684de532f0dc1",
     "js/cas.js": "bb9755cac4cf377177e237dfc2eefc8550f7b4febb8fe6583210550e9b9a4f6e",
     "js/formulas.js": "34abe04984a8c01bda7e77751fea15a558e42aac3315cc9158d035253453d188",
     "js/metrica.js": "5465629055e8eaf4bc84e6718379e55de5ae8756955bf513790c3dbeff07c296",
     "js/sources.js": "3d1000729bc01dd39511165ddd064ababcad29fde10a7a11487f68fb0c56e3e5",
-    "js/surds.js": "2e106b3384e5996ef9ff3ee7ca6d5f614ab957b3b2371634133f36fb0a37fbef",
+    "js/surds.js": "6a6394879fb846c000680510240b1f47e4b0869d0b6f015eab0dc26239afe9ec",
     "js/util.js": "0ff4fa18d26d16cf454d6bc942af4c015d3a467d716beb28ed9c50e0a7b185b5",
     "main.js": "45d6193405c36d2912bba91112e49e268896a8be3dcfa366b98fbc15d581f6a3",
     "page-preload.js": "fbc926b004dfeef2b38b14da141692991525ff29908497d265776e005326e446",

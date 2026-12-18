@@ -499,7 +499,7 @@ const ANSWERS = [
   { id: "surd", test: q => {
     if (!window.SURD) return null; const t = q.trim().replace(/[¿?]/g, "");
     const m = t.match(/^(?:(?:simplifica(?:r)?|simplify|racionaliza(?:r)?|rationali[sz]e|calcula(?:r)?|opera(?:r)?)(?: la expresi[oó]n| la ra[ií]z| el denominador de)?:?\s+)?(.+)$/i), ex = m[1];
-    if (!/√|sqrt\s*\(|ra[ií]z(?: cuadrada)? de\s*\d/i.test(ex) || /[a-zñ]/i.test(SURD.prep(ex).replace(/√/g, ""))) return null;
+    if (!/√|sqrt\s*\(|ra[ií]z(?: cuadrada)? de\s*\d|\^\s*\(?\s*-?\d+\s*\/\s*\d|\^\s*\(?\s*-\s*\d/i.test(ex) || /[a-zñ]/i.test(SURD.prep(ex).replace(/√/g, ""))) return null;
     try { const r = SURD.run(ex); return { ex, r }; } catch { return null; }
   }, run: (m, el) => {
     const r = m.r, line = (l, x, big) => `<div class="cl${big ? " cbig" : ""}"><span>${l}</span><b>${x}</b></div>`, hd = t => `<div class="cl" style="margin-top:12px"><span style="font:11.5px var(--mono);color:var(--dim)">${t}</span></div>`;

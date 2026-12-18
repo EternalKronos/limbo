@@ -71,10 +71,24 @@
           return out;
         }
         case "^": {
-          const e = ev(n.b); if (!isRat(e) || ratOf(e)[1] !== 1) { const er = ratOf(e); if (isRat(e) && er[1] === 2 && er[0] > 0) return ev({ o: "^", a: { o: "r", a: n.a }, b: { o: "n", v: [er[0], 1] } }); throw new Error("exponente raro"); }
+          const e = ev(n.b), bb = ev(n.a);
+          // potencias de exponente fraccionario con raíz exacta: 27^(−2/3) = 1/(∛27)² = 1/9
+          if (isRat(e) && ratOf(e)[1] > 1 && isRat(bb) && ratOf(bb)[0] > 0) {
+            const [p, q] = ratOf(e), [bn, bd] = ratOf(bb), rt = x => { const r = Math.round(x ** (1 / q)); return r ** q === x ? r : null; }, rn = rt(bn), rd = rt(bd);
+            if (rn != null && rd != null) {
+              const root = R(rn, rd), pw = Math.abs(p); let res = [1, 1]; for (let j = 0; j < pw; j++) res = mul(res, root); if (p < 0) res = inv(res);
+              const idx = q === 2 ? "√" : q === 3 ? "∛" : q === 4 ? "∜" : `<sup>${q}</sup>√`, bH = rH(ratOf(bb)), base = `${idx}${bb.get(1)[1] > 1 ? "(" + bH + ")" : bH}`;
+              const sup = pw > 1 ? "<sup>" + pw + "</sup>" : "", rootH = root[1] > 1 && pw > 1 ? "(" + rH(root) + ")" : rH(root), wrap = x => p < 0 ? fr("1", x) : x;
+              const parts = [`${ratOf(bb)[1] > 1 ? "(" + bH + ")" : bH}<sup>${p < 0 ? "−" : ""}${fr(pw, q)}</sup>`, wrap(pw > 1 ? `(${base})${sup}` : base), wrap(rootH + sup), rH(res)].filter((x, i, arr) => i === 0 || x !== arr[i - 1]);
+              steps.push(["exponente fraccionario: el denominador es la raíz y el numerador la potencia", parts.join(" = ")]);
+              return V(1, res);
+            }
+          }
+          if (!isRat(e) || ratOf(e)[1] !== 1) { const er = ratOf(e); if (isRat(e) && er[1] === 2 && er[0] > 0) return ev({ o: "^", a: { o: "r", a: n.a }, b: { o: "n", v: [er[0], 1] } }); throw new Error("exponente raro"); }
           let k = ratOf(e)[0], b = ev(n.a), r = V(1, [1, 1]); if (Math.abs(k) > 12) throw new Error("exponente grande");
           for (let j = 0; j < Math.abs(k); j++) r = vmul(r, b);
           if (b.size > 1 && Math.abs(k) >= 2) steps.push(["desarrolla la potencia", `(${vH(b)})<sup>${Math.abs(k)}</sup> = ${Math.abs(k) === 2 ? `(${vH(b)})(${vH(b)}) = ` : ""}${vH(r)}`]);
+          if (k < 0 && isRat(b)) { const pr = ratOf(r); steps.push(["exponente negativo: se da la vuelta", `${b.get(1) && b.get(1)[1] > 1 ? "(" + vH(b) + ")" : vH(b)}<sup>−${-k}</sup> = ${fr("1", (b.get(1) && b.get(1)[1] > 1 ? "(" + vH(b) + ")" : vH(b)) + "<sup>" + -k + "</sup>")} = ${rH(inv(pr))}`]); return V(1, inv(pr)); }
           return k < 0 ? divide(V(1, [1, 1]), r) : r;
         }
         case "/": return divide(ev(n.a), ev(n.b));
