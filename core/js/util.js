@@ -107,6 +107,7 @@ let BLOCKED = [], RAISED = [];
 async function loadSettings() {
   if (!API) return;
   try { SET = { ...SET, ...(await API.get("settings")) }; BLOCKED = await API.get("blocked") || []; RAISED = await API.get("raised") || []; } catch {}
+  try { if (typeof applyCustomBangs === "function") applyCustomBangs(); } catch {}
 }
 
 /* ---------- red: directo (Limbo pide los datos) o por la nube ---------- */

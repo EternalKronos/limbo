@@ -37,10 +37,17 @@ function go(o) {
   for (const [k, v] of Object.entries(o)) if (v !== undefined && v !== "" && v !== null && !(k === "t" && v === "web") && !(k === "p" && v === 1)) p.set(k, v);
   const h = p.toString(); if (location.hash.slice(1) === h) route(); else location.hash = h;
 }
+// atajos: los de Limbo más los que crea el usuario en Ajustes («!clave https://web/buscar?q=%s»)
+function bangURL(bang, rest) { const u = EXT[bang.toLowerCase()]; return u.includes("%s") ? u.replace("%s", encodeURIComponent(rest)) : u + encodeURIComponent(rest); }
+function applyCustomBangs() {
+  for (const line of String(SET.customBangs || "").split(/\n/)) {
+    const m = line.trim().match(/^(!\S+)\s+(https?:\/\/\S+)$/i); if (m) EXT[m[1].toLowerCase()] = m[2];
+  }
+}
 function search(q, t) {
   q = (q || "").trim(); if (!q) return;
   const words = q.split(/\s+/), bang = words.find(w => EXT[w.toLowerCase()]);
-  if (bang) { const rest = words.filter(w => w !== bang).join(" "); location.href = EXT[bang.toLowerCase()] + encodeURIComponent(rest); return; }
+  if (bang) { location.href = bangURL(bang, words.filter(w => w !== bang).join(" ")); return; }
   if (/^(https?|file):\/\//i.test(q) || (/^[\w-]+(\.[\w-]+)+(:\d+)?(\/\S*)?$/.test(q) && !/\s/.test(q) && !/^\d+([.,]\d+)?$/.test(q))) { location.href = /^[a-z]+:\/\//i.test(q) ? q : "https://" + q; return; }
   const p = params(); const keep = cur && cur.q !== q ? {} : Object.fromEntries([...p].filter(([k]) => !["q", "p"].includes(k)));
   go({ ...keep, q, t: t || p.get("t") || "web" });
@@ -55,7 +62,7 @@ function route() {
   const q = p.get("q");
   if (!q) return renderStart();
   const bw = q.trim().split(/\s+/), bang = bw.find(w => EXT[w.toLowerCase()]);
-  if (bang) { location.replace(EXT[bang.toLowerCase()] + encodeURIComponent(bw.filter(w => w !== bang).join(" "))); return; }
+  if (bang) { location.replace(bangURL(bang, bw.filter(w => w !== bang).join(" "))); return; }
   if (API && (!cur || cur.q !== q)) API.logSearch(q);
   cur = { q, t: p.get("t") || "web", f: { exact: p.get("exact") || "", license: p.get("license") || "", lang: p.get("lang") || "", time: p.get("time") || "", lens: p.get("lens") || "", size: p.get("size") || "", color: p.get("color") || "", itype: p.get("itype") || "", dur: p.get("dur") || "", sort: p.get("sort") || "" } };
   renderSerp();
@@ -861,6 +868,7 @@ async function pageSettings() {
       ${sw("adblock", "Bloquear anuncios y rastreadores", "Usa una lista pública de más de 3.000 dominios de publicidad y rastreo.")}
       ${sw("darkWeb", "Webs en modo oscuro", "Pide a las webs que tengan modo oscuro que lo usen (YouTube, GitHub, Wikipedia…).")}
       ${sw("history", "Guardar historial", "Webs visitadas y búsquedas, solo en este ordenador. Las pestañas de incógnito nunca guardan nada.")}
+      <div class="opt" id="hidebox"><div class="l"><b>Elementos ocultados</b><span>Clic derecho en una web → «Ocultar este elemento» para quitar banners, avisos fijos o lo que estorbe. Se recuerda por web.</span></div></div>
       <div class="opt" id="permsbox"><div class="l"><b>Permisos de las webs</b><span>Cámara, micrófono, ubicación y notificaciones: Limbo pregunta la primera vez y recuerda tu respuesta.</span></div></div>
       ${sw("autoPip", "Vídeo flotante al cambiar de pestaña", "Si estás viendo un vídeo y te vas a otra pestaña, sigue en una ventanita encima de todo. Al volver, regresa a su sitio.")}
       ${sw("autoDark", "Oscurecer las webs claras", "Invierte los colores de las páginas con fondo blanco para que todo sea oscuro (las fotos se quedan como están). Cada web se puede cambiar con clic derecho → «Oscurecer / aclarar esta web».")}
@@ -874,6 +882,11 @@ async function pageSettings() {
       ${sw("cleanLinks", "Limpiar enlaces de rastreo", "Quita de las direcciones los parámetros que sirven para seguirte (utm, fbclid, gclid…).")}
       ${sw("cookieReject", "Rechazar avisos de cookies", "Cuando una web pregunta por cookies, Limbo pulsa «Rechazar» por ti si puede.")}
       ${sw("gpc", "Pedir que no vendan tus datos", "Envía la señal Global Privacy Control a todas las webs.")}
+    </div>
+    <div class="sec"><h2>Atajos de búsqueda</h2>
+      <div class="opt"><div class="l"><b>Tus propios atajos</b><span>Uno por línea: el atajo y la dirección de búsqueda con %s donde va lo que buscas. Ejemplo: <code>!pc https://www.pccomponentes.com/buscar/?query=%s</code>. Luego busca «!pc teclado».</span></div></div>
+      <textarea id="cbangs" rows="3" spellcheck="false" placeholder="!pc https://www.pccomponentes.com/buscar/?query=%s" style="width:100%;border-radius:10px;border:1px solid var(--line2);background:var(--surface);padding:10px 12px;outline:0;font:13px var(--mono);resize:vertical">${esc(s.customBangs || "")}</textarea>
+      <div class="sm" style="margin:6px 0 0;color:var(--dim)">Atajos incluidos: ${Object.keys(EXT).filter(k => !String(s.customBangs || "").toLowerCase().includes(k + " ")).join(" ")}</div>
     </div>
     <div class="sec"><h2>Modo foco</h2>
       <div class="opt"><div class="l"><b>Webs que se bloquean</b><span>Separadas por comas. Empieza el modo foco buscando «foco 25» o desde la paleta (Ctrl K).</span></div></div>
@@ -902,9 +915,18 @@ async function pageSettings() {
     $$("[data-po]").forEach(b => b.onclick = async () => { const cur2 = { ...((await API.get("settings")).perms || {}) }; delete cur2[b.dataset.po]; await API.set("settings", { perms: cur2 }); drawPerms(); });
   };
   drawPerms();
+  // elementos ocultados
+  const drawHide = async () => {
+    const hr = (await API.get("settings")).hideRules || {}, rows = Object.entries(hr).filter(([, v]) => v.length);
+    $$(".hiderow").forEach(x => x.remove());
+    $("#hidebox").insertAdjacentHTML("afterend", rows.length ? rows.map(([h, v]) => `<div class="opt hiderow"><div class="l"><b style="font-weight:400">${esc(h)}</b><span>${v.length} ${v.length === 1 ? "elemento oculto" : "elementos ocultos"}</span></div><button class="btn ghost" data-hr="${esc(h)}">Restaurar</button></div>`).join("") : `<div class="opt hiderow"><div class="l"><span>No has ocultado nada.</span></div></div>`);
+    $$("[data-hr]").forEach(b => b.onclick = async () => { const cur2 = { ...((await API.get("settings")).hideRules || {}) }; delete cur2[b.dataset.hr]; await API.set("settings", { hideRules: cur2 }); drawHide(); });
+  };
+  drawHide();
   $$("select[data-k], input[data-k]").forEach(x => x.onchange = async () => { await API.set("settings", { [x.dataset.k]: x.value }); toast("Guardado"); });
   $$("[data-rm]").forEach(b => b.onclick = async () => { const k = b.dataset.rm; await API.set(k, (await API.get(k)).filter(h => h !== b.dataset.h)); await loadSettings(); pageSettings(); });
   $("#clh").onclick = async () => { if (!confirm("¿Borrar todo el historial, las búsquedas guardadas y la memoria de páginas?")) return; await API.set("history", []); await API.set("searches", []); await API.set("searchLog", []); await API.forgetMemory(); toast("Historial borrado"); };
+  $("#cbangs").onchange = async e => { const bad = e.target.value.split(/\n/).filter(l => l.trim() && !/^!\S+\s+https?:\/\/\S+$/i.test(l.trim())); await API.set("settings", { customBangs: e.target.value.trim() }); await loadSettings(); toast(bad.length ? `Guardado · ${bad.length} ${bad.length === 1 ? "línea no válida" : "líneas no válidas"} (formato: !atajo https://…%s)` : "Atajos guardados"); };
   $("#fsites").onchange = async e => { await API.set("settings", { focusSites: e.target.value.split(/[\s,]+/).map(x => x.trim().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "")).filter(Boolean) }); toast("Guardado"); };
   $("#clc").onclick = () => { if (confirm("¿Borrar cookies, datos de webs e inicios de sesión?")) API.shell("clear-data"); };
   $("#upd").onclick = () => API.shell("updates");

@@ -271,7 +271,7 @@ function mount(t) {
   wv.setAttribute("allowpopups", "");
   wv.setAttribute("webpreferences", "contextIsolation=yes");
   wv.setAttribute("src", t.url);
-  wv.addEventListener("dom-ready", () => { t.darkKeys = []; if (t.ready) applyDark(t); if (!t.ready) { t.ready = true; t.wcid = wv.getWebContentsId(); if (t.zoom) wv.setZoomLevel(t.zoom); if (t.muted) wv.setAudioMuted(true); applyDark(t); } if (t === active) syncNav(); });
+  wv.addEventListener("dom-ready", () => { t.darkKeys = []; t.hideKeys = []; if (t.ready) { applyDark(t); applyHide(t); } if (!t.ready) { t.ready = true; t.wcid = wv.getWebContentsId(); if (t.zoom) wv.setZoomLevel(t.zoom); if (t.muted) wv.setAudioMuted(true); applyDark(t); applyHide(t); } if (t === active) syncNav(); });
   wv.addEventListener("did-start-loading", () => { t.loading = true; t.failed = ""; paintTab(t); if (t === active) { syncNav(); bar(25); } });
   wv.addEventListener("did-stop-loading", () => {
     t.loading = false; paintTab(t); if (t === active) { syncNav(); bar(100); }
@@ -482,6 +482,14 @@ async function applyDarkNow(t) {
     if (dark && !t.darkKeys.length) t.darkKeys.push(await t.wv.insertCSS(DARK_CSS));
     else if (!dark && t.darkKeys.length) { const ks = t.darkKeys.splice(0); for (const k of ks) await t.wv.removeInsertedCSS(k).catch(() => {}); }
   } catch {}
+}
+
+/* ---------- elementos ocultados por el usuario (por web) ---------- */
+async function applyHide(t) {
+  if (!t || !t.wv || !t.ready || !/^https?:/.test(t.url)) return;
+  const sels = (S.hideRules || {})[hostOf(t.url)] || [];
+  try { for (const k of (t.hideKeys || []).splice(0)) await t.wv.removeInsertedCSS(k).catch(() => {}); } catch {}
+  if (sels.length) { t.hideKeys = [await t.wv.insertCSS(sels.join(",") + "{display:none!important}").catch(() => null)].filter(Boolean); }
 }
 
 /* lo que suena en cualquier pestaña: pausar o ir a ella */
@@ -774,6 +782,23 @@ async function runCmd(c, arg) {
         else toast("Guardado en «Para leer» (esta página no tiene un artículo que guardar sin conexión)");
       } catch { toast("Guardado en «Para leer»"); }
       syncNav(); break;
+    }
+    case "hide-el": {
+      const tt = (arg && tabs.find(x => x.wcid === arg.wcid)) || t; if (!tt || !tt.wv || !/^https?:/.test(tt.url)) break;
+      const f = Math.pow(1.2, tt.zoom || 0);
+      const r = await tt.wv.executeJavaScript(`(()=>{let el=document.elementFromPoint(${Math.round((arg && arg.x || 0) / f)},${Math.round((arg && arg.y || 0) / f)});if(!el)return null;
+        const big=e=>{const b=e.getBoundingClientRect();return b.width>=150&&b.height>=36};
+        let pick=null,e=el;for(let i=0;e&&i<8&&!/^(BODY|HTML)$/.test(e.tagName);i++,e=e.parentElement){const p=getComputedStyle(e).position;if(p==="fixed"||p==="sticky"){pick=e;break}}
+        if(!pick){e=el;while(e&&!/^(BODY|HTML|MAIN|ARTICLE)$/.test(e.tagName)&&!big(e))e=e.parentElement;pick=e&&!/^(BODY|HTML|MAIN|ARTICLE)$/.test(e.tagName)?e:el}
+        const part=e=>{if(e.id&&!/\\d{3,}|^\\d/.test(e.id))return "#"+CSS.escape(e.id);const c=[...e.classList].filter(c=>c.length<32&&!/\\d{3,}|[:\\[\\]]/.test(c)).slice(0,3);return e.tagName.toLowerCase()+c.map(x=>"."+CSS.escape(x)).join("")};
+        let s=part(pick),cur=pick;for(let i=0;i<4;i++){const n=document.querySelectorAll(s);if(n.length<=3&&[...n].includes(pick))break;cur=cur.parentElement;if(!cur||/^(BODY|HTML)$/.test(cur.tagName))break;s=part(cur)+" > "+s}
+        if(document.querySelectorAll(s).length>3)return null;
+        document.querySelectorAll(s).forEach(n=>n.style.setProperty("display","none","important"));return s})()`).catch(() => null);
+      if (!r) { toast("No se ha podido aislar ese elemento"); break; }
+      const h = hostOf(tt.url), rules = { ...(S.hideRules || {}) }; rules[h] = [...new Set([...(rules[h] || []), r])].slice(-50);
+      await L.set("settings", { hideRules: rules }); S = await L.get("settings"); applyHide(tt);
+      toast("Elemento ocultado en " + h, "Deshacer", async () => { const r2 = { ...(S.hideRules || {}) }; r2[h] = (r2[h] || []).filter(x => x !== r); if (!r2[h].length) delete r2[h]; await L.set("settings", { hideRules: r2 }); S = await L.get("settings"); tt.wv.reload(); });
+      break;
     }
     case "close-dupes": { const seen = new Set(); let n = 0; for (const x of tabs.slice()) { const k = normU(x.url); if (isHome(x.url) && !shown(x)) continue; if (seen.has(k) && !x.pinned && x !== active) { closeTab(x); n++; } else seen.add(k); } toast(n ? `${n} ${n === 1 ? "pestaña duplicada cerrada" : "pestañas duplicadas cerradas"}` : "No hay pestañas duplicadas"); break; }
     case "save-collection": {

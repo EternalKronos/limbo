@@ -41,6 +41,8 @@ const DEFAULTS = {
     autoDark: false,          // oscurecer todas las webs claras
     autoPip: false,           // al cambiar de pestaña, el vídeo que suena sigue en una ventanita
     darkSites: [],            // webs que el usuario ha pedido oscurecer
+    customBangs: "",          // atajos propios: una línea por atajo, «!clave dirección-con-%s»
+    hideRules: {},            // elementos ocultados por el usuario: { "web.com": ["selector", …] }
     perms: {},                // permisos por sitio: { "https://meet.google.com": { media: "allow" } }
     focusSites: ["youtube.com", "tiktok.com", "instagram.com", "x.com", "twitter.com", "reddit.com", "twitch.tv", "netflix.com", "facebook.com", "9gag.com"],
   },
@@ -424,7 +426,8 @@ app.on("web-contents-created", (_e, contents) => {
         { label: "Traducir página", click: () => send("cmd", "translate") },
         { label: "Captura de pantalla", click: () => send("cmd", "capture") },
         { label: "Captura de la página entera", click: () => send("cmd", "capture-full") },
-        { label: "Oscurecer / aclarar esta web", click: () => send("cmd", "dark-site") });
+        { label: "Oscurecer / aclarar esta web", click: () => send("cmd", "dark-site") },
+        { label: "Ocultar este elemento", click: () => send("cmd", "hide-el", { x: p.x, y: p.y, wcid: contents.id }) });
       t.push({ type: "separator" }, { label: "Inspeccionar", click: () => contents.inspectElement(p.x, p.y) });
     }
     Menu.buildFromTemplate(t).popup({ window: win });
