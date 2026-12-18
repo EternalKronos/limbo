@@ -64,6 +64,22 @@ function compile(expr) {
 const FN = { sqrt: Math.sqrt, sin: Math.sin, cos: Math.cos, tan: Math.tan, sen: Math.sin, tg: Math.tan, asin: Math.asin, acos: Math.acos, atan: Math.atan, arcsin: Math.asin, arccos: Math.acos, arctan: Math.atan, sinh: Math.sinh, cosh: Math.cosh, tanh: Math.tanh, log: Math.log10, ln: Math.log, abs: Math.abs, exp: Math.exp, round: Math.round, floor: Math.floor, ceil: Math.ceil, cbrt: Math.cbrt };
 const CONST = { pi: Math.PI, e: Math.E, phi: (1 + Math.sqrt(5)) / 2, tau: 2 * Math.PI };
 function calc(expr) { return compile(expr)({}); }
+// polinomio en x con coeficientes racionales → [a_n, …, a_0] (o null si no lo es)
+function polyParse(s) {
+  s = String(s).replace(/\s+/g, "").replace(/\*/g, "").replace(/,/g, ".");
+  if (!/x/.test(s) || /[^0-9x^+\-./()]/.test(s) || /[()]/.test(s)) return null;
+  const terms = s.replace(/-/g, "+-").split("+").filter(Boolean), co = {};
+  for (const t of terms) {
+    const m = t.match(/^(-?)([\d./]*)(x(?:\^(\d+))?)?$/); if (!m || (!m[2] && !m[3])) return null;
+    const e = m[3] ? (m[4] ? +m[4] : 1) : 0; if (e > 12) return null;
+    let k; try { k = m[2] ? CAS.fromDec(m[2]) : [1, 1]; } catch { return null; }
+    if (m[1]) k = [-k[0], k[1]]; co[e] = co[e] ? CAS.rAdd(co[e], k) : k;
+  }
+  const d = Math.max(...Object.keys(co).map(Number)); if (!(d >= 1)) return null;
+  const out = []; for (let e = d; e >= 0; e--) out.push(co[e] || [0, 1]);
+  if (out[0][0] === 0) return null;
+  return out;
+}
 const looksMath = q => {
   const s = q.replace(/^(calcula(r)?|cu[aá]nto es|resultado de)\s+/i, "").trim();
   if (!/\d/.test(s) && !/^(pi|π)$/i.test(s)) return null;
@@ -1624,6 +1640,87 @@ const ANSWERS = [
     const c = m.code.toLowerCase();
     el.innerHTML = card("vuelo", `<div style="font:500 26px var(--mono);letter-spacing:.06em">${esc(m.code)}</div><div class="sm" style="margin:4px 0 0">${m.al ? esc(m.al) + " · " : ""}Limbo no tiene acceso directo a los datos de vuelos en tiempo real; estas webs lo muestran (horario, retrasos, puerta y el avión en el mapa).</div>
       <div class="row"><a class="btn" href="https://www.flightradar24.com/data/flights/${esc(c)}">Flightradar24</a><a class="copy" href="https://www.flightaware.com/live/flight/${esc(m.code)}">FlightAware</a><a class="copy" data-q="${esc((m.al ? m.al + " " : "") + "vuelo " + m.code + " estado")}">buscar en la web</a></div>`);
+  } },
+  { id: "ruffini", test: q => {
+    let t = q.trim().replace(/[¿?]/g, "").replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g, c => "^" + "⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(c)).replace(/−/g, "-").replace(/\s+/g, " ");
+    let mode = null, P, D = null, m;
+    if ((m = t.match(/^(?:dividir|divide|divisi[oó]n(?: de)?|ruffini|ruffini de)\s+(.+?)\s+(?:entre|por|between|by|:|÷|\/)\s*\(?\s*x\s*([+-])\s*([\d/.]+)\s*\)?$/i))) { mode = "div"; P = m[1]; D = (m[2] === "-" ? 1 : -1) * 1; D = CAS.fromDec(m[3]); if (m[2] === "+") D = [-D[0], D[1]]; }
+    else if ((m = t.match(/^(?:factoriza(?:r)?|factorizaci[oó]n(?: de)?|factorise|factorize|factor|ruffini|ra[ií]ces(?: de)?|roots of|descomponer)\s+(.+)$/i))) { mode = "fac"; P = m[1].replace(/\s*=\s*0$/, ""); }
+    else if ((m = t.match(/^(.+?)\s*=\s*0$/))) { mode = "eq"; P = m[1]; }
+    else return null;
+    const c = polyParse(P); if (!c) return null;
+    const deg = c.length - 1;
+    if (mode === "div" ? deg < 1 : deg < 3) return null;   // las de grado 2 ya las resuelve «quad»
+    return { mode, c, D, src: P.trim() };
+  }, run: (m, el) => {
+    const { R, rAdd, rMul, rH, gcd } = CAS, z = r => r[0] === 0;
+    const tbl = (c, a) => { const top = c, mid = [null], bot = [c[0]]; for (let i = 1; i < c.length; i++) { const p = rMul(bot[i - 1], a); mid.push(p); bot.push(rAdd(c[i], p)); }
+      const H = `<table class="ruf"><tr><td></td>${top.map((x, i) => `<td${i === top.length - 1 ? ' class="rr"' : ""}>${rH(x)}</td>`).join("")}</tr><tr><td class="ra">${rH(a)}</td>${mid.map((x, i) => `<td${i === mid.length - 1 ? ' class="rr"' : ""}>${x ? rH(x) : ""}</td>`).join("")}</tr><tr class="rb"><td></td>${bot.map((x, i) => `<td${i === bot.length - 1 ? ' class="rr rem"' : ""}>${rH(x)}</td>`).join("")}</tr></table>`;
+      return { H, q: bot.slice(0, -1), r: bot[bot.length - 1] }; };
+    const pH = c => { const d = c.length - 1; let s = ""; c.forEach((k, i) => { if (z(k)) return; const e = d - i, neg = k[0] < 0, a = [Math.abs(k[0]), k[1]], coef = (a[0] === a[1] && e > 0) ? "" : rH(a); s += (s ? (neg ? " − " : " + ") : (neg ? "−" : "")) + coef + (e > 0 ? "<i>x</i>" + (e > 1 ? "<sup>" + e + "</sup>" : "") : ""); }); return s || "0"; };
+    const fac = r => z(r) ? "<i>x</i>" : `(<i>x</i> ${r[0] < 0 ? "+" : "−"} ${rH([Math.abs(r[0]), r[1]])})`;
+    const line = (l, x, big) => `<div class="cl${big ? " cbig" : ""}"><span>${l}</span><b>${x}</b></div>`, hd = t => `<div class="cl" style="margin-top:12px"><span style="font:11.5px var(--mono);color:var(--dim)">${t}</span></div>`;
+    let H = "";
+    if (m.mode === "div") {
+      const t = tbl(m.c, m.D);
+      H = hd(`Ruffini: dividir entre ${fac(m.D).replace(/^\(|\)$/g, "")} → se usa ${rH(m.D)}`) + t.H + line("cociente:", pH(t.q), true) + line("resto:", rH(t.r), true) + hd("teorema del resto") + line("", `<i>P</i>(${rH(m.D)}) = ${rH(t.r)}${z(t.r) ? ` → es divisible: <i>x</i> = ${rH(m.D)} es raíz` : ""}`);
+    } else {
+      let c = m.c.slice(); const roots = [];
+      // factor común x
+      while (c.length > 1 && z(c[c.length - 1])) { roots.push([0, 1]); c = c.slice(0, -1); }
+      if (roots.length) H += hd("factor común") + line("", `${pH(m.c)} = <i>x</i>${roots.length > 1 ? "<sup>" + roots.length + "</sup>" : ""}(${pH(c)})`);
+      // candidatos: divisores del término independiente / divisores del principal (con coeficientes enteros)
+      const L = c.reduce((l, k) => l * k[1] / gcd(l, k[1]), 1), ci = c.map(k => k[0] * L / k[1]);
+      const divs = n => { n = Math.abs(n); const d = []; for (let i = 1; i <= n && i <= 10000; i++) if (n % i === 0) d.push(i); return d; };
+      const cands = []; for (const p of divs(ci[ci.length - 1])) for (const q of divs(ci[0])) for (const s of [1, -1]) { const r = R(s * p, q); if (!cands.some(x => x[0] === r[0] && x[1] === r[1])) cands.push(r); }
+      cands.sort((a, b) => Math.abs(a[0] / a[1]) - Math.abs(b[0] / b[1]) || b[0] - a[0]);
+      if (c.length > 3) H += hd("posibles raíces racionales: divisores del término independiente entre divisores del coeficiente principal") + line("", "±" + [...new Set(cands.filter(x => x[0] > 0).map(rH))].slice(0, 16).join(", ±") + (cands.length > 32 ? "…" : ""));
+      let guard = 0;
+      while (c.length > 3 && guard++ < 10) {
+        const r = cands.find(a => { let v = [0, 1]; for (const k of c) v = rAdd(rMul(v, a), k); return z(v); });
+        if (!r) break;
+        const t = tbl(c, r); H += hd(`Ruffini con ${rH(r)} (resto 0 → ${fac(r)} es factor)`) + t.H; roots.push(r); c = t.q;
+      }
+      // lo que queda: grado 2 con la fórmula, o grado 1
+      let rest = "", irr = [];
+      if (c.length === 3) {
+        const [a, bq, cq] = c.map(k => k[0] / k[1]), disc = bq * bq - 4 * a * cq;
+        const ex = CAS.rRoot ? null : null;
+        const t2 = cands.filter(r => { let v = [0, 1]; for (const k of c) v = rAdd(rMul(v, r), k); return z(v); });
+        if (t2.length) { const r = t2[0], t = tbl(c, r); H += hd(`Ruffini con ${rH(r)}`) + t.H; roots.push(r); c = t.q; }
+        else if (disc >= 0) {
+          const s = Math.sqrt(disc), x1 = (-bq + s) / (2 * a), x2 = (-bq - s) / (2 * a), nf = v => fmt(Math.round(v * 1e4) / 1e4).replace("-", "−");
+          let exact = "";
+          if ([a, bq, cq].every(Number.isInteger)) { // raíz simplificada: (−b ± k√n) / 2a
+            let k = 1, nn = disc; for (let f = 2; f * f <= nn; f++) while (nn % (f * f) === 0) { nn /= f * f; k *= f; }
+            let A = -bq, B = k, Cd = 2 * a; const g = gcd(gcd(A, B), Cd) || 1; A /= g; B /= g; Cd /= g; if (Cd < 0) { A = -A; Cd = -Cd; }
+            const num = (A ? String(A).replace("-", "−") + " ± " : "±") + (B === 1 ? "" : B) + "√" + nn; exact = Cd === 1 ? num : CAS.frac(num, Cd);
+          }
+          irr = [x1, x2].map(nf);
+          H += hd("queda una de grado 2 sin raíces racionales: fórmula") + line("", `${pH(c)} = 0 → <i>x</i> = ${CAS.frac("−(" + nf(bq) + ") ± √" + nf(disc), "2 · " + nf(a))}${exact ? " = " + exact : ""} ≈ ${irr[0]} y ${irr[1]}`); rest = `(${pH(c)})`; if (exact) irr = [exact.replace(/±/, "±") + ` (≈ ±)`].length ? [exact, ...[]] : irr; irr = exact ? [exact + " (≈ " + nf(x1) + " y " + nf(x2) + ")"] : irr.map(v => "≈ " + v);
+        }
+        else { H += hd("queda una de grado 2 sin raíces reales (discriminante negativo)") + line("", pH(c) + " no se puede factorizar más"); rest = `(${pH(c)})`; }
+      }
+      if (c.length === 2) { const r = R(-c[1][0] * c[0][1], c[1][1] * c[0][0]); roots.push(r); c = [c[0]]; }
+      if (c.length > 3 && !rest) {
+        rest = `(${pH(c)})`; H += hd("sin más raíces racionales") + line("", `${pH(c)} no tiene raíces racionales`);
+        // raíces reales aproximadas por cambio de signo
+        const P = v => c.reduce((s2, k) => s2 * v + k[0] / k[1], 0), found = [];
+        for (let v = -100; v < 100; v += 0.05) { const a1 = P(v), a2 = P(v + 0.05); if (a1 === 0) found.push(v); else if (a1 * a2 < 0) { let lo = v, hi = v + 0.05; for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2; if (P(lo) * P(mid) <= 0) hi = mid; else lo = mid; } found.push((lo + hi) / 2); } }
+        if (found.length) { irr = found.map(v => "≈ " + fmt(Math.round(v * 1e4) / 1e4).replace("-", "−")); H += line("raíces reales (aproximadas):", irr.map(v => v.replace("≈ ", "")).join(", ")); }
+      }
+      let lead = c.length === 1 ? c[0] : [1, 1];
+      const grp = new Map(); roots.forEach(r => { const k = r[0] + "/" + r[1]; grp.set(k, { r, n: (grp.get(k)?.n || 0) + 1 }); });
+      // raíces con denominador: (2x − 3) en vez de 2(x − 3/2), si el coeficiente principal lo permite
+      const facs = [...grp.values()].map(({ r, n }) => { let q = 1; if (r[1] > 1 && lead[1] === 1 && lead[0] % (r[1] ** n) === 0) { q = r[1]; lead = [lead[0] / (q ** n), 1]; }
+        const fH = q > 1 ? `(${q}<i>x</i> ${r[0] < 0 ? "+" : "−"} ${Math.abs(r[0])})` : fac(r); return fH + (n > 1 ? `<sup>${n}</sup>` : ""); });
+      const leadH = lead[0] === lead[1] ? "" : lead[0] === -lead[1] ? "−" : rH(lead);
+      const facH = leadH + facs.join("") + rest;
+      H += hd("factorización") + line("", roots.length ? `${pH(m.c)} = ${facH}` : `${pH(m.c)} no se puede factorizar con raíces racionales`, true);
+      const all = [...grp.values()].map(({ r, n }) => rH(r) + (n > 1 ? ` (${["", "", "doble", "triple", "cuádruple"][n] || n + " veces"})` : "")).concat(irr);
+      H += line("raíces:", all.length ? `<i>x</i> = ${all.join(", ")}` : "no tiene raíces reales", true);
+    }
+    el.innerHTML = card(m.mode === "div" ? "polinomios · división por Ruffini" : "polinomios · factorizar con Ruffini", `<div class="cas">${line("", pH(m.c))}${H}</div>`);
   } },
   { id: "money", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
