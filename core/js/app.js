@@ -897,7 +897,11 @@ function readAloud(art, btn, rate) {
   const parts = $$("h1, h2, h3, p, li, blockquote", art).filter(x => x.innerText.trim().length > 1);
   let i = 0, playing = false;
   const lang = /[áéíóúñ¿¡]|\b(el|la|los|que|de|y)\b/i.test(art.innerText.slice(0, 600)) ? "es" : "en";
-  const voice = () => { const v = synth.getVoices(); return v.find(x => x.lang.startsWith(lang) && /natural|online|neural/i.test(x.name)) || v.find(x => x.lang.startsWith(lang === "es" ? "es-ES" : "en")) || v.find(x => x.lang.startsWith(lang)); };
+  let chosen = ""; try { chosen = localStorage.getItem("voice-" + lang) || ""; } catch {}
+  const voice = () => { const v = synth.getVoices(); return (chosen && v.find(x => x.name === chosen)) || v.find(x => x.lang.startsWith(lang) && /natural|online|neural/i.test(x.name)) || v.find(x => x.lang.startsWith(lang === "es" ? "es-ES" : "en")) || v.find(x => x.lang.startsWith(lang)); };
+  // selector de voz (las voces instaladas en el sistema para el idioma del texto)
+  const fillVoices = () => { const vs = synth.getVoices().filter(x => x.lang.startsWith(lang)); if (vs.length < 2 || $("#rvo")) return; const sel = document.createElement("select"); sel.id = "rvo"; sel.className = "btn ghost"; sel.title = "Voz"; sel.style.cssText = "padding:0 8px;max-width:170px"; sel.innerHTML = vs.map(x => `<option value="${esc(x.name)}"${voice() && voice().name === x.name ? " selected" : ""}>${esc(x.name.replace(/^Microsoft\s+|\s+-\s+.*$|\s+Online.*$/g, ""))}</option>`).join(""); sel.onchange = () => { chosen = sel.value; try { localStorage.setItem("voice-" + lang, chosen); } catch {} if (playing) { synth.cancel(); speak(); } }; rate.after(sel); };
+  fillVoices(); synth.onvoiceschanged = fillVoices;
   const mark = n => { parts.forEach((p, k) => p.style.background = k === n ? "#c9bfa614" : ""); if (parts[n]) parts[n].scrollIntoView({ block: "center", behavior: "smooth" }); };
   const speak = () => {
     if (i >= parts.length) { stop(); i = 0; return; }
@@ -1205,7 +1209,7 @@ const NEWS = [
     ["Vigilar páginas", "Clic derecho → «Avisarme si cambia esta página» (por ejemplo, la de notas). Limbo la revisa en segundo plano y te avisa con lo que ha cambiado."],
     ["Pestañas", "Guarda todas las pestañas como una colección y reábrelas cuando quieras, cierra duplicadas, y al pasar el ratón por una pestaña ves una miniatura. El vídeo puede seguir en una ventanita al cambiar de pestaña (Ajustes)."],
     ["Capturas", "Ctrl Mayús S para recortar una zona y copiarla o guardarla; también captura de la página entera."],
-    ["Detalles de navegador", "Zoom recordado por web, visor de JSON, descargas directas a tu carpeta, los inicios de sesión con Google y similares funcionan en su ventanita, y los enlaces de correo, Spotify o Zoom piden confirmación antes de abrir el programa."],
+    ["Detalles de navegador", "Abrir la página en el móvil con un código QR (clic derecho), elegir la voz de «Escuchar» en el modo lectura, zoom recordado por web, visor de JSON, descargas directas a tu carpeta, los inicios de sesión con Google y similares funcionan en su ventanita, y los enlaces de correo, Spotify o Zoom piden confirmación antes de abrir el programa."],
   ]],
 ];
 async function pageNews() {

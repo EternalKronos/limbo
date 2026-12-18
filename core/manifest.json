@@ -1,5 +1,5 @@
 {
-  "version": "1.40.0",
+  "version": "1.41.0",
   "minEngine": "1.0.0",
   "engine": {
     "version": "1.0.0",
@@ -20,13 +20,13 @@
     "home.html": "c1ee0f03a8c5ac1eee8e5c9b1956bf15e4fda6c4d17c59fdf4c2ea5965886df9",
     "icon.png": "0962d9e002291f2ffd36d3e7a3d57e1e8b32123987c021d1af7ab107630f7a89",
     "js/answers.js": "45579cdc5bd92c4702695b57ad2d96a8d142ccced022a417fc24d07af9602e08",
-    "js/app.js": "b3ce07932089dbe02f04134bbd508688e9c02cacd603cdd5bf8242d778286fe3",
+    "js/app.js": "5e7fc1d296d68a6c09ad5094872a6ab400c73de509a5bf6edcda23fddc6b4d96",
     "js/sources.js": "f7485f003278690879bf9fb6a7c54ab8d54e59ffb42c9192596129c46a560acb",
     "js/util.js": "d18e21a459e9787992e29fb81fc588bf5b3287e53e21a3beb4ad595eb1b4b0fe",
-    "main.js": "4ca48bc25c317a2ec01ca0e9a5cbe58a86650b99b50e7a07724116c5d496f3fe",
+    "main.js": "3dc72c63618db71e626413074d227a7e6aad1851ee3403a31464a6b5abed5444",
     "page-preload.js": "276844a066de4ed4e92e7d7ac0e5b28563ad37191e67723c68c3cd8039e25526",
     "preload.js": "5c0b0e37317ed2094dcee1d195688d85127c9dc3ab4fcfa52bef9b8a5508dff4",
-    "shell.html": "89e543b785558fb0ef9a3a05aca057afe3dfcb60824db5839b078e3334f41a4c",
+    "shell.html": "a959392b767e54aa51eb3469ce110dc73ab7b19284322425429ad80028b8056f",
     "vendor/Readability.js": "34dcab3d0832d0019f02990eed6b6124e029e8c32b9f0c6f2550544ff8dff174",
     "vendor/maplibre/LICENSE.txt": "ee5fc05a0677eaf69601d2c7db0d9ecd6cc27c3abc1d0733bc9ed34707cf8ef2",
     "vendor/maplibre/maplibre-gl.css": "ab1e70d59ec40465bae7e7030da2f3ccf28133fd502e62bd598eefbadfd7a732",

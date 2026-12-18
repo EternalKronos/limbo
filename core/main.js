@@ -512,6 +512,7 @@ app.on("web-contents-created", (_e, contents) => {
         { label: "Resumir esta página", click: () => send("cmd", "summary") },
         { label: "Leer más tarde (sin conexión)", click: () => send("cmd", "later") },
         { label: "Avisarme si cambia esta página", click: () => send("cmd", "watch") },
+        { label: "Abrir en el móvil (código QR)", click: () => send("cmd", "qr") },
         { label: "Traducir página", click: () => send("cmd", "translate") },
         { label: "Recortar una captura…", click: () => send("cmd", "capture-area") },
         { label: "Captura de lo visible", click: () => send("cmd", "capture") },
