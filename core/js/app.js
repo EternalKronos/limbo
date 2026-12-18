@@ -419,7 +419,7 @@ async function didYouMean(q) {
     let changed = 0, ok = true;
     for (let i = 0; i < sw.length; i++) {
       if (sw[i] === words[i]) continue;
-      if (norm(sw[i]) === norm(words[i])) { changed++; continue; }   // solo tildes
+      if (norm(sw[i]) === norm(words[i])) { if (/[áéíóúüñ]/.test(sw[i]) && !/[áéíóúüñ]/.test(words[i])) changed++; continue; }   // solo tildes: cuenta si faltaban, no si la sugerencia las quita
       const d = lev(norm(words[i]), norm(sw[i])); if (d > (words[i].length > 6 ? 2 : 1) || words[i].length < 4) { ok = false; break; } changed++;
     }
     if (ok && changed) return s;
