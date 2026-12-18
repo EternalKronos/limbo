@@ -3,6 +3,7 @@
 
 const card = (lbl, body, right = "") => `<div class="ans"><div class="lbl"><span>${lbl}</span>${right}</div>${body}</div>`;
 const num = s => { s = String(s).trim().replace(/\s/g, ""); if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, "").replace(",", "."); else s = s.replace(",", "."); return parseFloat(s); };
+const fmtSci = n => { const s = fmt(n); const m = s.match(/^(-?[\d,]+)e([+-]?\d+)$/); if (!m) return s; const SUP = { "-": "⁻", "+": "", 0: "⁰", 1: "¹", 2: "²", 3: "³", 4: "⁴", 5: "⁵", 6: "⁶", 7: "⁷", 8: "⁸", 9: "⁹" }; return m[1] + " × 10" + m[2].replace(/^\+/, "").split("").map(c => SUP[c]).join(""); };
 const fmt = (n, d = 10) => { if (!isFinite(n)) return String(n); const a = Math.abs(n); if (a !== 0 && (a >= 1e15 || a < 1e-6)) return n.toExponential(6).replace(/\.?0+e/, "e").replace(".", ","); return Number(n.toPrecision(d)).toLocaleString("es-ES", { maximumFractionDigits: 10 }); };
 
 /* ---------- calculadora (también sirve para graficar y resolver ecuaciones) ---------- */
@@ -109,7 +110,8 @@ const UNC = (() => {
   return { run };
 })();
 const looksMath = q => {
-  let s = q.replace(/^(calcula(r)?|cu[aá]nto es|resultado de)\s+/i, "").trim();
+  let s = q.replace(/^(calcula(r)?|cu[aá]nto es|resultado de|simplifica(r)?|reduc(e|ir)|simplify)\s+(la\s+|the\s+)?(fracci[oó]n\s+|fraction\s+)?/i, "").trim()
+    .replace(/^(?:el\s+)?factorial\s+(?:de\s+|of\s+)?(\d+)$/i, "$1!").replace(/^(\d+)\s+factorial$/i, "$1!");
   const tw = s.toLowerCase().match(/^(seno|coseno|tangente|sine|cosine|tangent)\s+(?:de\s+|of\s+)?(-?[\d.,]+)\s*(?:°|º|grados|degrees)?$/);
   if (tw) s = { seno: "sin", sine: "sin", coseno: "cos", cosine: "cos", tangente: "tan", tangent: "tan" }[tw[1]] + "(" + tw[2] + ")";
   if (/^(pi|π)$/i.test(s)) return { s: "π", v: Math.PI };
@@ -117,7 +119,7 @@ const looksMath = q => {
   if (!/\d/.test(s) && !/^(pi|π)$/i.test(s)) return null;
   if (!/^[\d\s.,+\-*/^%()×÷π√!e²³]+$|^.*\b(sqrt|cbrt|raiz|sin|cos|tan|sen|log\d*|log_\d+|logaritmo|ln|abs|pi)\b.*$|^[\d.,]+\s*(%|por ?ciento)\s+de(l)?\s+[\d.,]+$/i.test(s)) return null;
   if (!/[+\-*/^%×÷√!²³]|\b(sqrt|cbrt|raiz|sin|cos|tan|sen|log\d*|log_\d+|logaritmo|ln|abs)\b|por ?ciento/i.test(s.replace(/^-/, ""))) return null;
-  if (/^\d{1,2}[\/\-]\d{1,2}([\/\-]\d{2,4})?$/.test(s)) return null; // fechas
+  if (/^\d{1,2}[\/\-]\d{1,2}([\/\-]\d{2,4})?$/.test(s) && !/^(simplifica|reduc|simplify|calcula|cu[aá]nto es)/i.test(q.trim())) return null; // fechas
   try { const v = calc(s); return isFinite(v) ? { s, v } : null; } catch { return null; }
 };
 
@@ -471,7 +473,17 @@ function solveEq(eq) {
 const PHYS = [
   [["velocidad de la luz", "speed of light"], "c", "299 792 458", "m/s", "exacta"],
   [["constante de gravitacion", "constante gravitacional", "constante de gravitacion universal", "g grande", "gravitational constant"], "G", "6,674 30 × 10⁻¹¹", "m³·kg⁻¹·s⁻²", ""],
-  [["gravedad", "aceleracion de la gravedad", "gravedad terrestre", "gravedad estandar"], "g", "9,806 65", "m/s²", "valor estándar"],
+  [["gravedad", "aceleracion de la gravedad", "gravedad terrestre", "gravedad estandar", "g", "g pequena", "gravedad en la tierra", "gravity", "acceleration due to gravity"], "g", "9,806 65", "m/s²", "valor estándar · en los problemas se usa 9,8 o 9,81"],
+  [["gravedad en la luna", "gravedad lunar"], "g☾", "1,62", "m/s²", "superficie de la Luna"],
+  [["gravedad en marte"], "g♂", "3,71", "m/s²", "superficie de Marte"],
+  [["densidad del agua"], "ρ", "1 000", "kg/m³", "a 4 °C · a 25 °C son 997"],
+  [["densidad del aire"], "ρ", "1,225", "kg/m³", "a nivel del mar y 15 °C"],
+  [["velocidad del sonido", "velocidad del sonido en el aire", "speed of sound"], "v", "343", "m/s", "en aire a 20 °C · en agua ≈ 1 480"],
+  [["calor especifico del agua", "capacidad calorifica del agua", "specific heat capacity of water"], "c", "4 186", "J·kg⁻¹·K⁻¹", "agua líquida"],
+  [["calor latente de fusion del hielo", "calor latente de fusion del agua", "calor latente de fusion"], "L_f", "3,34 × 10⁵", "J/kg", "hielo a 0 °C"],
+  [["calor latente de vaporizacion del agua", "calor latente de vaporizacion"], "L_v", "2,26 × 10⁶", "J/kg", "agua a 100 °C"],
+  [["radio del sol", "radio solar"], "R☉", "696 340", "km", ""],
+  [["radio de la luna", "radio lunar"], "R☾", "1 737", "km", "radio medio"],
   [["constante de planck", "planck"], "h", "6,626 070 15 × 10⁻³⁴", "J·s", "exacta"],
   [["constante de planck reducida", "h barra"], "ħ", "1,054 571 817 × 10⁻³⁴", "J·s", ""],
   [["carga del electron", "carga elemental"], "e", "1,602 176 634 × 10⁻¹⁹", "C", "exacta"],
@@ -499,7 +511,6 @@ const PHYS = [
   [["año luz"], "al", "9,460 730 472 5808 × 10¹⁵", "m", "exacta"],
   [["constante de estructura fina", "estructura fina"], "α", "7,297 352 5693 × 10⁻³ (≈ 1/137,036)", "", ""],
   [["constante de faraday", "faraday"], "F", "96 485,332 12", "C/mol", ""],
-  [["velocidad del sonido", "velocidad del sonido en el aire"], "v", "343", "m/s", "aire seco a 20 °C"],
 ];
 const PHYS_IDX = new Map(); PHYS.forEach(p => p[0].forEach(n => PHYS_IDX.set(n, p)));
 
@@ -598,7 +609,7 @@ const ANSWERS = [
     g.fillStyle = "#e6e4df"; g.beginPath(); g.arc(X(a), Y(bb), 4, 0, 7); g.fill(); g.fillText("z", X(a) + 6, Y(bb) - 6);
   } },
   { id: "calc", test: q => looksMath(q), run: (m, el) => {
-    el.innerHTML = card("calculadora", `<div class="row" style="margin-top:0"><input id="cx" value="${esc(m.s)}" style="flex:1;font:16px var(--mono)" spellcheck="false"></div><div class="big" id="cr" style="margin-top:14px">= ${fmt(m.v)}</div><div class="sm cas" id="cxa" style="margin:6px 0 0;font-size:15px"></div><div class="sm" id="ce"></div>`, `<button class="copy" id="cc">copiar</button>`);
+    el.innerHTML = card("calculadora", `<div class="row" style="margin-top:0"><input id="cx" value="${esc(m.s)}" style="flex:1;font:16px var(--mono)" spellcheck="false"></div><div class="big" id="cr" style="margin-top:14px">= ${fmtSci(m.v)}</div><div class="sm cas" id="cxa" style="margin:6px 0 0;font-size:15px"></div><div class="sm" id="ce"></div>`, `<button class="copy" id="cc">copiar</button>`);
     // trigonometría en grados (lo normal en clase) y fracción exacta cuando la hay
     const TRIG = ["sin", "cos", "tan", "sen", "tg"], inDeg = s => { const keep = {}; TRIG.forEach(k => { keep[k] = FN[k]; const f0 = FN[k]; FN[k] = x => f0(x * Math.PI / 180); }); try { return calc(s); } finally { Object.assign(FN, keep); } };
     const extra = s => {
@@ -2580,7 +2591,7 @@ const ANSWERS = [
     const opts = sel => list.map(u => `<option ${u === sel ? "selected" : ""} value="${esc(u)}">${esc(dim === "temp" ? "°" + u : u)}</option>`).join("");
     el.innerHTML = card("conversor · " + (dim === "temp" ? "temperatura" : dim), `<div class="big" id="ur"></div>
       <div class="row"><input id="uv" value="${esc(String(m.v).replace(".", ","))}" style="width:140px;font-family:var(--mono)"><select id="ua">${opts(m.a.k)}</select><span class="dim">=</span><input id="uo" readonly style="width:170px;font-family:var(--mono)"><select id="ub">${opts(m.b.k)}</select></div>`);
-    const upd = () => { const v = num($("#uv", el).value), r = conv(v, $("#ua", el).value, $("#ub", el).value); const u = x => dim === "temp" ? "°" + x : x; $("#uo", el).value = fmt(r); $("#ur", el).innerHTML = `${fmt(v)} <small>${esc(u($("#ua", el).value))}</small> = ${fmt(r)} <small>${esc(u($("#ub", el).value))}</small>${piForm(v, $("#ua", el).value, $("#ub", el).value)}`; };
+    const upd = () => { const v = num($("#uv", el).value), r = conv(v, $("#ua", el).value, $("#ub", el).value); const u = x => dim === "temp" ? "°" + x : x; $("#uo", el).value = fmt(r); $("#ur", el).innerHTML = `${fmtSci(v)} <small>${esc(u($("#ua", el).value))}</small> = ${fmtSci(r)} <small>${esc(u($("#ub", el).value))}</small>${piForm(v, $("#ua", el).value, $("#ub", el).value)}`; };
     // grados a radianes: también como múltiplo exacto de π (30° = π/6)
     function piForm(v, a, b2) {
       if (dim !== "ángulo" || !/^(grado|deg)$/.test(a) || !/^(rad|radian)$/.test(b2) || !v) return "";
@@ -3094,9 +3105,11 @@ const ANSWERS = [
       <div class="row"><button class="btn ghost" data-q="graficar ${esc(m.s.split("=").map(x => "(" + x + ")").join("-"))}">Ver gráfica</button></div>`);
   } },
 
-  { id: "phys", test: q => { const n = norm(q).replace(/^(valor de (la )?|cuanto vale (la )?|constante )/, "").replace(/^la |^el /, ""); const p = PHYS_IDX.get(n) || PHYS_IDX.get(norm(q)); return p ? { p } : null; }, run: (m, el) => {
+  { id: "phys", test: q => { if (/^g$/i.test(q.trim())) return null; const n = norm(q).replace(/^(valor de (la )?|cuanto vale (la )?|constante )/, "").replace(/^la |^el /, ""); const p = PHYS_IDX.get(n) || PHYS_IDX.get(norm(q)); return p ? { p } : null; }, run: (m, el) => {
     const [names, sym, val, unit, note] = m.p;
-    el.innerHTML = card("constante física" + (note ? " · " + note : ""), `<div style="font:15px var(--serif);color:var(--mut);margin-bottom:6px">${esc(names[0].charAt(0).toUpperCase() + names[0].slice(1))}</div><div class="big" style="font-size:30px">${esc(sym)} = ${esc(val)} <small>${esc(unit)}</small></div><div class="row"><button class="copy" id="pc">copiar valor</button></div>`, `<span>codata 2018</span>`);
+    const AC = { electron: "electrón", proton: "protón", neutron: "neutrón", numero: "número", gravitacion: "gravitación", aceleracion: "aceleración", especifico: "específico", fusion: "fusión", vaporizacion: "vaporización", presion: "presión", atmosferica: "atmosférica", atomica: "atómica", astronomica: "astronómica", vacio: "vacío", tierra: "Tierra", luna: "Luna", sol: "Sol", marte: "Marte", coulomb: "Coulomb", planck: "Planck", avogadro: "Avogadro", boltzmann: "Boltzmann", stefan: "Stefan", rydberg: "Rydberg", estandar: "estándar" };
+    const nm = names[0].split(" ").map(w => AC[w] || w).join(" "), dato = /densidad|sonido|calor|gravedad en|radio|masa de la|masa del sol|distancia|presion|gravedad$/.test(names[0]);
+    el.innerHTML = card((dato ? "dato físico" : "constante física") + (note ? " · " + note : ""), `<div style="font:15px var(--serif);color:var(--mut);margin-bottom:6px">${esc(nm.charAt(0).toUpperCase() + nm.slice(1))}</div><div class="big" style="font-size:30px">${esc(sym)} = ${esc(val)} <small>${esc(unit)}</small></div><div class="row"><button class="copy" id="pc">copiar valor</button></div>`, dato ? "" : `<span>codata 2018</span>`);
     $("#pc", el).onclick = () => copyText(val.replace(/ /g, "").replace(" × 10", "e").replace(/[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, x => [...x].map(c => "⁻⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(c) === 0 ? "-" : "⁻⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(c) - 1).join("")).replace("×10", "e"));
   } },
 
