@@ -28,11 +28,10 @@
     for (let i = 0; i < u.length; i++) {
       if (!u[i].v) continue;
       const last = nuc[nuc.length - 1];
-      if (last && last[1] === i - 1) {
-        const a = u[i - 1].t, b = u[i].t;
-        const hiato = (strong(a) && strong(b)) || weakAcc(a) || weakAcc(b) || (a === b);
-        if (!hiato) { last[1] = i; continue; }
-      }
+      const hiato = (a, b) => (strong(a) && strong(b)) || weakAcc(a) || weakAcc(b) || (a === b);
+      if (last && last[1] === i - 1 && !hiato(u[i - 1].t, u[i].t)) { last[1] = i; continue; }
+      // la h entre vocales no impide el diptongo: prohi-bi-do, ahu-ma-do (pero hue-, hie- empiezan sílaba)
+      if (last && last[1] === i - 2 && u[i - 1].t === "h" && !(u[i + 1] && u[i + 1].v) && !hiato(u[i - 2].t, u[i].t)) { last[1] = i; continue; }
       nuc.push([i, i]);
     }
     // reparto de consonantes entre núcleos
@@ -45,6 +44,8 @@
       else if (n === 3) cuts.push(INSEP.has(pair(s + 1)) ? s + 1 : s + 2);
       else cuts.push(s + 2);
     }
+    // prefijo sub- ante r o l: sub-ra-yar, sub-le-var
+    if (/^sub[rl]/.test(w)) { const k = cuts.findIndex(c => u.slice(0, c).map(x => x.t).join("") === "su"); if (k >= 0) cuts[k] = 3; }
     const out = []; let a = 0;
     for (const c of cuts) { out.push(u.slice(a, c).map(x => x.t).join("")); a = c; }
     out.push(u.slice(a).map(x => x.t).join(""));
