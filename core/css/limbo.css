@@ -530,3 +530,9 @@ form.drop{border-color:var(--acc)!important;box-shadow:0 0 0 3px #c9bfa622}
 .dangerbox{max-width:560px;text-align:center;border:1px solid #4a2f2f;background:#1a1314;border-radius:16px;padding:30px 34px}.dangerbox h1{font:600 24px var(--serif);color:var(--txt);margin:10px 0 12px}.dangerbox p{color:var(--mut);line-height:1.6;margin:0 0 8px}.dangerbox b{color:#e6c3c3}
 .dgi{width:44px;height:44px;margin:0 auto;border-radius:50%;border:2px solid #b86b6b;color:#e08a8a;display:grid;place-items:center;font:700 22px var(--mono)}
 .tile .ic.inv img{filter:invert(1) brightness(.92)}
+
+/* oferta y demanda */
+.sdg{display:grid;grid-template-columns:1fr 210px;gap:14px;align-items:start}.sdc{display:flex;flex-direction:column;gap:14px;padding-top:6px}
+.sdl{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--mut)}.sdl input{width:100%;accent-color:#c9bfa6}.sdl b{font:600 13px var(--mono);color:var(--txt)}
+.sdo{margin-top:8px}.sdo .cl{margin:4px 0}.sdo .cl b{font-size:15px}.sdo .cl.cbig b{font-size:20px}
+@media (max-width:760px){.sdg{grid-template-columns:1fr}}

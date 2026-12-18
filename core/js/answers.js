@@ -678,6 +678,73 @@ const ANSWERS = [
     $("#svg", el).onclick = () => { $$("input.calc", el).forEach(x => { x.value = ""; x.classList.remove("calc"); }); ins.a.value = "-9,81"; solve(); };
     $("#svc", el).onclick = () => { $$("input", el).forEach(i => { i.value = ""; i.classList.remove("calc"); }); $("#svo", el).innerHTML = ""; };
   } },
+  { id: "sd", test: q => /^(oferta y demanda|demanda y oferta|supply and demand|demand and supply|diagrama de oferta y demanda|curvas? de oferta y demanda|equilibrio de mercado|market equilibrium|(efecto de un )?impuesto indirecto|indirect tax|tax incidence|incidencia del impuesto|precio m[aá]ximo|precio m[ií]nimo|maximum price|minimum price|subvenci[oó]n|subsidy|excedente del consumidor|consumer surplus|producer surplus|excedente del productor|deadweight loss)$/i.test(q.trim()) ? { mode: /impuesto|tax|deadweight/i.test(q) ? "tax" : /subvenc|subsidy/i.test(q) ? "sub" : /m[aá]ximo|maximum/i.test(q) ? "max" : /m[ií]nimo|minimum/i.test(q) ? "min" : "shift" } : null, run: (m, el) => {
+    let mode = m.mode;
+    const A = 100, B = 1, C = 10, D = 1;   // P = A − B·Q (demanda) ; P = C + D·Q (oferta)
+    const st = { dD: 0, dS: 0, t: 20, s: 15, pmax: 40, pmin: 70 };
+    const MODES = [["shift", "Desplazar curvas"], ["tax", "Impuesto"], ["sub", "Subvención"], ["max", "Precio máximo"], ["min", "Precio mínimo"]];
+    el.innerHTML = card("economía · oferta y demanda", `<div class="seg conj" style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap">${MODES.map(([k, n]) => `<button class="btn ghost${k === mode ? " on" : ""}" data-m="${k}" style="height:30px">${n}</button>`).join("")}</div>
+      <div class="sdg"><canvas style="width:100%;height:330px;display:block"></canvas><div class="sdc"></div></div><div class="cas sdo"></div>`, `<span>modelo lineal</span>`);
+    const cv = $("canvas", el), ctrls = $(".sdc", el), out = $(".sdo", el);
+    const slider = (k, lbl, min, max) => `<label class="sdl"><span>${lbl}</span><input type="range" data-k="${k}" min="${min}" max="${max}" step="1" value="${st[k]}"><b data-v="${k}"></b></label>`;
+    const paintCtrls = () => {
+      ctrls.innerHTML = mode === "shift" ? slider("dD", "Demanda (D → D₁)", -40, 40) + slider("dS", "Oferta (S → S₁)", -40, 40)
+        : mode === "tax" ? slider("t", "Impuesto por unidad", 0, 60) : mode === "sub" ? slider("s", "Subvención por unidad", 0, 50)
+        : mode === "max" ? slider("pmax", "Precio máximo", 10, 90) : slider("pmin", "Precio mínimo", 10, 100);
+      $$("input[type=range]", ctrls).forEach(r => r.oninput = () => { st[r.dataset.k] = +r.value; draw(); });
+    };
+    const draw = () => {
+      $$("[data-v]", ctrls).forEach(b => { const v = st[b.dataset.v]; b.textContent = (b.dataset.v === "dD" || b.dataset.v === "dS") ? (v > 0 ? "+" : "") + v : v; });
+      const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext("2d"); g.scale(dpr, dpr);
+      const L = 46, R = 18, T = 14, Bt = 34, QM = 120, PM = 120, X = q => L + q / QM * (W - L - R), Y = p => H - Bt - p / PM * (H - T - Bt);
+      const col = { txt: "#e6e4df", dim: "#62626a", line: "#2a2a30", D: "#c9bfa6", S: "#8fa6bf", cs: "rgba(201,191,166,.14)", ps: "rgba(143,166,191,.14)", tax: "rgba(230,228,223,.10)", dwl: "rgba(201,120,120,.35)" };
+      g.font = "11px IBM Plex Mono, Consolas, monospace";
+      // ejes
+      g.strokeStyle = col.dim; g.lineWidth = 1; g.beginPath(); g.moveTo(L, T); g.lineTo(L, H - Bt); g.lineTo(W - R, H - Bt); g.stroke();
+      g.fillStyle = col.dim; g.fillText("Price", 6, T + 8); g.fillText("Quantity", W - R - 58, H - 10);
+      const lineP = (a0, b0, color, label, dash) => { g.strokeStyle = color; g.lineWidth = 2; g.setLineDash(dash ? [6, 5] : []); g.beginPath(); let first = true; for (let q = 0; q <= QM; q += 1) { const p = a0 + b0 * q; if (p < 0 || p > PM) { first = true; continue; } first ? g.moveTo(X(q), Y(p)) : g.lineTo(X(q), Y(p)); first = false; } g.stroke(); g.setLineDash([]);
+        const qL = b0 < 0 ? Math.min(QM - 4, (a0 - 6) / -b0) : Math.min(QM - 4, (PM - 8 - a0) / b0); g.fillStyle = color; g.fillText(label, X(qL) + 4, Y(a0 + b0 * qL) - 4); };
+      const guide = (q, p, lp, lq) => { g.strokeStyle = col.dim; g.setLineDash([3, 4]); g.lineWidth = 1; g.beginPath(); g.moveTo(L, Y(p)); g.lineTo(X(q), Y(p)); g.lineTo(X(q), H - Bt); g.stroke(); g.setLineDash([]); g.fillStyle = col.txt; g.fillText(lp, 4, Y(p) + 4); g.fillText(lq, X(q) - 10, H - Bt + 14); g.beginPath(); g.arc(X(q), Y(p), 3.5, 0, 7); g.fill(); };
+      const poly = (pts, fill) => { g.fillStyle = fill; g.beginPath(); pts.forEach(([q, p], i) => i ? g.lineTo(X(q), Y(p)) : g.moveTo(X(q), Y(p))); g.closePath(); g.fill(); };
+      const f = x => fmt(Math.round(x * 10) / 10), line = (l, r, big) => `<div class="cl${big ? " cbig" : ""}"><span>${l}</span><b>${r}</b></div>`;
+      const q0 = (A - C) / (B + D), p0 = A - B * q0;
+      let html = "";
+      if (mode === "shift") {
+        const A1 = A + B * st.dD, C1 = C - D * st.dS, q1 = (A1 - C1) / (B + D), p1 = A1 - B * q1;
+        poly([[0, A1], [0, p1], [q1, p1]], col.cs); poly([[0, C1 < 0 ? 0 : C1], [0, p1], [q1, p1]], col.ps);
+        lineP(A, -B, st.dD ? col.dim : col.D, "D", !!st.dD); lineP(C, D, st.dS ? col.dim : col.S, "S", !!st.dS);
+        if (st.dD) lineP(A1, -B, col.D, "D₁"); if (st.dS) lineP(C1, D, col.S, "S₁");
+        if (st.dD || st.dS) guide(q0, p0, "P", "Q");
+        guide(q1, p1, st.dD || st.dS ? "P₁" : "Pe", st.dD || st.dS ? "Q₁" : "Qe");
+        html = line("equilibrio:", `P = ${f(p1)} · Q = ${f(q1)}`, true) + (st.dD || st.dS ? line("cambio:", `precio ${p1 >= p0 ? "+" : ""}${f(p1 - p0)} · cantidad ${q1 >= q0 ? "+" : ""}${f(q1 - q0)}`) : "")
+          + line("excedente del consumidor (CS):", f(0.5 * q1 * (A1 - p1))) + line("excedente del productor (PS):", f(0.5 * q1 * (p1 - Math.max(C1, 0)) + (C1 < 0 ? 0 : 0)))
+          + `<div class="sm" style="margin-top:6px">${!st.dD && !st.dS ? "Mueve los deslizadores: un aumento de la demanda (renta, gustos, precio de un sustitutivo…) la lleva a la derecha; uno de la oferta (menos costes, mejor tecnología, subvenciones…) también." : st.dD && st.dS ? "Si las dos curvas se mueven, el efecto sobre el precio o la cantidad depende de cuál se mueva más." : st.dD ? (st.dD > 0 ? "Más demanda: suben el precio y la cantidad de equilibrio." : "Menos demanda: bajan el precio y la cantidad.") : (st.dS > 0 ? "Más oferta: baja el precio y sube la cantidad." : "Menos oferta: sube el precio y baja la cantidad.")}</div>`;
+      } else if (mode === "tax" || mode === "sub") {
+        const t = mode === "tax" ? st.t : -st.s, C1 = C + t, q1 = Math.max(0, (A - C1) / (B + D)), pc = A - B * q1, pp = pc - t;
+        if (mode === "tax") { poly([[0, pc], [q1, pc], [q1, pp], [0, pp]], col.tax); poly([[q1, pc], [q0, p0], [q1, pp]], col.dwl); }
+        else { poly([[0, pp], [q1, pp], [q1, pc], [0, pc]], col.tax); poly([[q0, p0], [q1, pp], [q1, pc]], col.dwl); }
+        lineP(A, -B, col.D, "D"); lineP(C, D, col.dim, "S", true); lineP(C1, D, col.S, mode === "tax" ? "S + tax" : "S − subsidy");
+        guide(q0, p0, "Pe", "Qe"); guide(q1, pc, mode === "tax" ? "Pc" : "Pp", "Q₁");
+        g.fillStyle = col.txt; g.fillText(mode === "tax" ? "Pp" : "Pc", 4, Y(pp) + 4); g.strokeStyle = col.dim; g.setLineDash([3, 4]); g.beginPath(); g.moveTo(L, Y(pp)); g.lineTo(X(q1), Y(pp)); g.stroke(); g.setLineDash([]);
+        if (mode === "tax") html = line("precio que paga el consumidor (Pc):", `${f(pc)} (antes ${f(p0)})`) + line("precio que recibe el productor (Pp):", f(pp)) + line("cantidad:", `${f(q1)} (antes ${f(q0)})`)
+          + line("recaudación (t × Q₁):", `${f(st.t)} × ${f(q1)} = ${f(st.t * q1)}`, true) + line("lo soporta el consumidor:", `${f((pc - p0) * q1)} (${f(st.t ? (pc - p0) / st.t * 100 : 0)} %)`) + line("lo soporta el productor:", `${f((p0 - pp) * q1)} (${f(st.t ? (p0 - pp) / st.t * 100 : 0)} %)`)
+          + line("pérdida irrecuperable (deadweight loss):", f(0.5 * st.t * (q0 - q1)))
+          + `<div class="sm" style="margin-top:6px">El reparto depende de las elasticidades: paga más quien tiene la curva más inelástica.</div>`;
+        else html = line("precio para el consumidor (Pc):", `${f(pp)} (antes ${f(p0)})`) + line("lo que recibe el productor (Pp):", f(pc)) + line("cantidad:", `${f(q1)} (antes ${f(q0)})`) + line("coste para el Estado (s × Q₁):", `${f(st.s)} × ${f(q1)} = ${f(st.s * q1)}`, true) + line("pérdida irrecuperable:", f(0.5 * st.s * (q1 - q0)));
+      } else {
+        const pr = mode === "max" ? st.pmax : st.pmin, qd = (A - pr) / B, qs = (pr - C) / D, active = mode === "max" ? pr < p0 : pr > p0;
+        lineP(A, -B, col.D, "D"); lineP(C, D, col.S, "S"); guide(q0, p0, "Pe", "Qe");
+        g.strokeStyle = mode === "max" ? "#c97878" : "#9fb79b"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(L, Y(pr)); g.lineTo(W - R, Y(pr)); g.stroke(); g.fillStyle = g.strokeStyle; g.fillText(mode === "max" ? "Pmax" : "Pmin", W - R - 40, Y(pr) - 5);
+        if (active) { g.fillStyle = mode === "max" ? "rgba(201,120,120,.25)" : "rgba(159,183,155,.25)"; g.fillRect(X(Math.min(qd, qs)), Y(pr) - 4, X(Math.max(qd, qs)) - X(Math.min(qd, qs)), 8); }
+        html = active ? line("cantidad demandada:", f(qd)) + line("cantidad ofrecida:", f(qs)) + line(mode === "max" ? "escasez (shortage):" : "excedente (surplus):", f(Math.abs(qd - qs)), true)
+          + `<div class="sm" style="margin-top:6px">${mode === "max" ? "Un precio máximo por debajo del de equilibrio genera escasez: listas de espera, mercado negro o reparto por otros criterios." : "Un precio mínimo por encima del de equilibrio genera excedente (como el salario mínimo con el desempleo o los excedentes agrícolas)."}</div>`
+          : `<div class="sm">${mode === "max" ? "Por encima del precio de equilibrio, un precio máximo no tiene efecto: bájalo." : "Por debajo del precio de equilibrio, un precio mínimo no tiene efecto: súbelo."}</div>`;
+      }
+      out.innerHTML = html;
+    };
+    $$("[data-m]", el).forEach(b => b.onclick = () => { mode = b.dataset.m; $$("[data-m]", el).forEach(x => x.classList.toggle("on", x === b)); paintCtrls(); draw(); });
+    paintCtrls(); requestAnimationFrame(draw);
+  } },
   { id: "elast", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
     const m = t.match(/^(?:calculadora de )?(?:la )?(elasticidad(?:\s+precio(?:\s+de\s+la\s+(?:demanda|oferta))?|\s+renta|\s+cruzada|\s+de\s+la\s+oferta)?|price elasticity of (?:demand|supply)|income elasticity(?: of demand)?|cross(?:-| )price elasticity(?: of demand)?|ped|yed|xed|pes)(?:\s+calculator)?$/);
