@@ -1,5 +1,5 @@
 {
-  "version": "1.69.0",
+  "version": "1.69.1",
   "minEngine": "1.0.0",
   "engine": {
     "version": "1.0.0",
@@ -20,11 +20,11 @@
     "home.html": "3047a778199b49d9b8ce5b7a1c08710a8c47cdede597cf7294ce60be749e662a",
     "icon.png": "0962d9e002291f2ffd36d3e7a3d57e1e8b32123987c021d1af7ab107630f7a89",
     "js/answers.js": "43ece7ac930cf697e9c0154ad0cd75ca6fcb001b5d0d09d27e8c16c1b8d3d4e6",
-    "js/app.js": "cd21e03e728cf87fcf2f1b11b8625c71703723755c6d7ce3044d8c3b3958d68a",
+    "js/app.js": "93db09ab82578f7564ed7f9e9853b5155c6b07ee2519685335c1802014630ed6",
     "js/cas.js": "bb9755cac4cf377177e237dfc2eefc8550f7b4febb8fe6583210550e9b9a4f6e",
     "js/sources.js": "f7485f003278690879bf9fb6a7c54ab8d54e59ffb42c9192596129c46a560acb",
     "js/util.js": "0ff4fa18d26d16cf454d6bc942af4c015d3a467d716beb28ed9c50e0a7b185b5",
-    "main.js": "09b3895573c8bef6d7e9cc2542abd20099a6e8dd979bc81a4a7171c52969e172",
+    "main.js": "7a349f503f4b0ab1cb2b8e92d7c180cc272ad4c85a964089fdb5f9c41b3e01ca",
     "page-preload.js": "dfbfed8d5d4b65c5fc2fa7f3fb14a7e79193efd6ef4f5facadb1a194e06ab917",
     "preload.js": "459c3dd2a79839a2045128784dfb5e215aa98e1897624f4a484abfb269437e6d",
     "shell.html": "d6e47b17a9d0c6ceebbf2eb56e1f440c49502e56df73032b0de16da343500f43",

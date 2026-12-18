@@ -1015,6 +1015,7 @@ async function pageSettings() {
       ${sw("ytAds", "Saltar los anuncios de YouTube", "Silencia y acelera los anuncios de los vídeos y pulsa «Saltar» en cuanto aparece.")}
       ${sw("sponsorBlock", "Saltar patrocinios en los vídeos", "Usa SponsorBlock, una base de datos hecha por usuarios, para saltar los trozos de patrocinio y autopromoción de los vídeos de YouTube.")}
       ${sw("cleanLinks", "Limpiar enlaces de rastreo", "Quita de las direcciones los parámetros que sirven para seguirte (utm, fbclid, gclid…).")}
+      ${sw("httpsFirst", "Conexión segura siempre que se pueda", "Los enlaces http:// se abren como https://; si una web no lo admite, Limbo vuelve a la versión normal y lo recuerda.")}
       ${sw("safeBrowsing", "Avisar de webs peligrosas", "Antes de abrir una web conocida por suplantar a otras (phishing) o por repartir virus, Limbo avisa. Las listas son públicas y se renuevan cada día.")}
       ${sw("cookieReject", "Rechazar avisos de cookies", "Cuando una web pregunta por cookies, Limbo pulsa «Rechazar» por ti si puede.")}
       ${sw("gpc", "Pedir que no vendan tus datos", "Envía la señal Global Privacy Control a todas las webs.")}

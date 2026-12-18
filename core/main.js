@@ -42,6 +42,7 @@ const DEFAULTS = {
     autoPip: false,           // al cambiar de pestaña, el vídeo que suena sigue en una ventanita
     lookup: true,             // diccionario al hacer doble clic en webs en inglés
     safeBrowsing: true,       // avisar antes de abrir webs de suplantación o virus conocidas
+    httpsFirst: true,         // abrir las webs con conexión segura (https) siempre que se pueda
     askDownload: false,       // preguntar dónde guardar cada descarga
     ytAds: true,              // saltar los anuncios de YouTube
     usage: true,              // contar el tiempo que pasas en cada web (solo en este ordenador)
@@ -385,6 +386,7 @@ async function loadAdList() {
     adHosts = new Set([...BUILTIN_ADS, ...list]);
   } catch {}
 }
+const upgraded = new Set(), httpOnly = new Set();   // webs pasadas a https / webs que solo funcionan en http
 // Webs de suplantación (phishing) y de virus conocidas: listas públicas que se renuevan cada día
 const DANGER_FILE = path.join(app.getPath("userData"), "danger-hosts.txt");
 let dangerHosts = new Set(); const dangerOK = new Set();   // las que el usuario decide abrir igualmente (solo esta sesión)
@@ -422,6 +424,11 @@ function attachAdblock(ses) {
   ses.webRequest.onBeforeRequest({ urls: ["http://*/*", "https://*/*"] }, (d, cb) => {
     if (d.resourceType === "mainFrame") {
       if (DB.settings.safeBrowsing !== false && dangerHosts.size) { let h = ""; try { h = new URL(d.url).hostname; } catch {} if (isDanger(h)) { send("danger-block", d.webContentsId, d.url); return cb({ cancel: true }); } }
+      // conexión segura primero: http:// pasa a https:// (si la web no lo admite, se vuelve a http y se recuerda)
+      if (DB.settings.httpsFirst !== false && /^http:\/\//i.test(d.url) && d.method === "GET") {
+        let u = null; try { u = new URL(d.url); } catch {}
+        if (u && !privateHost(u.hostname) && !/^\d+\.\d+\.\d+\.\d+$/.test(u.hostname) && !u.port && !httpOnly.has(u.hostname)) { upgraded.add(u.hostname); u.protocol = "https:"; return cb({ redirectURL: u.href }); }
+      }
       if (DB.focus && DB.focus.until > Date.now()) {
         let h = ""; try { h = new URL(d.url).hostname; } catch {}
         if ((DB.settings.focusSites || []).some(s => h === s || h.endsWith("." + s))) { send("focus-block", d.webContentsId, d.url); return cb({ cancel: true }); }
@@ -603,6 +610,12 @@ app.on("web-contents-created", (_e, contents) => {
   contents.on("will-frame-navigate", e => { if (e.isMainFrame === false) external(e, e.url); });
 
   // Menú del botón derecho
+  // si una web pasada a https no responde así, se vuelve a cargar con http
+  contents.on("did-fail-load", (_e, code, _desc, url, isMain) => {
+    if (!isMain || code === -3 || !/^https:\/\//i.test(url)) return;
+    let h = ""; try { h = new URL(url).hostname; } catch {}
+    if (h && upgraded.has(h) && !httpOnly.has(h)) { httpOnly.add(h); upgraded.delete(h); contents.loadURL(url.replace(/^https:/i, "http:")).catch(() => {}); }
+  });
   // Ctrl + rueda del ratón (o pellizco en el panel táctil): zoom de esa pestaña
   contents.on("zoom-changed", (_e, dir) => send("zoom-wheel", contents.id, dir));
   contents.on("context-menu", (_e, p) => {
