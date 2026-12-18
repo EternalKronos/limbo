@@ -518,6 +518,34 @@ const ANSWERS = [
     const r = m.r, line = (l, x, big) => `<div class="cl${big ? " cbig" : ""}"><span>${l}</span><b>${x}</b></div>`, hd = t => `<div class="cl" style="margin-top:12px"><span style="font:11.5px var(--mono);color:var(--dim)">${t}</span></div>`;
     el.innerHTML = card("matemáticas · raíces y potencias exactas", `<div class="cas">${r.steps.map(([h, x]) => hd(h) + line("", x)).join("")}${hd("resultado")}${line("", r.html + (r.v.size && ![...r.v.keys()].every(n => n === 1) ? ` <span style="color:var(--dim);font-size:.75em">≈ ${fmt(Math.round(r.val * 1e6) / 1e6)}</span>` : ""), true)}</div>`);
   } },
+  { id: "complex", test: q => {
+    let t = q.trim().toLowerCase().replace(/[¿?]/g, "").replace(/^(calcula(r)?|simplifica(r)?|opera(r)?|resolver|el|la|forma (bin[oó]mica|polar|trigonom[eé]trica) de|m[oó]dulo( y argumento)? de|argumento de|conjugado de|modulus of|argument of|conjugate of|polar form of)\s+/g, "");
+    t = t.replace(/^(?:del?|of)\s+/, "").replace(/\s+(en forma (polar|bin[oó]mica|trigonom[eé]trica)|en polar)$/, "");
+    if (!/i/.test(t) && !/√\s*\(?\s*-|ra[ií]z de\s*-/.test(t)) return null;
+    t = t.replace(/ra[ií]z(?: cuadrada)? de\s*/g, "√").replace(/sqrt\s*\(/g, "√(").replace(/[×·]/g, "*").replace(/−/g, "-").replace(/,/g, ".").replace(/\s+/g, "");
+    if (/[a-hj-z]/.test(t) || !/\d|i/.test(t)) return null;
+    if (/[^0-9i.+\-*/^()|√]/.test(t)) return null;
+    // ¿i aparece como unidad imaginaria? (2i, i, 3+i…)
+    if (!/(^|[^a-z])i([^a-z]|$)/.test(t) && !/√\(?-/.test(t)) return null;
+    try { const r = CPLX.run(t); return { t, r }; } catch { return null; }
+  }, run: (m, el) => {
+    const { r } = m, Z = CPLX, line = (l, x, big) => `<div class="cl${big ? " cbig" : ""}"><span>${l}</span><b>${x}</b></div>`, hd = t => `<div class="cl" style="margin-top:12px"><span style="font:11.5px var(--mono);color:var(--dim)">${t}</span></div>`;
+    const v = r.v, a = v[0][0] / v[0][1], bb = v[1][0] / v[1][1], mod = Math.hypot(a, bb), arg = Math.atan2(bb, a) * 180 / Math.PI, f = x => fmt(Math.round(x * 1000) / 1000).replace("-", "−");
+    let H = r.steps.map(([h, x]) => hd(h) + line("", x)).join("") + hd("resultado (forma binómica)") + line("", Z.H(v), true);
+    if (mod > 0) {
+      H += hd("módulo y argumento") + line("|<i>z</i>| = √(<i>a</i><sup>2</sup> + <i>b</i><sup>2</sup>) =", `√(${Z.rH(v[0], true)}<sup>2</sup> + ${Z.rH(v[1], true)}<sup>2</sup>) = ${Z.modH(v)}${Z.modH(v).includes("√") ? " ≈ " + f(mod) : ""}`)
+        + line("arg <i>z</i> =", `${f(arg)}°${a < 0 ? " (en el " + (bb >= 0 ? "2.º" : "3.er") + " cuadrante: arctg da otro ángulo, hay que sumar o restar 180°)" : ""} ≈ ${f(arg * Math.PI / 180)} rad`)
+        + line("forma polar:", `${Z.modH(v)}<sub>${f(arg)}°</sub>`) + line("forma trigonométrica:", `${Z.modH(v)}(cos ${f(arg)}° + <i>i</i> sen ${f(arg)}°)`) + line("conjugado:", Z.H([v[0], [-v[1][0], v[1][1]]]));
+    }
+    el.innerHTML = card("números complejos", `<div style="display:grid;grid-template-columns:1fr 200px;gap:16px;align-items:start"><div class="cas">${H}</div><canvas style="width:200px;height:200px"></canvas></div>`);
+    const cv = $("canvas", el), dpr = devicePixelRatio || 1; cv.width = 200 * dpr; cv.height = 200 * dpr; const g = cv.getContext("2d"); g.scale(dpr, dpr);
+    const R = Math.max(1, Math.abs(a), Math.abs(bb)) * 1.25, X = x => 100 + x / R * 90, Y = y => 100 - y / R * 90;
+    g.strokeStyle = "#2a2a30"; g.strokeRect(0.5, 0.5, 199, 199); g.strokeStyle = "#3a3a42"; g.beginPath(); g.moveTo(0, 100); g.lineTo(200, 100); g.moveTo(100, 0); g.lineTo(100, 200); g.stroke();
+    g.fillStyle = "#62626a"; g.font = "10px IBM Plex Mono, Consolas, monospace"; g.fillText("Re", 182, 94); g.fillText("Im", 104, 12);
+    g.strokeStyle = "#c9bfa6"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(100, 100); g.lineTo(X(a), Y(bb)); g.stroke();
+    if (mod > 0) { g.beginPath(); g.arc(100, 100, 18, 0, -Math.atan2(bb, a), bb > 0); g.stroke(); }
+    g.fillStyle = "#e6e4df"; g.beginPath(); g.arc(X(a), Y(bb), 4, 0, 7); g.fill(); g.fillText("z", X(a) + 6, Y(bb) - 6);
+  } },
   { id: "calc", test: q => looksMath(q), run: (m, el) => {
     el.innerHTML = card("calculadora", `<div class="row" style="margin-top:0"><input id="cx" value="${esc(m.s)}" style="flex:1;font:16px var(--mono)" spellcheck="false"></div><div class="big" id="cr" style="margin-top:14px">= ${fmt(m.v)}</div><div class="sm" id="ce"></div>`, `<button class="copy" id="cc">copiar</button>`);
     const upd = () => { try { const v = calc($("#cx", el).value); $("#cr", el).textContent = "= " + fmt(v); $("#ce", el).textContent = ""; } catch { $("#ce", el).textContent = "Expresión incompleta"; } };
