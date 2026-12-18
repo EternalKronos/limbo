@@ -259,6 +259,7 @@ ipcMain.handle("limbo:pw-probe", guard((_e, wcid) => new Promise(ok => { const w
 // Webs del panel lateral: su menú contextual no ofrece las acciones de la pestaña
 const PANEL = new Set();
 ipcMain.on("limbo:panel-wc", (e, id) => { if (isInternal(e)) PANEL.add(id); });
+ipcMain.handle("limbo:clip-text", guard(() => clipboard.readText()));
 ipcMain.on("limbo:thesaurus", (_e, w) => { if (typeof w === "string" && /^[a-z][a-z' -]{0,40}$/i.test(w)) send("search-tab", "synonyms of " + w.toLowerCase()); });
 // Abrir un archivo del ordenador (PDF, imagen, página guardada…) en una pestaña
 ipcMain.handle("limbo:pick-file", guard(async () => {
@@ -468,7 +469,16 @@ function createWindow() {
   win.on("enter-full-screen", () => send("win-fullscreen", true));
   win.on("leave-full-screen", () => send("win-fullscreen", false));
   // Las pestañas reciben un pequeño "puente" que solo funciona en las páginas propias de Limbo
-  win.webContents.on("will-navigate", e => e.preventDefault());   // la ventana de Limbo nunca se sustituye (p. ej. al soltar un archivo encima)
+  win.webContents.on("will-navigate", e => e.preventDefault());
+  // menú de editar en los campos de Limbo (notas, buscar en la página, preguntas…); la barra de direcciones tiene el suyo
+  win.webContents.on("context-menu", (_e, p) => {
+    if (!p.isEditable) return;
+    const t = [];
+    if (p.misspelledWord) { (p.dictionarySuggestions || []).slice(0, 5).forEach(s => t.push({ label: s, click: () => win.webContents.replaceMisspelling(s) })); if (t.length) t.push({ type: "separator" }); }
+    if (p.selectionText && p.selectionText.trim()) t.push({ label: countLabel(p.selectionText), enabled: false }, { type: "separator" });
+    t.push({ role: "undo", label: "Deshacer" }, { role: "redo", label: "Rehacer" }, { type: "separator" }, { role: "cut", label: "Cortar" }, { role: "copy", label: "Copiar" }, { role: "paste", label: "Pegar" }, { role: "selectAll", label: "Seleccionar todo" });
+    Menu.buildFromTemplate(t).popup({ window: win });
+  });   // la ventana de Limbo nunca se sustituye (p. ej. al soltar un archivo encima)
   win.webContents.on("will-attach-webview", (_e, wp, params) => {
     wp.preload = path.join(__dirname, "page-preload.js");
     wp.contextIsolation = true; wp.nodeIntegration = false; wp.sandbox = true;

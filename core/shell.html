@@ -973,6 +973,15 @@ $("#url").addEventListener("keydown", e => {
 });
 $("#addr").onsubmit = e => { e.preventDefault(); if (sIdx >= 0 && sItems[sIdx]) { const o = sItems[sIdx]; closeSugg(); o.act(); } else if (siteMode) { const site = siteMode, q = $("#url").value.trim(); exitSite(); closeSugg(); go(siteURL(site, q)); } else if (/^@\S+\s/.test($("#url").value) && sItems.length && sItems[0].k !== "scope") { const o = sItems[0]; closeSugg(); o.act(); } else go($("#url").value); };
 $("#url").addEventListener("focus", () => setTimeout(() => $("#url").select(), 0));
+// clic derecho en la barra: pegar e ir, y lo de siempre
+$("#url").addEventListener("contextmenu", async e => {
+  e.preventDefault();
+  const u = $("#url"), clip = String(await L.clipText().catch(() => "") || "").trim(), sel = u.value.slice(u.selectionStart, u.selectionEnd);
+  const put = txt => { u.focus(); u.setRangeText(txt, u.selectionStart, u.selectionEnd, "end"); u.dispatchEvent(new Event("input")); };
+  const one = clip.replace(/\s+/g, " ").slice(0, 300), isUrl = looksUrl(one) && !/\s/.test(one);
+  const first = clip ? [isUrl ? "Pegar e ir" : "Pegar y buscar", "", () => { closeSugg(); go(one); }] : Object.assign(["Pegar e ir", "", () => {}], { off: true });
+  popMenu([first, null, ["Cortar", "Ctrl X", () => { if (sel) { L.copy(sel); put(""); } }], ["Copiar", "Ctrl C", () => { if (sel) L.copy(sel); }], ["Pegar", "Ctrl V", () => { if (clip) put(clip); }], ["Seleccionar todo", "Ctrl A", () => { u.focus(); u.select(); }]], e.clientX, e.clientY);
+});
 $("#url").addEventListener("paste", e => { const it = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith("image/")); if (!it) return; e.preventDefault(); const r = new FileReader(); r.onload = () => { $("#url").blur(); ocrShow(r.result, active); }; r.readAsDataURL(it.getAsFile()); });
 $("#url").addEventListener("blur", () => setTimeout(() => { closeSugg(); if (siteMode && document.activeElement !== $("#url")) { exitSite(); $("#url").value = shown(active); } }, 150));
 $("#bBack").onclick = () => active.wv && active.wv.goBack();

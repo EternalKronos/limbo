@@ -1,5 +1,5 @@
 {
-  "version": "1.67.0",
+  "version": "1.67.1",
   "minEngine": "1.0.0",
   "engine": {
     "version": "1.0.0",
@@ -24,10 +24,10 @@
     "js/cas.js": "bb9755cac4cf377177e237dfc2eefc8550f7b4febb8fe6583210550e9b9a4f6e",
     "js/sources.js": "f7485f003278690879bf9fb6a7c54ab8d54e59ffb42c9192596129c46a560acb",
     "js/util.js": "d18e21a459e9787992e29fb81fc588bf5b3287e53e21a3beb4ad595eb1b4b0fe",
-    "main.js": "047314ad4caa1182022a68f63394cb4331d4ecbb1cdc51634bdaa54868152f9e",
+    "main.js": "8ee46ce05181b9bed2b91c55d9011f02402723525bf6f0638588de413cc1dd41",
     "page-preload.js": "d4b567ba2fc3bbb34551a6261a175f1a24fa195e1ec568df149d18928c212a89",
-    "preload.js": "e0b61b6fd812129a7962bc92791d06d3229bf3c9314aaf1ddeaef451302b64e9",
-    "shell.html": "66e4c6b3bc82a5a50304b8d9908371707526916c87d43ce69507ed6385acffc5",
+    "preload.js": "d6fef83ded46000b7aa980b46d0b741025305051da19c3a12f942c78300cb311",
+    "shell.html": "ef3b08b4e2c1c9a83010d0ad8d78199b3b8b2b5464373f98e63966d38d618b19",
     "vendor/Readability.js": "34dcab3d0832d0019f02990eed6b6124e029e8c32b9f0c6f2550544ff8dff174",
     "vendor/maplibre/LICENSE.txt": "ee5fc05a0677eaf69601d2c7db0d9ecd6cc27c3abc1d0733bc9ed34707cf8ef2",
     "vendor/maplibre/maplibre-gl.css": "ab1e70d59ec40465bae7e7030da2f3ccf28133fd502e62bd598eefbadfd7a732",
