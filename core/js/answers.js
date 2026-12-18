@@ -1574,6 +1574,26 @@ const ANSWERS = [
     $(".vadd", el).onclick = () => { addRow(); calc(); };
     el.oninput = calc; requestAnimationFrame(calc);
   } },
+  { id: "resist", test: q => {
+    const t = q.trim().toLowerCase().replace(/[¿?]/g, "").replace(/ω|ohm(ios|s)?|Ω/g, " ");
+    const m = t.match(/^(?:calcular |calculate |resistencia equivalente(?: de)? |equivalent resistance(?: of)? )?(?:(?:las |los )?(?:resistencias?|resistores?|resistors?|capacitors?|condensadores?)\s+)?(?:en |in )?(serie|series|paralelo|parallel)\s*:?\s*(?:de\s+)?([\d.,\sy+and]+)$/);
+    if (!m) return null; const v = m[2].replace(/\s+(y|and)\s+/g, " ").replace(/\+/g, " ").split(/[\s;]+/).map(x => x.replace(",", ".")).filter(Boolean).map(Number);
+    if (v.length < 2 || v.some(x => !(x > 0))) return null;
+    return { par: /paralelo|parallel/.test(m[1]), v, cap: /capacitor|condensador/.test(t) };
+  }, run: (m, el) => {
+    const { R: Q, rAdd, rH, frac } = CAS, rat = x => CAS.fromDec(String(x)), line = (l, r, big) => `<div class="cl${big ? " cbig" : ""}"><span>${l}</span><b>${r}</b></div>`, f = x => fmt(Math.round(x * 1e4) / 1e4);
+    const S = m.cap ? "C" : "R", U = m.cap ? "F" : "Ω", sum = m.cap ? !m.par : m.par; // con condensadores es al revés
+    let H = "";
+    if (!sum) { const tot = m.v.reduce((a, b) => a + b, 0); H = line(`${S}<sub>total</sub> = ${m.v.map((_, i) => S + "<sub>" + (i + 1) + "</sub>").join(" + ")} =`, `${m.v.map(f).join(" + ")} = ${f(tot)} ${U}`, true) + `<div class="sm">${m.cap ? "En paralelo, las capacidades se suman." : "En serie, las resistencias se suman: la total siempre es mayor que la mayor."}</div>`; }
+    else {
+      const parts = m.v.map(x => { const r = rat(x); return Q(r[1], r[0]); }), inv = parts.reduce((a, b) => rAdd(a, b), [0, 1]), tot = Q(inv[1], inv[0]);
+      H = line(`${frac("1", S + "<sub>total</sub>")} = ${m.v.map((_, i) => frac("1", S + "<sub>" + (i + 1) + "</sub>")).join(" + ")} =`, `${m.v.map(x => frac("1", f(x))).join(" + ")}`) + (m.v.every(Number.isInteger) && m.v.length > 1 ? (() => { const L = m.v.reduce((a, b) => a * b / CAS.gcd(a, b), 1); return L <= 100000 ? line("común denominador:", `${m.v.map(v => frac(L / v, L)).join(" + ")} = ${frac(m.v.reduce((s2, v) => s2 + L / v, 0), L)}`) : ""; })() : "")
+          + line("", `${frac("1", S + "<sub>total</sub>")} = ${rH(inv)}`) + line(`${S}<sub>total</sub> =`, `${rH(tot)}${tot[1] !== 1 ? " ≈ " + f(tot[0] / tot[1]) : ""} ${U}`, true)
+        + (m.v.length === 2 ? line("atajo para dos:", `${frac(S + "<sub>1</sub>" + S + "<sub>2</sub>", S + "<sub>1</sub> + " + S + "<sub>2</sub>")} = ${frac(f(m.v[0]) + " · " + f(m.v[1]), f(m.v[0]) + " + " + f(m.v[1]))} = ${f(m.v[0] * m.v[1] / (m.v[0] + m.v[1]))} ${U}`) : "")
+        + `<div class="sm">${m.cap ? "En serie, los condensadores se combinan con inversas (al revés que las resistencias)." : "En paralelo, la total siempre es menor que la más pequeña."}</div>`;
+    }
+    el.innerHTML = card(`electricidad · ${m.cap ? "condensadores" : "resistencias"} en ${m.par ? "paralelo" : "serie"}`, `<div class="cas">${H}</div>`);
+  } },
   { id: "money", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
     if (/^(calculadora de )?(inter[eé]s compuesto|compound interest( calculator)?)$/.test(t)) return { k: "ci" };
