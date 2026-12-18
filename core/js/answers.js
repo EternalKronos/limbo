@@ -2367,6 +2367,22 @@ const ANSWERS = [
       <div class="sm">${nN} nacionales${reg ? ` y ${nR} de ${esc(reg[1])}` : ""}${m.cc === "ES" ? ", más las dos fiestas locales de tu municipio, que no salen aquí. Si un festivo cae en domingo, algunas comunidades lo pasan al lunes: confírmalo en el boletín oficial." : "."}${m.cc === "ES" && !reg ? " Escribe «festivos Murcia» (o tu comunidad) para ver también los regionales." : ""}</div>
       <div class="row"><a class="btn ghost" href="${qq(base.trim() + " " + (y - 1))}">‹ ${y - 1}</a><a class="btn ghost" href="${qq(base.trim() + " " + (y + 1))}">${y + 1} ›</a></div>`);
   } },
+  { id: "confus", test: q => {
+    if (typeof CONFUS === "undefined") return null; const t = norm(q.trim().replace(/[¿?]/g, ""));
+    if (/^(commonly confused words|confusing words|confused words|palabras que se confunden(?: en ingles)?|palabras confusas en ingles|false friends|falsos amigos(?: en ingles| ingles)?)$/.test(t)) return { all: true, ff: /false|falsos/.test(t) };
+    const m = t.match(/^(?:(?:what is the )?difference between|diferencia(?:s)? entre)\s+(.+?)\s+(?:and|y|e)\s+(.+)$/) || t.match(/^(.+?)\s+(?:or|vs|versus|o|y)\s+(.+?)(?:\s+(?:diferencia|difference))?$/);
+    if (!m) return null; const a = m[1].trim(), b = m[2].trim(); if (a === b || a.split(" ").length > 3 || b.split(" ").length > 3) return null;
+    const e = CONFUS.find(x => { const W = x[0].map(norm); return W.includes(a) && W.includes(b); });
+    return e ? { e } : null;
+  }, run: (m, el) => {
+    const one = e => `<div style="font:500 26px var(--serif);margin-bottom:6px">${e[0].map(esc).join(` <span style="color:var(--dim)">/</span> `)}</div><div style="font-size:15px;line-height:1.6;color:var(--txt)">${esc(e[1])}</div><div style="margin-top:8px">${e[2].map(x => `<div style="font:italic 15px/1.7 var(--serif);color:var(--mut)">${esc(x)}</div>`).join("")}</div>`;
+    if (m.e) { el.innerHTML = card("inglés · palabras que se confunden", one(m.e) + `<div class="row"><button class="btn ghost" data-q="${m.e[1].startsWith("Falso amigo") ? "falsos amigos" : "commonly confused words"}">Ver todas</button></div>`); return; }
+    const L = CONFUS.filter(x => !m.ff || x[1].startsWith("Falso amigo"));
+    el.innerHTML = card(`inglés · ${m.ff ? "falsos amigos" : "palabras que se confunden"} · ${L.length}`, `<input class="cfs" placeholder="buscar (affect, lend, falso amigo…)" style="width:100%;padding:9px 12px;border-radius:10px;border:1px solid var(--line2);background:var(--bg);color:var(--txt);font:14px var(--sans);margin-bottom:8px"><div class="cfl"></div>`);
+    const s = $(".cfs", el), list = $(".cfl", el);
+    const paint = () => { const k = norm(s.value.trim()); list.innerHTML = L.filter(x => !k || norm(x[0].join(" ") + " " + x[1]).includes(k)).map(x => `<details style="border-top:1px solid var(--line);padding:8px 0"><summary style="cursor:pointer;font:500 16px var(--serif);color:var(--txt)">${x[0].map(esc).join(" / ")}</summary><div style="padding-top:8px">${one(x).replace(/^<div style="font:500 26px[^>]*>.*?<\/div>/, "")}</div></details>`).join(""); };
+    s.oninput = paint; paint();
+  } },
   { id: "money", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
     if (/^(calculadora de )?(inter[eé]s compuesto|compound interest( calculator)?)$/.test(t)) return { k: "ci" };

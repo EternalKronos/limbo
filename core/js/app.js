@@ -1330,6 +1330,7 @@ const NEWS = [
     ["Proyectiles con SUVAT", "«tiro parabólico» o «proyectil»: con la velocidad, el ángulo y la altura de salida, saca componentes, altura máxima, tiempo de vuelo, alcance y velocidad al llegar, todo con ecuaciones SUVAT y cada paso en su línea."],
   ]],
   ["Lengua e idiomas", [
+    ["Palabras que se confunden en inglés", "«affect or effect», «difference between lend and borrow», «make or do», «lie vs lay» o «used to o be used to»: la diferencia explicada en español con ejemplos. «commonly confused words» abre las 40 parejas con buscador y «falsos amigos» solo las trampas (sensible, actually, eventually, embarrassed…)."],
     ["Dependent prepositions (CPE)", "«dependent prepositions» o «what preposition after interested»: 122 palabras con su preposición (interested in, rely on, proud of…) y su traducción, con buscador y un test de cuatro opciones."],
     ["Idioms (CPE)", "«english idioms» o «what does hit the nail on the head mean»: 80 expresiones idiomáticas de nivel C1–C2 con su equivalente en español y un ejemplo, buscador en los dos idiomas y un test de repaso."],
     ["Word formation (CPE, Part 3)", "«word formation succeed», «rely word family» o «word formation» para verlas todas: 90 familias de palabras con verbo, sustantivo, adjetivo y adverbio, marcando las formas negativas (un-, in-, dis-…). Con modo «practicar»: te da la raíz y te pide, por ejemplo, un adjetivo negativo."],
