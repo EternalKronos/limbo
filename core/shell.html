@@ -124,6 +124,12 @@ body.split #splitline{display:block}
 .bt button,.pbtn{height:34px;padding:0 14px;border-radius:8px;border:1px solid var(--line2);background:var(--surface);color:var(--txt);cursor:pointer}
 .bt button:hover{border-color:var(--acc)}
 
+/* recortar captura */
+#crop{position:fixed;inset:0;z-index:70;display:none;cursor:crosshair;background:rgba(0,0,0,.35)}#crop.on{display:block}
+#crop .ch{position:absolute;top:96px;left:50%;transform:translateX(-50%);background:var(--raise);border:1px solid var(--line2);border-radius:20px;padding:6px 14px;font:12px var(--mono);color:var(--mut);pointer-events:none}#crop .ch b{color:var(--txt);font-weight:500}
+#crop .cr{position:absolute;display:none;border:1.5px solid #c9bfa6;box-shadow:0 0 0 9999px rgba(0,0,0,.45);background:transparent}#crop.sel{background:transparent}
+#crop .cb{position:absolute;display:none;gap:6px}#crop .cb.on{display:flex}
+
 /* aviso de permisos */
 #perm{position:fixed;top:86px;left:50%;transform:translateX(-50%);z-index:60;display:flex;flex-direction:column;gap:8px;width:min(560px,94vw)}
 #perm .pq{background:var(--raise);border:1px solid var(--line2);border-radius:12px;box-shadow:0 18px 50px #000b;padding:14px 16px}
@@ -193,6 +199,7 @@ body.split #splitline{display:block}
   <div class="bt"><button id="aCheck">Buscar actualizaciones</button><button id="aRestart" style="display:none">Reiniciar y actualizar</button><button id="aClose" style="margin-left:auto">Cerrar</button></div>
 </div></div>
 <div id="perm"></div>
+<div id="crop"><div class="ch">Arrastra para recortar · <b>Enter</b> toda la parte visible · <b>Esc</b> cancelar</div><div class="cr" id="cropr"></div><div class="cb" id="cropb"><button class="pbtn" data-c="copy">Copiar</button><button class="pbtn" data-c="save">Guardar</button><button class="pbtn" data-c="no">Cancelar</button></div></div>
 <div class="modal" id="ask"><div class="box"><div class="aq" id="askt"></div><input id="aski" spellcheck="false"><div class="ab"><button class="pbtn" id="askn">Cancelar</button><button class="pbtn" id="asky">Aceptar</button></div></div></div>
 <div class="modal" id="pal"><div class="box"><input id="palq" placeholder="Escribe un comando, una pestaña o un marcador…" spellcheck="false"><div class="ls" id="pall"></div></div></div>
 
@@ -727,7 +734,7 @@ $("#fClose").onclick = closeFind;
 /* ---------- paleta de comandos (Ctrl K) ---------- */
 const CMDS = [
   ["Nueva pestaña", "new-tab", "Ctrl T"], ["Nueva pestaña de incógnito", "incognito", "Ctrl Mayús N"], ["Reabrir pestaña cerrada", "reopen", "Ctrl Mayús T"], ["Cerrar pestaña", "close-tab", "Ctrl W"],
-  ["Historial", "history", "Ctrl H"], ["Marcadores", "bookmarks", ""], ["Subrayados", "marks", ""], ["Oscurecer / aclarar esta web", "dark-site", ""], ["Resumir esta página", "summary", ""], ["Leer más tarde (guardar sin conexión)", "later", ""], ["Guardar pestañas como colección", "save-collection", ""], ["Cerrar pestañas duplicadas", "close-dupes", ""], ["Oscurecer todas las webs claras (activar/desactivar)", "auto-dark", ""], ["Captura de la página entera", "capture-full", ""], ["Quitar subrayados de esta página", "unmark-page", ""], ["Siguiente coincidencia de mi búsqueda", "hl-next", ""], ["Guardar en marcadores", "bookmark", "Ctrl D"], ["Descargas", "downloads", "Ctrl J"], ["Ajustes", "settings", "Ctrl ,"],
+  ["Historial", "history", "Ctrl H"], ["Marcadores", "bookmarks", ""], ["Subrayados", "marks", ""], ["Oscurecer / aclarar esta web", "dark-site", ""], ["Resumir esta página", "summary", ""], ["Leer más tarde (guardar sin conexión)", "later", ""], ["Guardar pestañas como colección", "save-collection", ""], ["Cerrar pestañas duplicadas", "close-dupes", ""], ["Oscurecer todas las webs claras (activar/desactivar)", "auto-dark", ""], ["Recortar una captura", "capture-area", "Ctrl Mayús S"], ["Captura de la página entera", "capture-full", ""], ["Quitar subrayados de esta página", "unmark-page", ""], ["Siguiente coincidencia de mi búsqueda", "hl-next", ""], ["Guardar en marcadores", "bookmark", "Ctrl D"], ["Descargas", "downloads", "Ctrl J"], ["Ajustes", "settings", "Ctrl ,"],
   ["Modo lectura", "reader", "F9"], ["Leer la página en voz alta", "read-aloud", ""], ["Traducir página al español", "translate", ""], ["Captura de pantalla", "capture", "Ctrl Mayús S"], ["Imprimir", "print", "Ctrl P"], ["Guardar página como PDF", "pdf", ""], ["Vista dividida", "split", ""], ["Pantalla completa", "fullscreen", "F11"],
   ["Buscar en la página", "find", "Ctrl F"], ["Silenciar / activar sonido de la pestaña", "mute", ""], ["Fijar / desfijar pestaña", "pin", ""], ["Duplicar pestaña", "duplicate", ""],
   ["Ver copia archivada (archive.org)", "archive", ""], ["Copiar cita de la página (APA)", "cite", ""], ["Modo foco: 25 minutos", "focus-25", ""], ["Modo foco: 50 minutos", "focus-50", ""], ["Terminar el modo foco", "focus-stop", ""], ["Copiar dirección de la página", "copy-url", ""], ["Ver código fuente", "source", ""], ["Herramientas de desarrollo", "devtools", "F12"],
@@ -912,6 +919,31 @@ async function runCmd(c, arg) {
       const name = "Limbo " + new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-") + ".png";
       const file = await L.saveCapture(img.toDataURL(), name);
       toast("Captura guardada en Descargas", "Ver", () => run("downloads"));
+      break;
+    }
+    case "capture-area": {
+      if (!wv) break;
+      const box = $("#crop"), rect = $("#cropr"), bar = $("#cropb"), vb = wv.getBoundingClientRect();
+      box.className = "on"; rect.style.display = "none"; bar.classList.remove("on");
+      let x0, y0, sel = null;
+      const finish = () => { box.className = ""; box.onmousedown = box.onmousemove = box.onmouseup = null; document.removeEventListener("keydown", key, true); };
+      const shoot = async r => {
+        finish();
+        const img = await wv.capturePage(r ? { x: Math.round(r.x - vb.left), y: Math.round(r.y - vb.top), width: Math.round(r.w), height: Math.round(r.h) } : undefined);
+        return img.toDataURL();
+      };
+      const act = async c => {
+        if (c === "no") return finish();
+        const url = await shoot(sel);
+        if (c === "copy") { L.copyImage(url); toast("Captura copiada: pégala donde quieras (Ctrl V)"); }
+        else { await L.saveCapture(url, "Limbo " + new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-") + ".png"); toast("Captura guardada en Descargas", "Ver", () => run("downloads")); }
+      };
+      const key = e => { if (e.key === "Escape") { e.preventDefault(); finish(); } if (e.key === "Enter") { e.preventDefault(); sel = null; act("save"); } };
+      document.addEventListener("keydown", key, true);
+      box.onmousedown = e => { if (e.target.closest(".cb")) return; x0 = Math.max(vb.left, e.clientX); y0 = Math.max(vb.top, e.clientY); sel = null; bar.classList.remove("on"); rect.style.display = "block"; box.classList.add("sel"); Object.assign(rect.style, { left: x0 + "px", top: y0 + "px", width: 0, height: 0 }); };
+      box.onmousemove = e => { if (x0 == null || !(e.buttons & 1)) return; const x1 = Math.min(Math.max(vb.left, e.clientX), vb.right), y1 = Math.min(Math.max(vb.top, e.clientY), vb.bottom); Object.assign(rect.style, { left: Math.min(x0, x1) + "px", top: Math.min(y0, y1) + "px", width: Math.abs(x1 - x0) + "px", height: Math.abs(y1 - y0) + "px" }); };
+      box.onmouseup = e => { if (x0 == null || e.target.closest(".cb")) return; const r = rect.getBoundingClientRect(); x0 = null; if (r.width < 8 || r.height < 8) { rect.style.display = "none"; box.classList.remove("sel"); return; } sel = { x: r.left, y: r.top, w: r.width, h: r.height }; bar.classList.add("on"); bar.style.left = Math.min(r.right - 240, innerWidth - 250) + "px"; bar.style.top = Math.min(r.bottom + 8, innerHeight - 44) + "px"; };
+      bar.onclick = e => { const b = e.target.closest("[data-c]"); if (b) act(b.dataset.c); };
       break;
     }
     case "capture-full": {

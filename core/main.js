@@ -187,6 +187,7 @@ const handoff = new Map();
 ipcMain.handle("limbo:handoff-put", guard((_e, data) => { const id = Math.random().toString(36).slice(2); handoff.set(id, data); setTimeout(() => handoff.delete(id), 10 * 60e3); return id; }));
 ipcMain.handle("limbo:handoff-take", guard((_e, id) => handoff.get(id) || null));
 ipcMain.on("limbo:copy", (e, text) => { if (isInternal(e)) clipboard.writeText(String(text || "")); });
+ipcMain.on("limbo:copy-image", (e, dataUrl) => { if (isInternal(e)) try { clipboard.writeImage(nativeImage.createFromDataURL(String(dataUrl))); } catch {} });
 ipcMain.on("limbo:open-tab", (e, url, focus = true) => { if (isInternal(e)) send("open-tab", url, focus); });
 ipcMain.on("limbo:navigate-shell", (e, cmd, arg) => { if (isInternal(e)) send("cmd", cmd, arg); });
 ipcMain.handle("limbo:open-external-folder", guard(() => shell.openPath(app.getPath("downloads"))));
@@ -388,7 +389,7 @@ function shortcut(input) {
   if (c && input.shift && k === "t") return "reopen";
   if (c && input.shift && k === "n") return "incognito";
   if (c && input.shift && k === "p") return "palette";
-  if (c && input.shift && k === "s") return "capture";
+  if (c && input.shift && k === "s") return "capture-area";
   if (c && k === "t") return "new-tab";
   if (c && k === "w") return "close-tab";
   if (c && (k === "l" || k === "e")) return "focus-address";
@@ -484,7 +485,8 @@ app.on("web-contents-created", (_e, contents) => {
         { label: "Resumir esta página", click: () => send("cmd", "summary") },
         { label: "Leer más tarde (sin conexión)", click: () => send("cmd", "later") },
         { label: "Traducir página", click: () => send("cmd", "translate") },
-        { label: "Captura de pantalla", click: () => send("cmd", "capture") },
+        { label: "Recortar una captura…", click: () => send("cmd", "capture-area") },
+        { label: "Captura de lo visible", click: () => send("cmd", "capture") },
         { label: "Captura de la página entera", click: () => send("cmd", "capture-full") },
         { label: "Oscurecer / aclarar esta web", click: () => send("cmd", "dark-site") },
         { label: "Ocultar este elemento", click: () => send("cmd", "hide-el", { x: p.x, y: p.y, wcid: contents.id }) });
