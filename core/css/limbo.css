@@ -337,3 +337,17 @@ kbd{font:11px var(--mono);color:var(--dim);border:1px solid var(--line2);border-
 .mki p{flex:1;margin:0;font:15px/1.6 var(--serif);color:var(--txt);border-left:2px solid #6f6340;padding-left:12px}
 .mki .ib{opacity:0;transition:opacity .15s}.mki:hover .ib{opacity:1}
 .memi .ms.mk{border-left:2px solid #6f6340;padding-left:8px}
+
+/* fragmento destacado y otras preguntas */
+.feat{border:1px solid var(--line);border-radius:14px;padding:18px 20px 14px;margin:0 0 26px;background:var(--surface)}
+.ftx{font:16.5px/1.65 var(--serif);color:var(--txt)}.ftx b{font-weight:600;color:#f1efe9}
+.feat ul,.feat ol,.pqb ul{margin:10px 0 0;padding-left:22px;font:15.5px/1.6 var(--serif);color:var(--txt)}.feat li,.pqb li{margin:3px 0}.feat li b{font-weight:600}
+.fsrc{display:flex;gap:10px;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.fsrc b{display:block;font-weight:500;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--txt)}.fsrc span{display:block;font:11.5px var(--mono);color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fsrc:hover b{text-decoration:underline}
+.fnote{font:11px var(--mono);color:var(--faint);margin-top:10px}
+.paa .pq{border-top:1px solid var(--line)}.paa .pq:first-of-type{border-top:0}
+.pqh{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;background:none;border:0;padding:12px 2px;font:15px var(--sans);color:var(--txt);text-align:left}
+.pqh:hover{color:#fff}.pqh i{display:grid;color:var(--dim);transition:transform .2s}.pq.on .pqh i{transform:rotate(180deg)}
+.pqb{display:none;padding:2px 2px 14px}.pq.on .pqb{display:block}.pqb .ftx{font-size:15.5px}
+.pqs{display:inline-flex;gap:6px;align-items:center;margin-top:10px;font-size:13px;color:var(--mut);cursor:pointer}.pqs:hover{color:var(--txt)}
+.ftx.lead{font:600 16px var(--sans)}.feat ol{padding-left:24px}.feat ol li::marker{font:13px var(--mono);color:var(--dim)}.fmore{font:12px var(--mono);color:var(--dim);margin-top:8px}

@@ -187,6 +187,106 @@ function renderSerp() {
 }
 const stale = my => my !== ctl;
 const skel = n => Array.from({ length: n }, (_, i) => `<div style="padding:14px 0 22px"><div style="display:flex;gap:11px;align-items:center;margin-bottom:10px"><div class="sk" style="width:28px;height:28px;border-radius:8px"></div><div><div class="sk" style="width:${110 + i * 13}px;height:10px;margin-bottom:6px"></div><div class="sk" style="width:${170 + i * 9}px;height:9px"></div></div></div><div class="sk" style="width:${72 - i * 4}%;height:17px;margin-bottom:10px"></div><div class="sk" style="width:96%;height:11px;margin-bottom:7px"></div><div class="sk" style="width:${58 + i * 5}%;height:11px"></div></div>`).join("");
+/* ---------- Fragmento destacado: para preguntas, Limbo lee los primeros resultados y saca el párrafo que responde ---------- */
+const QWORDS = /^(¿\s*)?(qu[eé]|c[oó]mo|por\s*qu[eé]|para\s*qu[eé]|cu[aá]ndo|d[oó]nde|qui[eé]n(es)?|cu[aá]l(es)?|cu[aá]nt[oa]s?|what|how|why|when|where|who|which|is|are|does|do|can)(?![\p{L}\p{N}])/iu;
+const isQuestion = q => QWORDS.test(q.trim()) || /\?\s*$/.test(q) || /\b(significado|definici[oó]n|significa|diferencias? entre|ventajas|desventajas|causas|consecuencias|caracter[ií]sticas|tipos de|funci[oó]n de|para qu[eé] sirve)\b/i.test(q);
+const markTerms = (text, ts) => text.replace(/([\p{L}\p{N}]+)|([^\p{L}\p{N}]+)/gu, (m, w) => { if (!w) return esc(m); const n = norm(w); return ts.some(t => n.startsWith(t) && n.length <= t.length + 3) ? "<b>" + esc(w) + "</b>" : esc(w); });
+async function featured(q, list, ms = 5500) {
+  const ts = [...new Set(terms(q))]; if (!ts.length) return null;
+  const res = ts.map(w => new RegExp("\\b" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\w{0,3}\\b"));
+  const cands = list.filter(r => !/(youtube\.com|youtu\.be|facebook\.|instagram\.|tiktok\.|twitter\.|\/\/x\.com|reddit\.com|pinterest\.|amazon\.|\.pdf($|\?))/i.test(r.url)).slice(0, 3);
+  const one = async (r, rank) => {
+    const html = await Promise.race([net(r.url, { any: true, noCloud: SET.source !== "nube" }), sleep(ms).then(() => { throw new Error("lento"); })]);
+    const a = readable(html, r.url); if (!a) return null;
+    const d = parseHTML("<body>" + a.html + "</body>");
+    const blocks = $$("p, li, dd", d).map(e => ({ e, t: e.textContent.replace(/\[\d+\]/g, "").replace(/\s+/g, " ").trim() })).filter(b => b.t.length > 60 && b.t.length < 900 && !/cookies|suscr[ií]bete|newsletter|copyright|todos los derechos/i.test(b.t));
+    let best = null, bs = 0;
+    blocks.forEach((b, i) => {
+      const n = norm(b.t), hits = res.filter(re => re.test(n)).length; if (!hits) return;
+      let s = hits / res.length * 10 + Math.max(0, 3 - i * 0.2);
+      if (b.t.length >= 110 && b.t.length <= 520) s += 1.5;
+      if (b.e.tagName !== "P") s -= 1.5;
+      if (/\b(es|son|significa|consiste|se define|se refiere|is|are|means)\b/i.test(b.t.slice(0, 160))) s += 1;
+      if (/^(te (explicamos|contamos|mostramos|ense[ñn]amos)|en este (art[ií]culo|post|v[ií]deo)|a continuaci[oó]n|descubre|aqu[ií] te|hoy te|aprende|¡|in this (article|post|video)|learn |discover )/i.test(b.t)) s -= 6;
+      if (/(haga? clic|click here|desc[aá]rga|descargar|mira (este|el) v[ií]deo|suscr[ií]b|comparte|s[ií]guenos|lee tambi[eé]n|watch (this|the) video|subscribe)/i.test(b.t)) s -= 6;
+      if (/^(¿\s*)?(por\s*qu[eé]|why)(?![\p{L}])/iu.test(q) && /(porque|debido a|se debe|la raz[oó]n|esto (se debe|ocurre|sucede)|because|due to|the reason)/i.test(b.t)) s += 2;
+      if (/^(¿\s*)?(qu[eé]|what)(?![\p{L}])/iu.test(q) && new RegExp("^(el|la|los|las|un|una|the|an?)?\\s*[^.]{0,60}\\b(es|son|is|are|fue|was)\\b", "i").test(b.t) && res.some(re => re.test(norm(b.t.slice(0, 80))))) s += 3;
+      if (s > bs) { bs = s; best = b; }
+    });
+    // para «cómo…»: una lista de pasos vale más que un párrafo
+    if (/^(¿\s*)?(c[oó]mo|how)\b|\b(pasos|receta|tutorial|instrucciones)\b/i.test(q)) {
+      let bl = null, bls = 0;
+      for (const l of $$("ol, ul", d)) {
+        const lis = $$(":scope > li", l).map(li => li.textContent.replace(/\[\d+\]/g, "").replace(/\s+/g, " ").trim()).filter(Boolean);
+        if (lis.length < 3 || lis.length > 15) continue;
+        const avg = lis.join("").length / lis.length; if (avg < 18 || avg > 420) continue;
+        let hd = l.previousElementSibling; while (hd && !/^H[1-6]$/.test(hd.tagName) && hd.tagName !== "P") hd = hd.previousElementSibling;
+        const head = hd ? hd.textContent.replace(/\s+/g, " ").trim() : "";
+        const n = norm(head + " " + lis.join(" "));
+        let s = res.filter(re => re.test(n)).length / res.length * 6 + (l.tagName === "OL" ? 3 : 0);
+        if (/paso|elaboraci|preparaci|instrucci|procedimiento|c[oó]mo|modo de|steps?|method|directions/i.test(head)) s += 5;
+        if (/ingredientes|ingredients|materiales/i.test(head) || avg < 30) s -= 4;
+        if (/^\d+[.)]?\s|^paso\s*\d/i.test(lis[0])) s += 2;
+        if (s > bls) { bls = s; bl = { head: hd && /^H/.test(hd.tagName) && head.length < 90 ? head : "", lis, ordered: l.tagName === "OL" || /^\d+[.)]?\s|^paso/i.test(lis[0]) }; }
+      }
+      if (bl && bls >= 8) return { text: bl.head || "Pasos", lead: true, items: bl.lis.slice(0, 8).map(x => x.length > 240 ? x.slice(0, 230).replace(/\s+\S*$/, "") + "…" : x), more: bl.lis.length > 8, ordered: bl.ordered, url: r.url, title: r.title, score: bls + 2 - rank * 1.2, ts };
+    }
+    if (!best || bs < 8) return null;
+    let items = [], ordered = false;
+    if (/:\s*$/.test(best.t)) { const n = best.e.nextElementSibling; if (n && /^(UL|OL)$/.test(n.tagName)) { ordered = n.tagName === "OL"; items = $$(":scope > li", n).slice(0, 7).map(li => li.textContent.replace(/\s+/g, " ").trim().slice(0, 170)).filter(Boolean); } }
+    let text = best.t; if (text.length > 560) text = text.slice(0, 540).replace(/\s+\S*$/, "") + "…";
+    return { text, items, ordered, url: r.url, title: r.title, score: bs - rank * 1.2, ts };
+  };
+  const got = (await Promise.all(cands.map((r, i) => one(r, i).catch(() => null)))).filter(Boolean);
+  return got.sort((x, y) => y.score - x.score)[0] || null;
+}
+function featuredHTML(f) {
+  const frag = f.text.split(/\s+/).slice(0, 7).join(" ").replace(/[.,;:…]+$/, "");
+  return `<div class="feat"><div class="ftx${f.lead ? " lead" : ""}">${f.lead ? esc(f.text) : markTerms(f.text, f.ts)}</div>${f.items.length ? `<${f.ordered ? "ol" : "ul"}>${f.items.map(x => `<li>${f.lead ? esc(x.replace(/^(\d+[.)]|paso\s*\d+[.:)]?)\s*/i, "")) : markTerms(x, f.ts)}</li>`).join("")}</${f.ordered ? "ol" : "ul"}>${f.more ? `<div class="fmore">y más pasos en la página</div>` : ""}` : ""}
+    <a class="fsrc" href="${esc(f.url + "#:~:text=" + encodeURIComponent(frag))}">${favIMG(f.url)}<div style="min-width:0"><b>${esc(f.title)}</b><span>${esc(crumbs(f.url))}</span></div></a>
+    <div class="fnote">fragmento destacado · sacado de la página por Limbo</div></div>`;
+}
+
+/* ---------- Otras preguntas (como «Más preguntas» de Google) ---------- */
+async function moreQuestions(q) {
+  let core = q.trim().replace(/^¿\s*/, "").replace(/\?+\s*$/, "").replace(QWORDS, "").trim().replace(/^(es|son|se|is|are)\s+/i, "");
+  const withArt = core; for (let i = 0; i < 2; i++) core = core.replace(/^(el|la|los|las|un|una|the|a|an)\s+/i, "");
+  if (!core || core.split(/\s+/).length > 6) return [];
+  const en = !/[ñáéíóú¿]/i.test(q) && /\b(the|of|and|to|is|for|how|what|why|does)\b/i.test(q);
+  const pre = en ? ["what is ", "how to ", "why ", "how does ", "can you "] : ["qué es ", "cómo ", "por qué ", "para qué sirve ", "se puede "];
+  const qw = new Set(norm(q).split(" "));
+  const lists = [];
+  for (const p of pre) { const c = /^(qu[eé] es|what is)/.test(p) ? core : withArt; lists.push(await suggest(p + c, en ? "en-US" : undefined).catch(() => [])); if (lists.flat().length > 30) break; }
+  const key = norm(core).split(" ").filter(w => w.length > 2)[0] || norm(core);
+  const seen = new Set([norm(q)]), out = [];
+  for (let i = 0; i < 6; i++) for (const l of lists) {
+    const s = l[i]; if (!s) continue;
+    const n = norm(s); if (seen.has(n) || !n.includes(key) || s.length > 90 || !(QWORDS.test(s) || /^(se puede|que pasa)/.test(n))) continue;
+    if (n.split(" ").filter(w => !qw.has(w)).length < 2 || /\b(pdf|ppt|resumen|wikipedia|brainly|youtube|reddit|yahoo|quizlet|para ni[nñ]os|mapa conceptual|dibujos?|png|jpg|imagenes|images|meme)\s*$/.test(n) || /^(explica|menciona|explicar|describe)\b/.test(n)) continue;
+    seen.add(n); out.push(s.charAt(0).toUpperCase() + s.slice(1) + (/\?$/.test(s) ? "" : "?"));
+  }
+  return out.slice(0, 5).map(s => en ? s : "¿" + s.replace(/^¿/, ""));
+}
+function questionsHTML(qs) {
+  return `<div class="blk paa"><div class="bh"><h4>${ICON.search || ""}Otras preguntas</h4></div>${qs.map((x, i) => `<div class="pq" data-i="${i}"><button class="pqh">${esc(x)}<i>${ICON.down || "▾"}</i></button><div class="pqb"></div></div>`).join("")}</div>`;
+}
+function bindQuestions(qs, my) {
+  $$(".paa .pq").forEach(el => {
+    const h = $(".pqh", el), b = $(".pqb", el);
+    h.onclick = async () => {
+      el.classList.toggle("on"); if (b.dataset.done) return; b.dataset.done = 1;
+      const qq = qs[+el.dataset.i].replace(/^¿|\?$/g, "");
+      b.innerHTML = `<div class="sk" style="width:92%;height:12px;margin:4px 0 10px"></div><div class="sk" style="width:76%;height:12px"></div>`;
+      try {
+        const r = await webSearch(qq, 1, {});
+        const f = await featured(qq, r.list, 4500).catch(() => null);
+        const top = r.list.find(x => x.snip) || r.list[0];
+        b.innerHTML = (f ? `<div class="ftx">${markTerms(f.text, f.ts)}</div>${f.items.length ? `<ul>${f.items.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}` : `<div class="ftx">${top.snip}</div>`) +
+          `<a class="fsrc" href="${esc((f || top).url)}">${favIMG((f || top).url)}<div style="min-width:0"><b>${esc((f || top).title)}</b><span>${esc(crumbs((f || top).url))}</span></div></a><a class="pqs" data-q="${esc(qq)}">${SVG_SEARCH}Buscar «${esc(qq)}»</a>`;
+      } catch { b.innerHTML = `<div class="dim" style="padding:6px 0">No se ha podido cargar la respuesta. <a class="pqs" data-q="${esc(qq)}">Buscarla</a></div>`; }
+    };
+  });
+}
 function showMemory(my, box, seen) {
   if (!API || !box) return;
   API.recall(cur.q).then(mem => {
@@ -236,8 +336,10 @@ async function renderWeb(my) {
   const secs = ((performance.now() - t0) / 1000).toFixed(2).replace(".", ",");
   const st = { page: 1, seen: new Set(), n: 0, hidden: 0, done: false, loading: false };
   const res = $("#res");
-  res.innerHTML = `<div class="meta"><span>${secs} s</span><span>fuente: ${esc(r.via)}</span>${cur.f.lens ? `<span>lente: ${esc(LENSES[cur.f.lens].name)}</span>` : ""}<span id="hidn"></span></div>` + (r.fix ? `<div class="fix">Mostrando resultados de <a data-q="${esc(r.fix)}">${esc(r.fix)}</a></div>` : "") + `<div id="list"></div><div id="more" class="loadmore"></div>`;
+  res.innerHTML = `<div class="meta"><span>${secs} s</span><span>fuente: ${esc(r.via)}</span>${cur.f.lens ? `<span>lente: ${esc(LENSES[cur.f.lens].name)}</span>` : ""}<span id="hidn"></span></div>` + (r.fix ? `<div class="fix">Mostrando resultados de <a data-q="${esc(r.fix)}">${esc(r.fix)}</a></div>` : "") + `<div id="feat"></div><div id="list"></div><div id="more" class="loadmore"></div>`;
   addResults(r.list, st);
+  if (!cur.f.lens && !cur.f.exact && isQuestion(cur.q)) featured(cur.q, r.list).then(f => { if (!stale(my) && f && $("#feat")) $("#feat").innerHTML = featuredHTML(f); }).catch(() => {});
+  if (!cur.f.lens && !cur.f.site) moreQuestions(cur.q).then(qs => { if (stale(my) || qs.length < 3) return; const at = $$("#list .r")[2] || $$("#list .r").pop(); if (!at) return; at.insertAdjacentHTML("afterend", questionsHTML(qs)); bindQuestions(qs, my); }).catch(() => {});
   // páginas que ya visitaste y que hablan de esto (búsqueda local en tu memoria)
   showMemory(my, $("#list"), st.seen);
   // bloques de imágenes, vídeos y noticias intercalados, como en Google

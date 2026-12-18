@@ -131,10 +131,17 @@ async function webSearch(q, page = 1, f = {}) {
   }
   // Yahoo, DuckDuckGo y Bing a la vez: gana el primero que dé resultados con sentido
   try { return await Promise.any([attempt("yahoo", false, false, 7000), sleep(250).then(() => attempt("ddg", false, false, 7000)), sleep(900).then(() => attempt("bing", false, false, 7000))]); } catch {}
-  for (const [name, cloud, alt, ms] of [["yahoo", false, true, 6000], ["ddg", false, false, 9000], ["yahoo", true, false, 20000], ["bing", true, false, 20000]]) {
-    try { return await attempt(name, cloud, alt, ms); } catch (e) { var lastErr = e; }
-  }
+  // respaldo: Yahoo internacional directo y Yahoo/Bing por la nube, también a la vez
+  try { return await Promise.any([attempt("yahoo", false, true, 6000), sleep(200).then(() => attempt("yahoo", true, false, 12000)), sleep(1500).then(() => attempt("bing", true, false, 12000))]); } catch (e) { var lastErr = e.errors ? e.errors[e.errors.length - 1] : e; }
+  // último recurso: artículos de Wikipedia, mejor que una página vacía
+  if (page === 1) try { const w = await wikiResults(q); if (w.list.length) return w; } catch {}
   throw lastErr || new Error("sin resultados");
+}
+async function wikiResults(q) {
+  const lang = SET.region === "es" || /[ñáéíóú¿]/i.test(q) ? "es" : "en";
+  const j = await net(`https://${lang}.wikipedia.org/w/api.php?` + new URLSearchParams({ action: "query", list: "search", srsearch: q.replace(/"/g, ""), srlimit: "10", format: "json", utf8: "1", origin: "*" }), { json: true });
+  const list = (j.query?.search || []).map(x => ({ title: x.title + " — Wikipedia", url: `https://${lang}.wikipedia.org/wiki/` + encodeURIComponent(x.title.replace(/ /g, "_")), snip: cleanSnip(parseHTML(x.snippet.replace(/<span class="searchmatch">(.*?)<\/span>/g, "\u0001$1\u0002")).body.textContent).split("\u0001").map((p, i) => i ? "<b>" + esc(p.split("\u0002")[0]) + "</b>" + esc(p.split("\u0002")[1] || "") : esc(p)).join("") + "…", date: null, deep: [] }));
+  return { list, via: "wikipedia (respaldo)" };
 }
 
 // "Web pequeña": webs personales y sitios independientes (wiby.me)
@@ -297,8 +304,8 @@ async function wikidataFacts(id) {
 }
 
 /* ---------------- Sugerencias ---------------- */
-async function suggest(q) {
-  const j = await net("https://api.bing.com/osjson.aspx?query=" + encodeURIComponent(q) + "&market=es-ES", { json: true, cloud: false });
+async function suggest(q, market = "es-ES") {
+  const j = await net("https://api.bing.com/osjson.aspx?query=" + encodeURIComponent(q) + "&market=" + market, { json: true, cloud: false });
   return (j[1] || []).slice(0, 8);
 }
 
