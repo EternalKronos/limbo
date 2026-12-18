@@ -2215,6 +2215,26 @@ const ANSWERS = [
     };
     A.oninput = B.oninput = run; run();
   } },
+  { id: "wordcount", test: q => /^(contador de palabras|contar palabras|cu[aá]ntas palabras( tiene)?|contador de caracteres|word counter|word count|character count(er)?)$/i.test(q.trim().replace(/[¿?]/g, "")) ? {} : null, run: (m, el) => {
+    const TG = [["", "sin objetivo"], ["240-280", "CPE · Part 1 (240–280)"], ["280-320", "CPE · Part 2 (280–320)"], ["220-260", "C1 Advanced (220–260)"]];
+    el.innerHTML = card("texto · contador de palabras", `<textarea class="wct" rows="8" spellcheck="true" placeholder="Pega o escribe tu texto" style="width:100%;resize:vertical;border-radius:10px;border:1px solid var(--line2);background:var(--bg);color:var(--txt);padding:10px 12px;outline:0;font:15px/1.55 var(--serif)"></textarea>
+      <div class="row" style="gap:6px;margin-top:8px"><select class="wcg">${TG.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select><input class="wcr" placeholder="o tu límite: 150-200" style="width:170px"></div><div class="wco" style="margin-top:10px"></div>`);
+    const ta = $(".wct", el), o = $(".wco", el), g = $(".wcg", el), cu = $(".wcr", el);
+    try { const sv = localStorage.getItem("limbo-wc-target"); if (sv) { if (TG.some(t => t[0] === sv)) g.value = sv; else cu.value = sv; } } catch {}
+    const STOP = new Set("the a an and or but of to in on at for with by from as is are was were be been it its this that these those i you he she we they my your his her our their not no do does did have has had will would can could should may might must there here than then so very just also more most such into about over after before el la los las un una unos unas y o pero de del a en con por para que se es son fue era lo le les su sus mi tu al como más muy ya no sí este esta estos estas ese esa eso".split(" "));
+    const run = () => {
+      const t = ta.value, words = (t.match(/[\p{L}\p{N}'’-]+/gu) || []), nw = words.length, chars = t.length, cns = t.replace(/\s/g, "").length, sent = (t.match(/[^.!?…]+[.!?…]+/g) || []).length || (t.trim() ? 1 : 0), par = t.split(/\n\s*\n/).filter(x => x.trim()).length;
+      const range = (cu.value.trim() || g.value).match(/(\d+)\s*[-–]\s*(\d+)/), lo = range ? +range[1] : 0, hi = range ? +range[2] : 0;
+      try { localStorage.setItem("limbo-wc-target", cu.value.trim() || g.value); } catch {}
+      const freq = new Map(); words.forEach(w => { const k = w.toLowerCase(); if (k.length > 3 && !STOP.has(k)) freq.set(k, (freq.get(k) || 0) + 1); });
+      const rep = [...freq.entries()].filter(([, n]) => n >= 3).sort((a, b) => b[1] - a[1]).slice(0, 8);
+      const st = (n, l) => `<div><b>${fmt(n)}</b><span>${l}</span></div>`;
+      o.innerHTML = `<div class="fdm" style="gap:22px">${st(nw, "palabras")}${st(chars, "caracteres")}${st(cns, "sin espacios")}${st(sent, "frases")}${st(par, "párrafos")}${st(Math.max(nw ? 1 : 0, Math.round(nw / 200)), "min de lectura")}</div>`
+        + (hi ? `<div class="fdbar" style="margin-top:12px;height:6px"><i style="width:${Math.min(100, nw / hi * 100)}%;background:${nw < lo ? "#7f8a9a" : nw <= hi ? "#c9bfa6" : "#a9787d"}"></i></div><div class="sm" style="margin-top:6px">${nw < lo ? `te faltan ${lo - nw} palabras para el mínimo (${lo})` : nw <= hi ? `dentro del límite (${lo}–${hi})` : `te sobran ${nw - hi} palabras (máximo ${hi})`}</div>` : "")
+        + (rep.length ? `<div class="sm" style="margin-top:8px">palabras que más repites: ${rep.map(([w, n]) => `<b style="color:var(--txt)">${esc(w)}</b> ×${n}`).join(" · ")}</div>` : "");
+    };
+    ta.oninput = g.onchange = cu.oninput = run; run(); setTimeout(() => ta.focus(), 50);
+  } },
   { id: "money", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
     if (/^(calculadora de )?(inter[eé]s compuesto|compound interest( calculator)?)$/.test(t)) return { k: "ci" };
