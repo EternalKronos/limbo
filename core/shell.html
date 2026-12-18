@@ -1347,6 +1347,7 @@ document.addEventListener("dragover", e => { if ([...(e.dataTransfer?.types || [
 document.addEventListener("drop", e => { const fs = [...(e.dataTransfer?.files || [])]; if (!fs.length) return; e.preventDefault(); let after = active; fs.slice(0, 20).map(f => L.fileURL(f)).filter(Boolean).forEach((u, i, a) => { after = newTab(u, i === a.length - 1, { after }); }); });
 L.on("cmd", run);
 L.on("toast", msg => toast(msg));
+L.on("zoom-wheel", (wcid, dir) => { const t = tabs.find(x => x.wcid === wcid); if (!t || !t.wv) return; t.zoom = dir === "in" ? Math.min(t.zoom + 0.5, 5) : Math.max(t.zoom - 0.5, -4); t.wv.setZoomLevel(t.zoom); if (t === active) syncNav(); saveZoom(t); });
 L.on("perm-ask", p => {
   const t = tabs.find(x => x.wcid === p.wcid);
   const el = document.createElement("div"); el.className = "pq"; el.dataset.id = p.id;

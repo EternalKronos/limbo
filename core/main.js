@@ -577,6 +577,8 @@ app.on("web-contents-created", (_e, contents) => {
   contents.on("will-frame-navigate", e => { if (e.isMainFrame === false) external(e, e.url); });
 
   // Menú del botón derecho
+  // Ctrl + rueda del ratón (o pellizco en el panel táctil): zoom de esa pestaña
+  contents.on("zoom-changed", (_e, dir) => send("zoom-wheel", contents.id, dir));
   contents.on("context-menu", (_e, p) => {
     const internal = contents.getURL().startsWith(CORE_URL);
     const t = [];
