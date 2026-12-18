@@ -43,6 +43,7 @@ const DEFAULTS = {
     lookup: true,             // diccionario al hacer doble clic en webs en inglés
     askDownload: false,       // preguntar dónde guardar cada descarga
     ytAds: true,              // saltar los anuncios de YouTube
+    usage: true,              // contar el tiempo que pasas en cada web (solo en este ordenador)
     sponsorBlock: true,       // saltar patrocinios dentro de los vídeos (SponsorBlock)
     darkSites: [],            // webs que el usuario ha pedido oscurecer
     customBangs: "",          // atajos propios: una línea por atajo, «!clave dirección-con-%s»
@@ -51,7 +52,7 @@ const DEFAULTS = {
     perms: {},                // permisos por sitio: { "https://meet.google.com": { media: "allow" } }
     focusSites: ["youtube.com", "tiktok.com", "instagram.com", "x.com", "twitter.com", "reddit.com", "twitch.tv", "netflix.com", "facebook.com", "9gag.com"],
   },
-  history: [], bookmarks: [], blocked: [], raised: [], session: [], searches: [], focus: { until: 0 }, marks: [], reading: {}, searchLog: [], collections: [], watches: [],
+  history: [], bookmarks: [], blocked: [], raised: [], session: [], searches: [], focus: { until: 0 }, marks: [], reading: {}, searchLog: [], collections: [], watches: [], usage: {},
 };
 let DB;
 try { DB = JSON.parse(fs.readFileSync(DATA_FILE, "utf8")); } catch { DB = {}; }
@@ -675,6 +676,16 @@ ipcMain.handle("limbo:watch-add", guard(async (_e, url, title, every) => {
   return checkWatch(w);
 }));
 ipcMain.handle("limbo:watch-check", guard(async (_e, url) => { const w = (DB.watches || []).find(w => w.url === url); return w ? checkWatch(w, true) : { ok: false }; }));
+
+// Tiempo por web: la barra avisa cada 15 s de qué web está a la vista; solo cuenta si la ventana está activa y no estás ausente
+ipcMain.on("limbo:usage-tick", (e, host, secs) => {
+  if (!isInternal(e) || DB.settings.usage === false || !host || !win || !win.isFocused()) return;
+  try { if (require("electron").powerMonitor.getSystemIdleTime() > 90) return; } catch {}
+  const d = new Date(), day = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const u = DB.usage || (DB.usage = {}); (u[day] = u[day] || {})[host] = ((u[day] || {})[host] || 0) + Math.min(60, +secs || 15);
+  const days = Object.keys(u).sort(); while (days.length > 30) delete u[days.shift()];
+  save();
+});
 
 // Si se vuelve a abrir Limbo, se usa la ventana que ya está abierta
 app.on("second-instance", () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); send("cmd", "new-tab"); } });

@@ -56,7 +56,7 @@ function search(q, t) {
 function route() {
   const p = params(); closeOverlays();
   const page = [...p.keys()][0] || "";
-  if (["ajustes", "historial", "marcadores", "descargas", "subrayados", "vigiladas", "novedades"].includes(page.split("/")[0])) return renderPage(page.split("/")[0]);
+  if (["ajustes", "historial", "marcadores", "descargas", "subrayados", "vigiladas", "novedades", "tiempo"].includes(page.split("/")[0])) return renderPage(page.split("/")[0]);
   if (p.get("lector") || p.get("id")) return renderReader(p.get("id"), p.get("u"));
   if (p.has("foco")) return renderFocus(p.get("foco"));
   const q = p.get("q");
@@ -939,7 +939,7 @@ async function renderFocus(url) {
 async function renderPage(page) {
   cur = null;
   if (!API) { document.body.innerHTML = `<div class="page"><h1>${page}</h1><p class="lead">Solo disponible dentro de Limbo.</p></div>`; return; }
-  ({ ajustes: pageSettings, historial: pageHistory, marcadores: pageBookmarks, descargas: pageDownloads, subrayados: pageMarks, vigiladas: pageWatches, novedades: pageNews })[page]();
+  ({ ajustes: pageSettings, historial: pageHistory, marcadores: pageBookmarks, descargas: pageDownloads, subrayados: pageMarks, vigiladas: pageWatches, novedades: pageNews, tiempo: pageUsage })[page]();
 }
 async function pageSettings() {
   document.title = "Ajustes";
@@ -971,6 +971,7 @@ async function pageSettings() {
       <div class="opt" id="hidebox"><div class="l"><b>Elementos ocultados</b><span>Clic derecho en una web → «Ocultar este elemento» para quitar banners, avisos fijos o lo que estorbe. Se recuerda por web.</span></div></div>
     </div>
     <div class="sec"><h2>Leer y estudiar</h2>
+      ${sw("usage", "Contar el tiempo en cada web", "Para ver en Ctrl K → «Tiempo en cada web» cuánto rato pasas en cada sitio. Solo en este ordenador.")}
       ${sw("lookup", "Diccionario al hacer doble clic", "En webs en inglés, al hacer doble clic en una palabra aparece «Definir»: significado, pronunciación y traducción al español.")}
       ${sw("highlightQ", "Resaltar lo que buscaste", "Al abrir un resultado, marca tus palabras en la página. El botón del lápiz en la barra salta de una a otra.")}
       ${sw("resume", "Seguir leyendo donde lo dejaste", "Recuerda por dónde ibas en los artículos largos y te ofrece volver a ese punto. También aparecen en la página de inicio.")}
@@ -1200,6 +1201,7 @@ const NEWS = [
     ["Contraseñas", "Al iniciar sesión, Limbo ofrece guardar la contraseña cifrada en este ordenador. Para rellenarla, pulsa la llave que aparece en la barra."],
     ["Permisos y candado", "Las webs ya no usan la cámara, el micrófono ni la ubicación sin preguntarte. Pulsando el candado ves rastreadores bloqueados, cookies y permisos, y puedes borrar los datos de esa web."],
     ["YouTube sin interrupciones", "Los anuncios de los vídeos se saltan solos y, con SponsorBlock, también los trozos de patrocinio y autopromoción. Se puede desactivar en Ajustes."],
+    ["Tiempo en cada web", "Ctrl K → «Tiempo en cada web» te enseña cuánto rato pasas en cada sitio hoy y esta semana, y qué parte se va en webs que distraen."],
     ["Vigilar páginas", "Clic derecho → «Avisarme si cambia esta página» (por ejemplo, la de notas). Limbo la revisa en segundo plano y te avisa con lo que ha cambiado."],
     ["Pestañas", "Guarda todas las pestañas como una colección y reábrelas cuando quieras, cierra duplicadas, y al pasar el ratón por una pestaña ves una miniatura. El vídeo puede seguir en una ventanita al cambiar de pestaña (Ajustes)."],
     ["Capturas", "Ctrl Mayús S para recortar una zona y copiarla o guardarla; también captura de la página entera."],
@@ -1210,6 +1212,23 @@ async function pageNews() {
   document.title = "Novedades";
   document.body.innerHTML = `<div class="page"><h1>novedades</h1><p class="lead">Lo que ha aprendido Limbo. Todo funciona solo, sin configurar nada; aquí tienes cómo sacarle partido.</p>${NEWS.map(([sec, items]) => `<div class="sec"><h2>${esc(sec)}</h2>${items.map(([t, d]) => `<div class="nw"><b>${esc(t)}</b><p>${esc(d)}</p></div>`).join("")}</div>`).join("")}</div>`;
   if (API) API.set("settings", { newsSeen: NEWS_VER }).catch(() => {});
+}
+async function pageUsage() {
+  document.title = "Tiempo en cada web";
+  const u = (await API.get("usage")) || {}, s = await API.get("settings"), focusSites = new Set(s.focusSites || []);
+  const key = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const today = key(new Date()), last7 = Array.from({ length: 7 }, (_, i) => key(new Date(Date.now() - i * 864e5)));
+  const sum = days => { const m = new Map(); for (const d of days) for (const [h, s2] of Object.entries(u[d] || {})) m.set(h, (m.get(h) || 0) + s2); return [...m].sort((a, b) => b[1] - a[1]); };
+  const fmtT = s2 => s2 >= 3600 ? `${Math.floor(s2 / 3600)} h ${Math.round(s2 % 3600 / 60)} min` : s2 >= 60 ? `${Math.round(s2 / 60)} min` : "<1 min";
+  const isFocus = h => [...focusSites].some(f => h === f || h.endsWith("." + f));
+  const block = (title, rows) => { const tot = rows.reduce((a, r) => a + r[1], 0), max = rows[0] ? rows[0][1] : 1, distr = rows.filter(r => isFocus(r[0])).reduce((a, r) => a + r[1], 0);
+    return `<div class="sec"><h2>${title}</h2><div class="ut">${fmtT(tot)}<span>${tot && distr ? ` · ${Math.round(100 * distr / tot)} % en webs que distraen` : ""}</span></div>${rows.slice(0, 12).map(([h, v]) => `<div class="ur">${favIMG("https://" + h + "/")}<span class="un">${esc(h)}${isFocus(h) ? ` <em>distrae</em>` : ""}</span><span class="ub"><i style="width:${Math.max(2, 100 * v / max)}%"></i></span><span class="uv">${fmtT(v)}</span></div>`).join("") || `<div class="dim" style="padding:10px 0">Nada todavía.</div>`}</div>`; };
+  const week = last7.slice().reverse().map(d => [d, Object.values(u[d] || {}).reduce((a, b) => a + b, 0)]), wmax = Math.max(60, ...week.map(w => w[1]));
+  document.body.innerHTML = `<div class="page"><h1>tiempo</h1><p class="lead">Cuánto rato pasas en cada web, contado solo con Limbo en primer plano y sin estar ausente. Se guarda únicamente en este ordenador${s.usage === false ? " (ahora mismo está desactivado en Ajustes)" : ""}.</p>
+    <div class="uw">${week.map(([d, v]) => `<div class="ud"><i style="height:${Math.max(2, 100 * v / wmax)}%"></i><span>${new Date(d + "T12:00").toLocaleDateString("es-ES", { weekday: "short" })}</span></div>`).join("")}</div>
+    ${block("hoy", sum([today]))}${block("últimos 7 días", sum(last7))}
+    <div class="row" style="margin-top:18px;display:flex;gap:8px"><button class="btn ghost" onclick="API.shell('focus-25')">Empezar 25 min de foco</button><button class="btn ghost" id="uclr">Borrar estos datos</button></div></div>`;
+  $("#uclr").onclick = async () => { await API.set("usage", {}); pageUsage(); };
 }
 async function pageWatches() {
   document.title = "Páginas vigiladas";

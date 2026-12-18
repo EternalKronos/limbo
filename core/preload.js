@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld("limbo", {
   copyImage: dataUrl => ipcRenderer.send("limbo:copy-image", dataUrl),
   openExternal: url => ipcRenderer.send("limbo:open-external", url),
   watchAdd: (url, title, every) => ipcRenderer.invoke("limbo:watch-add", url, title, every),
+  usageTick: (host, secs) => ipcRenderer.send("limbo:usage-tick", host, secs),
   authAnswer: (id, user, pass) => ipcRenderer.send("limbo:auth-answer", id, user, pass),
   clearSite: origin => ipcRenderer.invoke("limbo:clear-site", origin),
   siteCookies: origin => ipcRenderer.invoke("limbo:site-cookies", origin),

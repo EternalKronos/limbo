@@ -1,5 +1,5 @@
 {
-  "version": "1.39.0",
+  "version": "1.40.0",
   "minEngine": "1.0.0",
   "engine": {
     "version": "1.0.0",
@@ -7,7 +7,7 @@
     "sha256": "6c16ca8bfb5964711ecf3c49e3bd0a73eb0c53e5d1a76db5bbd4d25fa50121b3"
   },
   "files": {
-    "css/limbo.css": "de0ac7ed911d1d1eef8be45e23bc857c42ebeabb1291846e774fcf7a2764fc58",
+    "css/limbo.css": "98b6150f235f580146d8a0ce12426c009e8cd8a45e7673656bfa30894958cab5",
     "fonts/ibm-plex-mono-latin-400-normal.woff2": "7ced53420784c93cecccb7c27237594f0e41e5a7990581565f0aef8eda9e9d2f",
     "fonts/ibm-plex-mono-latin-500-normal.woff2": "6e618344335cc436ffd25deba4f4cb5a60ca6c3a4832e67f236ca43922f74eea",
     "fonts/ibm-plex-sans-latin-400-normal.woff2": "3b646991d30055a93a4ecc499713d4347953a74a947ecab435ab72070cbdab0e",
@@ -20,13 +20,13 @@
     "home.html": "c1ee0f03a8c5ac1eee8e5c9b1956bf15e4fda6c4d17c59fdf4c2ea5965886df9",
     "icon.png": "0962d9e002291f2ffd36d3e7a3d57e1e8b32123987c021d1af7ab107630f7a89",
     "js/answers.js": "45579cdc5bd92c4702695b57ad2d96a8d142ccced022a417fc24d07af9602e08",
-    "js/app.js": "fe75b9985b81235e60b2c9f7858fa786eb3d2b87499602de3c3ef9ecf5bebe4d",
+    "js/app.js": "b3ce07932089dbe02f04134bbd508688e9c02cacd603cdd5bf8242d778286fe3",
     "js/sources.js": "f7485f003278690879bf9fb6a7c54ab8d54e59ffb42c9192596129c46a560acb",
     "js/util.js": "d18e21a459e9787992e29fb81fc588bf5b3287e53e21a3beb4ad595eb1b4b0fe",
-    "main.js": "1465afda1eddb70e197c9fcbc6ec25eba484d4548a5f9191bced3dead7c2fdd1",
+    "main.js": "4ca48bc25c317a2ec01ca0e9a5cbe58a86650b99b50e7a07724116c5d496f3fe",
     "page-preload.js": "276844a066de4ed4e92e7d7ac0e5b28563ad37191e67723c68c3cd8039e25526",
-    "preload.js": "74e92b56186ef2907529f097f3429ae27331393ea0f605a4b37f582838702e86",
-    "shell.html": "7377ac5e458575f7569980e345f86bdcd8c02c1eb10fab45a3abd222f14eb027",
+    "preload.js": "5c0b0e37317ed2094dcee1d195688d85127c9dc3ab4fcfa52bef9b8a5508dff4",
+    "shell.html": "89e543b785558fb0ef9a3a05aca057afe3dfcb60824db5839b078e3334f41a4c",
     "vendor/Readability.js": "34dcab3d0832d0019f02990eed6b6124e029e8c32b9f0c6f2550544ff8dff174",
     "vendor/maplibre/LICENSE.txt": "ee5fc05a0677eaf69601d2c7db0d9ecd6cc27c3abc1d0733bc9ed34707cf8ef2",
     "vendor/maplibre/maplibre-gl.css": "ab1e70d59ec40465bae7e7030da2f3ccf28133fd502e62bd598eefbadfd7a732",
