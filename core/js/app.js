@@ -600,13 +600,28 @@ async function renderVideos(my) {
 }
 
 /* ---------- noticias ---------- */
+// Agrupa la misma noticia contada por varios medios (palabras clave del titular en común)
+function clusterNews(list, q = "") {
+  const qw = new Set(norm(q).split(/[^\p{L}\p{N}]+/u).flatMap(w => [w, w.replace(/(es|s)$/, "")]));
+  const key = t => new Set(norm(t.replace(/\s[-–|]\s[^-–|]{2,40}$/, "")).split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 3 && !SUM_STOP.has(w) && !qw.has(w) && !qw.has(w.replace(/(es|s)$/, "")) && !/^\d{4}$/.test(w)).map(w => w.slice(0, 5)));
+  const out = [];
+  for (const x of list) {
+    const k = key(x.title); let best = null, bs = 0;
+    for (const c of out) { let inter = 0; k.forEach(w => c.k.has(w) && inter++); const s = inter / Math.min(k.size || 1, c.k.size || 1); if (inter >= 2 && s > bs) { bs = s; best = c; } }
+    if (best && bs >= .4) best.more.push(x); else out.push({ lead: x, k, more: [] });
+  }
+  return out;
+}
 async function renderNews(my) {
   const main = $("#main"); main.style.maxWidth = "820px";
   main.innerHTML = skel(6);
   try {
     const n = await newsSearch(cur.q, cur.f); if (stale(my)) return;
     if (!n.length) throw new Error("sin noticias");
-    main.innerHTML = `<div class="meta"><span>${n.length} noticias</span><span>fuentes: ${[...new Set(n.map(x => x.via + " news"))].join(" · ")}</span></div>` + n.map(x => `<a class="nc" href="${esc(x.url)}"${SET.newTab ? ' target="_blank"' : ""}><div class="nb"><div class="ns">${favIMG(x.url)}<span>${esc(x.source || siteName(x.url))}</span><span class="ago">${esc(fmtDate(x.date))}</span></div><h3>${esc(x.title)}</h3>${x.desc ? `<p>${esc(x.desc)}</p>` : ""}</div>${x.image ? `<div class="ni"><img src="${esc(x.image)}" alt="" loading="lazy" onerror="this.parentNode.remove()"></div>` : ""}</a>`).join("");
+    const groups = clusterNews(n, cur.q), tgt = SET.newTab ? ' target="_blank"' : "";
+    const card = x => `<a class="nc" href="${esc(x.url)}"${tgt}><div class="nb"><div class="ns">${favIMG(x.site || x.url)}<span>${esc(x.source || siteName(x.url))}</span><span class="ago">${esc(fmtDate(x.date))}</span></div><h3>${esc(x.title)}</h3>${x.desc ? `<p>${esc(x.desc)}</p>` : ""}</div>${x.image ? `<div class="ni"><img src="${esc(x.image)}" alt="" loading="lazy" onerror="this.parentNode.remove()"></div>` : ""}</a>`;
+    main.innerHTML = `<div class="meta"><span>${n.length} noticias · ${groups.length} ${groups.length === 1 ? "historia" : "historias"}</span><span>fuentes: ${[...new Set(n.map(x => x.via + " news"))].join(" · ")}</span></div>` + groups.map((g, gi) => card(g.lead) + (g.more.length ? `<div class="ncov"><button class="nct" data-g="${gi}">${ICON.news}Cobertura completa · ${g.more.length + 1} noticias<span>${esc([...new Set(g.more.map(x => x.source || siteName(x.url)))].slice(0, 4).join(" · "))}${g.more.length > 4 ? "…" : ""}</span></button><div class="ncl">${g.more.map(x => `<a href="${esc(x.url)}"${tgt}>${favIMG(x.site || x.url)}<b>${esc(x.title.replace(/\s[-–|]\s[^-–|]{2,40}$/, ""))}</b><span>${esc(x.source || siteName(x.url))} · ${esc(fmtDate(x.date))}</span></a>`).join("")}</div></div>` : "")).join("");
+    $$(".nct").forEach(b => b.onclick = () => b.parentNode.classList.toggle("on"));
   } catch (e) { if (!stale(my)) main.innerHTML = errorBox("No se han podido cargar noticias (" + e.message + ")."); }
 }
 

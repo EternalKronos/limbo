@@ -228,14 +228,15 @@ async function newsSearch(q, f = {}) {
     return [...x.getElementsByTagName("item")].map(it => {
       let link = tag(it, "link"); try { const u = new URL(link); link = u.searchParams.get("url") || link; } catch {}
       const img = tag(it, "Image");
-      return { title: tag(it, "title"), url: link, desc: tag(it, "description").replace(/\s*\.\.\.\s*$/, "…"), date: new Date(tag(it, "pubDate")), source: tag(it, "Source").replace(/ on MSN$/, ""), image: img ? img.replace(/^http:/, "https:") + "&w=240&h=160&c=14" : "", via: "bing" };
+      return { title: tag(it, "title"), url: link, desc: tag(it, "description").replace(/\s*\.\.\.\s*$/, "…"), date: new Date(tag(it, "pubDate")), source: tag(it, "Source").replace(/ on MSN$/, "").replace(/[\s|·–-]+$/, ""), image: img ? img.replace(/^http:/, "https:") + "&w=240&h=160&c=14" : "", via: "bing" };
     });
   })().catch(() => []);
   const google = (async () => {
     const x = parseXML(await net(`https://news.google.com/rss/search?q=${encodeURIComponent(q + (f.time ? " when:" + { d: "1d", w: "7d", m: "30d" }[f.time] : ""))}&hl=es&gl=ES&ceid=ES:es`));
     return [...x.getElementsByTagName("item")].slice(0, 30).map(it => {
       const src = tag(it, "source"); let title = tag(it, "title"); if (src && title.endsWith(" - " + src)) title = title.slice(0, -(src.length + 3));
-      return { title, url: tag(it, "link"), desc: "", date: new Date(tag(it, "pubDate")), source: src, image: "", via: "google" };
+      const site = (it.getElementsByTagName("source")[0] || { getAttribute: () => "" }).getAttribute("url") || "";
+      return { title, url: tag(it, "link"), site, desc: "", date: new Date(tag(it, "pubDate")), source: src.replace(/[\s|·–-]+$/, ""), image: "", via: "google" };
     });
   })().catch(() => []);
   const [a, b] = await Promise.all([bing, google]);

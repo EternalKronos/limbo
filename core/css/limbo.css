@@ -408,3 +408,9 @@ mark.sum-hl{background:rgba(226,196,92,.16);color:inherit;border-bottom:1px soli
 .jp{display:flex;gap:10px;align-items:center;padding:5px 4px 5px 22px;border-radius:8px;font-size:13.5px}.jp:hover{background:var(--hover)}.jp b{font-weight:400;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--txt)}.jp span{font:11.5px var(--mono);color:var(--dim)}
 .jmore{font:11.5px var(--mono);color:var(--dim);padding:4px 0 4px 22px}
 .sug .calcrow .eq{width:17px;text-align:center;font:600 15px var(--mono);color:var(--acc)}.sug .calcrow .t b{font:500 15px var(--mono);color:var(--txt)}
+
+/* cobertura completa (noticias agrupadas) */
+.ncov{margin:-6px 0 14px}.nct{display:flex;gap:8px;align-items:center;width:100%;white-space:nowrap;background:none;border:0;padding:4px 2px;font:12.5px var(--sans);color:var(--mut);text-align:left}
+.nct svg{width:13px;height:13px;color:var(--dim)}.nct span{font:11.5px var(--mono);color:var(--dim);margin-left:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}.nct:hover{color:var(--txt)}
+.ncl{display:none;border-left:1px solid var(--line2);margin:6px 0 4px 8px;padding-left:14px}.ncov.on .ncl{display:block}
+.ncl a{display:grid;grid-template-columns:18px 1fr;column-gap:10px;padding:6px 0}.ncl a img,.ncl a .fav{grid-row:span 2;margin-top:2px}.ncl b{font-weight:500;font-size:14px;color:var(--txt)}.ncl a:hover b{text-decoration:underline}.ncl span{font:11.5px var(--mono);color:var(--dim)}
