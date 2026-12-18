@@ -139,6 +139,14 @@ body.split #splitline{display:block}
 .bt button,.pbtn{height:34px;padding:0 14px;border-radius:8px;border:1px solid var(--line2);background:var(--surface);color:var(--txt);cursor:pointer}
 .bt button:hover{border-color:var(--acc)}
 
+/* barra de marcadores (opcional) */
+#bmbar{display:none;height:28px;align-items:center;gap:1px;padding:0 8px;background:var(--surface);border-bottom:1px solid var(--line);overflow:hidden}
+body.bmbar #bmbar{display:flex}body.fs #bmbar{display:none!important}body.vtabs #bmbar{margin-left:232px}
+#bmbar a{display:flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:6px;color:var(--mut);font-size:12px;white-space:nowrap;cursor:pointer;max-width:170px;flex:none}
+#bmbar a span{overflow:hidden;text-overflow:ellipsis}#bmbar a:hover{background:var(--hover);color:var(--txt)}#bmbar img{width:14px;height:14px;border-radius:3px;flex:none}
+#bmbar .more{margin-left:auto}#bmbar .empty{color:var(--dim);font-size:12px;padding:0 6px}
+body.bmbar:not(.fs) #views,body.bmbar:not(.fs) #panel{top:114px}body.bmbar:not(.fs) #perm{top:114px}body.bmbar:not(.fs) #find{top:124px}body.bmbar:not(.fs) #crop .ch{top:124px}
+body.bmbar.vtabs:not(.fs) #views,body.bmbar.vtabs:not(.fs) #panel{top:74px}body.bmbar.vtabs:not(.fs) #perm{top:80px}body.bmbar.vtabs:not(.fs) #find{top:84px}
 /* panel lateral: notas y webs fijas */
 #panel{position:absolute;top:86px;right:0;bottom:0;width:var(--pw,380px);display:none;flex-direction:column;background:var(--raise);border-left:1px solid var(--line);z-index:5}
 body.panel #panel{display:flex}body.panel #views{right:var(--pw,380px)}body.vtabs #panel{top:46px}body.fs #panel{display:none}body.fs #views{right:0}
@@ -232,6 +240,7 @@ body.panel #find{right:calc(var(--pw,380px) + 16px)}
     <button class="ib" id="bMenu" title="Menú"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg></button>
     <div id="progress"></div>
   </div>
+  <div id="bmbar"></div>
 </div>
 <div id="views"><div id="splitline"></div></div>
 <div id="panel"><div class="ph"><div id="ptabs"></div><span class="sp"></span><button class="ib" id="padd" title="Fijar la web actual en el panel"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 5v14M5 12h14"/></svg></button><button class="ib" id="px" title="Cerrar el panel (Ctrl Mayús E)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -648,6 +657,28 @@ async function applyHide(t) {
   if (sels.length) { t.hideKeys = [await t.wv.insertCSS(sels.join(",") + "{display:none!important}").catch(() => null)].filter(Boolean); }
 }
 
+/* ---------- barra de marcadores ---------- */
+function paintBM() {
+  document.body.classList.toggle("bmbar", !!S.bmbar);
+  const bar = $("#bmbar"); if (!S.bmbar) { bar.innerHTML = ""; return; }
+  const list = (BM || []).slice(0, 60);
+  bar.innerHTML = list.length ? list.map((b, i) => `<a data-i="${i}" title="${esc((b.title || b.url) + "\n" + b.url)}"><img src="${esc(favURL(b.url))}" onerror="this.style.visibility='hidden'"><span>${esc((b.title || hostOf(b.url) || b.url).slice(0, 40))}</span></a>`).join("") + `<a class="more" title="Más marcadores" style="display:none">»</a>` : `<span class="empty">Guarda páginas con Ctrl D y aparecerán aquí</span>`;
+  requestAnimationFrame(() => {   // lo que no cabe va al botón »
+    const more = bar.querySelector(".more"); if (!more) return; const right = bar.getBoundingClientRect().right - 40; let hidden = 0;
+    bar.querySelectorAll("a[data-i]").forEach(a => { const out = a.getBoundingClientRect().right > right; a.style.display = out ? "none" : ""; if (out) hidden++; });
+    more.style.display = hidden ? "" : "none";
+  });
+}
+$("#bmbar").addEventListener("click", e => {
+  const a = e.target.closest("a"); if (!a) return;
+  if (a.classList.contains("more")) { const r = a.getBoundingClientRect(); popMenu([...$$("#bmbar a[data-i]")].filter(x => x.style.display === "none").map(x => { const b = BM[+x.dataset.i]; return [(b.title || b.url).slice(0, 60), "", () => go(b.url)]; }), r.right - 280, r.bottom + 4); return; }
+  const b = BM[+a.dataset.i]; if (!b) return; if (e.ctrlKey || e.metaKey) newTab(b.url, false); else go(b.url);
+});
+$("#bmbar").addEventListener("auxclick", e => { const a = e.target.closest("a[data-i]"); if (a && e.button === 1) newTab(BM[+a.dataset.i].url, false); });
+$("#bmbar").addEventListener("contextmenu", e => { const a = e.target.closest("a[data-i]"); if (!a) return; e.preventDefault(); const b = BM[+a.dataset.i];
+  popMenu([["Abrir en pestaña nueva", "", () => newTab(b.url, true)], ["Abrir en incógnito", "", () => newTab(b.url, true, { incog: true })], ["Copiar dirección", "", () => L.copy(b.url)], null, ["Quitar de marcadores", "", async () => { BM = BM.filter(x => x !== b); await L.set("bookmarks", BM); paintBM(); }]], e.clientX, e.clientY); });
+addEventListener("resize", () => { if (S.bmbar) paintBM(); });
+
 /* ---------- panel lateral: notas y webs fijas (WhatsApp, Claude, YouTube Music…) junto a lo que estés viendo ---------- */
 let P = { on: false, w: 380, cur: "notas", sites: [] }, notesT = 0, notesLoaded = false;
 const PWV = {};
@@ -1027,7 +1058,7 @@ $("#fClose").onclick = closeFind;
 /* ---------- paleta de comandos (Ctrl K) ---------- */
 const CMDS = [
   ["Nueva pestaña", "new-tab", "Ctrl T"], ["Nueva pestaña de incógnito", "incognito", "Ctrl Mayús N"], ["Reabrir pestaña cerrada", "reopen", "Ctrl Mayús T"], ["Cerrar pestaña", "close-tab", "Ctrl W"],
-  ["Historial", "history", "Ctrl H"], ["Marcadores", "bookmarks", ""], ["Subrayados", "marks", ""], ["Oscurecer / aclarar esta web", "dark-site", ""], ["Resumir esta página", "summary", ""], ["Leer más tarde (guardar sin conexión)", "later", ""], ["Guardar pestañas como colección", "save-collection", ""], ["Cerrar pestañas duplicadas", "close-dupes", ""], ["Pestañas en vertical / arriba", "vtabs", ""], ["Avisarme si cambia esta página", "watch", ""], ["Páginas vigiladas", "watches", ""], ["Tiempo en cada web", "usage", ""], ["Abrir esta página en el móvil (código QR)", "qr", ""], ["Oscurecer todas las webs claras (activar/desactivar)", "auto-dark", ""], ["Recortar una captura", "capture-area", "Ctrl Mayús S"], ["Copiar el texto de una zona (de una imagen, un PDF escaneado, un vídeo…)", "capture-text", "Ctrl Mayús X"], ["Captura de la página entera", "capture-full", ""], ["Quitar subrayados de esta página", "unmark-page", ""], ["Siguiente coincidencia de mi búsqueda", "hl-next", ""], ["Guardar en marcadores", "bookmark", "Ctrl D"], ["Descargas", "downloads", "Ctrl J"], ["Ajustes", "settings", "Ctrl ,"],
+  ["Historial", "history", "Ctrl H"], ["Marcadores", "bookmarks", ""], ["Subrayados", "marks", ""], ["Oscurecer / aclarar esta web", "dark-site", ""], ["Resumir esta página", "summary", ""], ["Leer más tarde (guardar sin conexión)", "later", ""], ["Guardar pestañas como colección", "save-collection", ""], ["Cerrar pestañas duplicadas", "close-dupes", ""], ["Pestañas en vertical / arriba", "vtabs", ""], ["Avisarme si cambia esta página", "watch", ""], ["Páginas vigiladas", "watches", ""], ["Tiempo en cada web", "usage", ""], ["Abrir esta página en el móvil (código QR)", "qr", ""], ["Oscurecer todas las webs claras (activar/desactivar)", "auto-dark", ""], ["Recortar una captura", "capture-area", "Ctrl Mayús S"], ["Copiar el texto de una zona (de una imagen, un PDF escaneado, un vídeo…)", "capture-text", "Ctrl Mayús X"], ["Captura de la página entera", "capture-full", ""], ["Quitar subrayados de esta página", "unmark-page", ""], ["Siguiente coincidencia de mi búsqueda", "hl-next", ""], ["Guardar en marcadores", "bookmark", "Ctrl D"], ["Barra de marcadores: mostrar / ocultar", "bmbar", "Ctrl Mayús B"], ["Descargas", "downloads", "Ctrl J"], ["Ajustes", "settings", "Ctrl ,"],
   ["Modo lectura", "reader", "F9"], ["Leer la página en voz alta", "read-aloud", ""], ["Traducir página al español", "translate", ""], ["Captura de lo visible", "capture", ""], ["Imprimir", "print", "Ctrl P"], ["Guardar página como PDF", "pdf", ""], ["Guardar página (un solo archivo para verla sin internet)", "save-page", ""], ["Vista dividida", "split", ""], ["Pantalla completa", "fullscreen", "F11"],
   ["Buscar en la página", "find", "Ctrl F"], ["Silenciar / activar sonido de la pestaña", "mute", ""], ["Fijar / desfijar pestaña", "pin", ""], ["Duplicar pestaña", "duplicate", ""],
   ["Ver copia archivada (archive.org)", "archive", ""], ["Copiar cita de la página (APA)", "cite", ""], ["Modo foco: 25 minutos", "focus-25", ""], ["Modo foco: 50 minutos", "focus-50", ""], ["Terminar el modo foco", "focus-stop", ""], ["Copiar dirección de la página", "copy-url", ""], ["Ver código fuente", "source", ""], ["Herramientas de desarrollo", "devtools", "F12"],
@@ -1268,6 +1299,7 @@ async function runCmd(c, arg) {
     }
     case "capture-text": run("capture-area", "text"); break;
     case "following": go("limbo://siguiendo"); break;
+    case "bmbar": await L.set("settings", { bmbar: !S.bmbar }); S = await L.get("settings"); paintBM(); break;
     case "save-page": { if (!web) { toast("Solo se pueden guardar páginas web"); break; } const f = await L.savePage(t.wcid).catch(() => null); if (f) toast("Página guardada", "Ver", () => run("downloads")); break; }
     case "open-file": { const urls = await L.pickFile().catch(() => []); let after = active; urls.forEach((u, i) => { after = newTab(u, i === urls.length - 1, { after }); }); break; }
     case "yt-thumb": { const id = ((t.url || "").match(/youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/)([\w-]{11})/) || [])[1]; if (!id) { toast("Abre primero un vídeo de YouTube"); break; } L.thumb(t.wcid, id); break; }
@@ -1392,7 +1424,7 @@ L.on("search-tab", q => newTab(HOME + "#" + new URLSearchParams({ q }).toString(
 L.on("win-fullscreen", on => { if (!on) document.body.classList.remove("fs"); });
 L.on("data-cleared", () => toast("Datos borrados. Se han cerrado todas las sesiones."));
 L.on("blocked", (wcid, n) => { const t = tabs.find(x => x.wcid === wcid); if (!t) return; t.blocked = n; if (t === active) syncNav(); });
-L.on("limbo:changed", async k => { if (k === "settings") { S = await L.get("settings"); document.body.classList.toggle("vtabs", !!S.vtabs); } if (k === "bookmarks") BM = await L.get("bookmarks"); if (k === "marks") { MARKS = (await L.get("marks")) || []; tabs.forEach(x => x.wv && paintMarks(x)); } if (k === "focus") paintFocus(); syncNav(); });
+L.on("limbo:changed", async k => { if (k === "settings") { S = await L.get("settings"); document.body.classList.toggle("vtabs", !!S.vtabs); paintBM(); } if (k === "bookmarks") { BM = await L.get("bookmarks"); paintBM(); } if (k === "marks") { MARKS = (await L.get("marks")) || []; tabs.forEach(x => x.wv && paintMarks(x)); } if (k === "focus") paintFocus(); syncNav(); });
 let dls = {};
 L.on("download", d => {
   if (d.state === "start") { toast("Descargando " + d.name + "…"); $("#dlb").classList.add("on"); }
@@ -1435,6 +1467,7 @@ L.info().then(paintUpdate).catch(() => {});
   try { S = await L.get("settings"); BM = await L.get("bookmarks"); MARKS = (await L.get("marks")) || []; READ = (await L.get("reading")) || {}; } catch {}
   document.body.classList.toggle("vtabs", !!S.vtabs);
   try { P = { ...P, ...((await L.get("panel")) || {}) }; } catch {}
+  paintBM();
   paintPanel();
   paintFocus();
   let sess = [];

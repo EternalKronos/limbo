@@ -45,6 +45,7 @@ const DEFAULTS = {
     ytAds: true,              // saltar los anuncios de YouTube
     usage: true,              // contar el tiempo que pasas en cada web (solo en este ordenador)
     vtabs: false,             // pestañas en una columna a la izquierda
+    bmbar: false,             // barra de marcadores bajo la de direcciones
     sponsorBlock: true,       // saltar patrocinios dentro de los vídeos (SponsorBlock)
     darkSites: [],            // webs que el usuario ha pedido oscurecer
     customBangs: "",          // atajos propios: una línea por atajo, «!clave dirección-con-%s»
@@ -515,6 +516,7 @@ function shortcut(input) {
   if (c && !input.shift && k === "n") return "new-tab";   // Limbo usa una sola ventana: Ctrl N abre pestaña
   if (c && k === "w") return "close-tab";
   if (c && input.shift && k === "e") return "panel";
+  if (c && input.shift && k === "b") return "bmbar";
   if (c && (k === "l" || k === "e")) return "focus-address";
   if (c && k === "k") return "palette";
   if (c && k === "r" || k === "f5") return "reload";
