@@ -189,7 +189,21 @@ function plot(el, exprs) {
   const COL = ["#e6e4df", "#c9bfa6", "#7d8fa3", "#8aa384", "#b98a7e"];
   const cv = $("canvas", el), dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
   cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext("2d"); g.scale(dpr, dpr);
-  let cx = 0, cy = 0, sc = W / 20, mx = null;
+  let cx = 0, cy = 0, sc = W / 20, mx = null, my = null;
+  // puntos clave: cortes con los ejes, máximos y mínimos, y cortes entre curvas
+  const KP = [], ev = (o, x) => { try { const y = o.f({ x }); return Number.isFinite(y) ? y : NaN; } catch { return NaN; } };
+  const addKP = (x, y, t, k) => { if (!Number.isFinite(x) || !Number.isFinite(y) || Math.abs(y) > 1e6) return; x = Math.abs(x) < 1e-9 ? 0 : x; y = Math.abs(y) < 1e-9 ? 0 : y; if (!KP.some(p => Math.abs(p.x - x) < 1e-6 && Math.abs(p.y - y) < 1e-6)) KP.push({ x, y, t, k }); };
+  const roots = (h, lo, hi, step) => { const out = []; let px = lo, pv = h(px); for (let x = lo + step; x <= hi; x += step) { const v = h(x); if (Number.isFinite(v) && Number.isFinite(pv) && (v === 0 || pv * v < 0)) { let a = px, b = x; for (let i = 0; i < 60; i++) { const m = (a + b) / 2, hm = h(m); if (!Number.isFinite(hm)) break; if (h(a) * hm <= 0) b = m; else a = m; } const r = (a + b) / 2; if (Math.abs(h(r)) < 1e-6) out.push(r); } px = x; pv = v; } return out; };
+  fns.forEach((o, k) => {
+    const f = x => ev(o, x);
+    addKP(0, f(0), "corte con el eje y", k);
+    roots(f, -60, 60, 0.01).forEach(r => addKP(r, 0, "corte con el eje x", k));
+    const s = x => (f(x + 1e-5) - f(x - 1e-5)) / 2e-5;
+    let px = -60, ps = s(px);
+    for (let x = -60 + 0.01; x <= 60; x += 0.01) { const v = s(x); if (Number.isFinite(v) && Number.isFinite(ps) && ps * v < 0 && Math.abs(ps - v) < 50) { let a = px, b = x; for (let i = 0; i < 60; i++) { const m = (a + b) / 2; if (s(a) * s(m) <= 0) b = m; else a = m; } const r = (a + b) / 2; addKP(r, f(r), ps < 0 ? "mínimo" : "máximo", k); } px = x; ps = v; }
+  });
+  for (let i = 0; i < fns.length; i++) for (let j = i + 1; j < fns.length; j++) roots(x => ev(fns[i], x) - ev(fns[j], x), -60, 60, 0.01).forEach(r => addKP(r, ev(fns[i], r), "corte entre curvas", i));
+  const r4 = v => fmt(Math.round(v * 1e4) / 1e4, 8);
   const draw = () => {
     g.clearRect(0, 0, W, H);
     const X = x => W / 2 + (x - cx) * sc, Y = y => H / 2 - (y - cy) * sc;
@@ -204,6 +218,10 @@ function plot(el, exprs) {
         const py = Y(y); pen ? g.lineTo(px, py) : g.moveTo(px, py); pen = true; last = py; }
       g.stroke();
     });
+    let near = null;
+    for (const p of KP) { const qx = X(p.x), qy = Y(p.y); if (qx < -5 || qx > W + 5 || qy < -5 || qy > H + 5) continue; const hot = mx !== null && Math.hypot(qx - mx, qy - my) < 9; if (hot && !near) near = p;
+      g.fillStyle = "#0b0b0d"; g.strokeStyle = hot ? "#e6e4df" : "#8a8a92"; g.lineWidth = 1.5; g.beginPath(); g.arc(qx, qy, hot ? 5 : 3.5, 0, 7); g.fill(); g.stroke(); }
+    if (near) { $(".pcoord", el).textContent = `${near.t}: (${r4(near.x)}, ${r4(near.y)})`; return; }
     if (mx !== null) { const x = cx + (mx - W / 2) / sc; g.strokeStyle = "#2e2e35"; g.beginPath(); g.moveTo(mx, 0); g.lineTo(mx, H); g.stroke();
       const vals = fns.map((o, k) => { let y; try { y = o.f({ x }); } catch {} if (isFinite(y)) { g.fillStyle = COL[k % COL.length]; g.beginPath(); g.arc(mx, Y(y), 3.5, 0, 7); g.fill(); } return isFinite(y) ? fmt(y, 6) : "—"; });
       $(".pcoord", el).textContent = `x = ${fmt(x, 6)}   ` + vals.map((v, k) => (fns.length > 1 ? `y${k + 1}` : "y") + " = " + v).join("   "); }
@@ -211,7 +229,7 @@ function plot(el, exprs) {
   let drag = null;
   cv.onmousedown = e => drag = { x: e.clientX, y: e.clientY, cx, cy };
   window.addEventListener("mouseup", () => drag = null);
-  cv.onmousemove = e => { const r = cv.getBoundingClientRect(); mx = e.clientX - r.left; if (drag) { cx = drag.cx - (e.clientX - drag.x) / sc; cy = drag.cy + (e.clientY - drag.y) / sc; } draw(); };
+  cv.onmousemove = e => { const r = cv.getBoundingClientRect(); mx = e.clientX - r.left; my = e.clientY - r.top; if (drag) { cx = drag.cx - (e.clientX - drag.x) / sc; cy = drag.cy + (e.clientY - drag.y) / sc; } draw(); };
   cv.onmouseleave = () => { mx = null; $(".pcoord", el).textContent = "arrastra para moverte · rueda para hacer zoom"; draw(); };
   cv.onwheel = e => { e.preventDefault(); const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top; const wx = cx + (px - W / 2) / sc, wy = cy - (py - H / 2) / sc; sc *= e.deltaY < 0 ? 1.15 : 1 / 1.15; sc = Math.min(Math.max(sc, 0.5), 5000); cx = wx - (px - W / 2) / sc; cy = wy + (py - H / 2) / sc; draw(); };
   $(".preset", el).onclick = () => { cx = 0; cy = 0; sc = W / 20; draw(); };
