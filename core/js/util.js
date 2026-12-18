@@ -14,6 +14,7 @@ function crumbs(u) {
   } catch { return u; }
 }
 function siteName(u) {
+  if (/^[\d.]+$|^\[|^localhost$/.test(host(u))) return host(u);
   const h = host(u).split("."); let k = h.length - 2;
   if (k > 0 && /^(com|co|org|net|gob|gov|edu|ac|nic)$/.test(h[k])) k--;
   const b = h[Math.max(0, k)] || "";

@@ -125,6 +125,10 @@ async function renderStart() {
   const list = [...top, ...defaults].slice(0, 8);
   $("#tiles").innerHTML = list.map(([h, c]) => `<a class="tile" href="${esc(c.url)}"><button class="rm" data-h="${esc(h)}" title="Quitar">×</button><span class="ic">${favIMG(c.url, "x").replace('class="x"', 'style="display:contents"')}</span><span>${esc(siteName(c.url) || h)}</span></a>`).join("");
   $$(".tile .rm").forEach(b => b.onclick = async e => { e.preventDefault(); e.stopPropagation(); const st = await API.get("settings"); await API.set("settings", { hiddenTiles: [...(st.hiddenTiles || []), b.dataset.h] }); renderStart(); });
+  // lo que dejaste a medias
+  if (s.resume === false) return;
+  const rd = Object.entries((await API.get("reading")) || {}).filter(([, r]) => Date.now() - r.t < 21 * 864e5).sort((a, b) => b[1].t - a[1].t).slice(0, 3);
+  if (rd.length) $("#start").insertAdjacentHTML("beforeend", `<div class="resume"><div class="rh">seguir leyendo</div>${rd.map(([u, r]) => `<a class="ri" href="${esc(u)}">${favIMG(u)}<div><b>${esc(r.title || u)}</b><span>${esc(host(u))} · ${esc(fmtDate(new Date(r.t)))}</span></div><i style="--p:${Math.min(95, Math.round(100 * r.y / r.h))}%"></i></a>`).join("")}</div>`);
 }
 
 let WX_CACHE = null;
@@ -798,6 +802,7 @@ async function pageSettings() {
       ${sw("adblock", "Bloquear anuncios y rastreadores", "Usa una lista pública de más de 3.000 dominios de publicidad y rastreo.")}
       ${sw("darkWeb", "Webs en modo oscuro", "Pide a las webs que tengan modo oscuro que lo usen (YouTube, GitHub, Wikipedia…).")}
       ${sw("history", "Guardar historial", "Webs visitadas y búsquedas, solo en este ordenador. Las pestañas de incógnito nunca guardan nada.")}
+      ${sw("resume", "Seguir leyendo donde lo dejaste", "Recuerda por dónde ibas en los artículos largos y te ofrece volver a ese punto. También aparecen en la página de inicio.")}
       ${sw("highlightQ", "Resaltar lo que buscaste", "Al abrir un resultado, marca tus palabras en la página. El botón del lápiz en la barra salta de una a otra.")}
       ${sw("memory", "Memoria de páginas", "Guarda el texto de las webs que visitas (solo en este ordenador) para encontrarlas después buscando lo que decían.")}
       ${sw("restore", "Reabrir las pestañas al arrancar", "Limbo vuelve a abrir lo que tenías abierto.")}

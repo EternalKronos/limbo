@@ -37,9 +37,10 @@ const DEFAULTS = {
     startInfo: true,          // fecha, hora y tiempo en la página de inicio
     memory: true,             // recordar el texto de las páginas visitadas (solo en este ordenador)
     highlightQ: true,         // resaltar lo buscado al abrir un resultado
+    resume: true,             // recordar por dónde ibas leyendo
     focusSites: ["youtube.com", "tiktok.com", "instagram.com", "x.com", "twitter.com", "reddit.com", "twitch.tv", "netflix.com", "facebook.com", "9gag.com"],
   },
-  history: [], bookmarks: [], blocked: [], raised: [], session: [], searches: [], focus: { until: 0 }, marks: [],
+  history: [], bookmarks: [], blocked: [], raised: [], session: [], searches: [], focus: { until: 0 }, marks: [], reading: {},
 };
 let DB;
 try { DB = JSON.parse(fs.readFileSync(DATA_FILE, "utf8")); } catch { DB = {}; }

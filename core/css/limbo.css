@@ -372,3 +372,9 @@ kbd{font:11px var(--mono);color:var(--dim);border:1px solid var(--line2);border-
 .maplibregl-ctrl-attrib{background:rgba(11,11,13,.78)!important;color:var(--dim)!important}.maplibregl-ctrl-attrib a{color:var(--mut)!important}.maplibregl-ctrl-attrib-button{filter:invert(.85)}
 @media (max-width:900px){.maps{grid-template-columns:1fr;height:auto}.pmap{height:320px;order:-1}.plist{overflow:visible}}
 .lmap .maplibregl-ctrl-attrib{font-size:10px}
+
+/* seguir leyendo (inicio) */
+.resume{width:min(560px,92vw);margin:26px auto 0}.resume .rh{font:11.5px var(--mono);color:var(--dim);margin:0 0 8px 4px}
+.ri{display:flex;gap:12px;align-items:center;padding:9px 10px;border-radius:10px;position:relative}.ri:hover{background:var(--surface)}
+.ri div{min-width:0;flex:1}.ri b{display:block;font-weight:500;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--txt)}.ri span{font:11.5px var(--mono);color:var(--dim)}
+.ri i{flex:none;width:54px;height:3px;border-radius:2px;background:var(--line2);position:relative;overflow:hidden}.ri i::after{content:"";position:absolute;inset:0;width:var(--p);background:var(--acc)}

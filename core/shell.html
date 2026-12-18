@@ -219,6 +219,7 @@ function shown(t) {
   return u;
 }
 let toastT;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 function toast(msg, action, fn) { const el = $("#toast"); el.innerHTML = `<span>${esc(msg)}</span>${action ? `<button>${esc(action)}</button>` : ""}`; if (action) el.querySelector("button").onclick = () => { el.classList.remove("on"); fn(); }; el.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("on"), action ? 6000 : 3200); }
 
 /* ---------- pestañas ---------- */
@@ -260,7 +261,7 @@ function mount(t) {
   wv.addEventListener("did-start-loading", () => { t.loading = true; t.failed = ""; paintTab(t); if (t === active) { syncNav(); bar(25); } });
   wv.addEventListener("did-stop-loading", () => {
     t.loading = false; paintTab(t); if (t === active) { syncNav(); bar(100); }
-    if (/^https?:/.test(t.url)) { const u = t.url; setTimeout(() => t.url === u && paintMarks(t), 250); setTimeout(() => t.url === u && paintMarks(t), 2500); }
+    if (/^https?:/.test(t.url)) { const u = t.url; setTimeout(() => t.url === u && paintMarks(t), 250); setTimeout(() => t.url === u && paintMarks(t), 2500); offerResume(t); }
     if (!t.incog && S.memory !== false && /^https?:/.test(t.url) && !/(^|\.)(google|bing|yahoo|duckduckgo)\.[a-z.]+\/(search|html|\?)/.test(t.url.replace(/^https?:\/\//, ""))) {
       const u = t.url; clearTimeout(t.memT);
       t.memT = setTimeout(() => { if (!t.wv || t.url !== u) return; t.wv.executeJavaScript(`(document.body&&document.body.innerText||"").slice(0,20000)`).then(txt => L.remember(u, t.title, txt)).catch(() => {}); }, 2500);
@@ -419,6 +420,33 @@ async function hlNext(t, dir = 1) {
 }
 $("#hlb").onclick = e => { e.preventDefault(); hlNext(active, e.shiftKey ? -1 : 1); };
 $("#hlb").oncontextmenu = e => { e.preventDefault(); const t = active; t.hlQ = null; t.hlq = 0; t.hli = 0; t.wv && t.wv.executeJavaScript(`CSS.highlights&&(CSS.highlights.delete("limbo-q"),CSS.highlights.delete("limbo-cur"))`).catch(() => {}); syncNav(); };
+
+/* ---------- seguir leyendo donde lo dejaste ---------- */
+let READ = {};
+async function saveReading(t) {
+  if (!t || !t.wv || !t.ready || t.incog || S.resume === false || !/^https?:/.test(t.url) || isHome(t.url) || t.loading) return;
+  const u = normU(t.url);
+  try {
+    const [y, h, vh, title] = await t.wv.executeJavaScript(`[Math.round(scrollY), document.documentElement.scrollHeight, innerHeight, document.title]`);
+    if (t.url === undefined || normU(t.url) !== u || h < vh * 3) return;   // páginas cortas: nada que recordar
+    const prev = READ[u], pct = (y + vh) / h;
+    if (!prev && y < 600) return;
+    if (prev && Math.abs(prev.y - y) < 60) return;
+    if (pct > 0.93 || y < 600) delete READ[u]; else READ[u] = { y, h, t: Date.now(), title: title || t.title };
+    const keys = Object.keys(READ); if (keys.length > 400) keys.sort((a, b) => READ[a].t - READ[b].t).slice(0, keys.length - 400).forEach(k => delete READ[k]);
+    L.set("reading", READ);
+  } catch {}
+}
+setInterval(() => saveReading(active), 10000);
+async function offerResume(t) {
+  const u = normU(t.url), r = READ[u];
+  if (!r || t.incog || S.resume === false || t.resumeFor === t.url || /#/.test(t.url)) return;
+  t.resumeFor = t.url;
+  await sleep(1200);
+  if (t !== active || normU(t.url) !== u) return;
+  const y = await t.wv.executeJavaScript("scrollY").catch(() => 999); if (y > 300) return;
+  toast(`Ibas por el ${Math.min(95, Math.round(100 * r.y / r.h))} % de esta página`, "Seguir leyendo", () => t.wv.executeJavaScript(`scrollTo({ top: ${r.y} * document.documentElement.scrollHeight / ${r.h}, behavior: "smooth" })`).catch(() => {}));
+}
 
 /* lo que suena en cualquier pestaña: pausar o ir a ella */
 function paintMedia() { const m = $("#media"); if (!m) return; const on = tabs.some(x => x.audible && x.wv); m.style.display = on ? "" : "none"; m.classList.toggle("on", on); }
@@ -759,7 +787,7 @@ L.info().then(paintUpdate).catch(() => {});
 
 /* ---------- arranque: reabrir la sesión anterior ---------- */
 (async () => {
-  try { S = await L.get("settings"); BM = await L.get("bookmarks"); MARKS = (await L.get("marks")) || []; } catch {}
+  try { S = await L.get("settings"); BM = await L.get("bookmarks"); MARKS = (await L.get("marks")) || []; READ = (await L.get("reading")) || {}; } catch {}
   paintFocus();
   let sess = [];
   try { if (S.restore !== false) sess = (await L.get("session")) || []; } catch {}
