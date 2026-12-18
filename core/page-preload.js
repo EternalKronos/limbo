@@ -127,3 +127,34 @@ if (/^https?:$/.test(location.protocol)) {
     addEventListener("keydown", e => { if (e.key === "Escape") close(); }, true);
   }
 }
+
+// YouTube: saltar anuncios y patrocinios (SponsorBlock)
+if (/(^|\.)youtube\.com$/.test(location.hostname)) {
+  let pref = {}; try { pref = ipcRenderer.sendSync("limbo:yt-pref"); } catch {}
+  if (pref.ads || pref.sb) {
+    let segs = [], vid = "", adWas = false, prevMuted = false, prevRate = 1, host = null;
+    const NAMES = { sponsor: "Patrocinio saltado", selfpromo: "Autopromoción saltada", interaction: "Petición de suscripción saltada" };
+    const note = msg => {
+      if (!host) { host = document.createElement("limbo-note"); const r = host.attachShadow({ mode: "closed" }); r.innerHTML = `<style>.n{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);z-index:2147483647;background:#121215ee;color:#e6e4df;border:1px solid #2e2e35;border-radius:20px;padding:7px 14px;font:13px "Segoe UI",system-ui,sans-serif;opacity:0;transition:opacity .2s;pointer-events:none}.n.on{opacity:1}</style><div class="n"></div>`; host._n = r.querySelector(".n"); document.documentElement.appendChild(host); }
+      host._n.textContent = msg; host._n.classList.add("on"); clearTimeout(host._t); host._t = setTimeout(() => host._n.classList.remove("on"), 2200);
+    };
+    const videoId = () => new URLSearchParams(location.search).get("v") || (location.pathname.match(/^\/(?:shorts|live)\/([\w-]{11})/) || [])[1] || "";
+    setInterval(async () => {
+      const v = document.querySelector("video.html5-main-video, video");
+      if (pref.ads) {
+        const p = document.querySelector("#movie_player, .html5-video-player"), ad = !!(p && p.classList.contains("ad-showing"));
+        if (ad && v) {
+          if (!adWas) { prevMuted = v.muted; prevRate = v.playbackRate || 1; adWas = true; }
+          v.muted = true; try { if (v.playbackRate < 16) v.playbackRate = 16; } catch {}
+          const sk = document.querySelector(".ytp-skip-ad-button, .ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button-container button"); if (sk) sk.click();
+        } else if (adWas && v) { adWas = false; v.muted = prevMuted; try { v.playbackRate = prevRate; } catch {} }
+        document.querySelectorAll(".ytp-ad-overlay-close-button").forEach(b => b.click());
+      }
+      if (pref.sb) {
+        const id = videoId();
+        if (id !== vid) { vid = id; segs = []; if (id) { const got = await ipcRenderer.invoke("limbo:sponsorblock", id).catch(() => []); if (vid === id) segs = got; } }
+        if (v && segs.length && !adWas && !v.paused) { const t = v.currentTime; for (const s of segs) if (t >= s.a && t < s.b - 0.5 && Date.now() - (s.at || 0) > 4000) { s.at = Date.now(); v.currentTime = s.b; note(NAMES[s.c] || "Segmento saltado"); } }
+      }
+    }, 350);
+  }
+}

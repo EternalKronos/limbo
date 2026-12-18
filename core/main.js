@@ -42,6 +42,8 @@ const DEFAULTS = {
     autoPip: false,           // al cambiar de pestaña, el vídeo que suena sigue en una ventanita
     lookup: true,             // diccionario al hacer doble clic en webs en inglés
     askDownload: false,       // preguntar dónde guardar cada descarga
+    ytAds: true,              // saltar los anuncios de YouTube
+    sponsorBlock: true,       // saltar patrocinios dentro de los vídeos (SponsorBlock)
     darkSites: [],            // webs que el usuario ha pedido oscurecer
     customBangs: "",          // atajos propios: una línea por atajo, «!clave dirección-con-%s»
     hideRules: {},            // elementos ocultados por el usuario: { "web.com": ["selector", …] }
@@ -334,6 +336,18 @@ function applySettings() {
 // las webs solo pueden preguntar si hay que rechazar avisos de cookies (nada más)
 ipcMain.on("limbo:cookie-pref", e => { e.returnValue = !!DB.settings.cookieReject; });
 ipcMain.on("limbo:lookup-pref", e => { e.returnValue = DB.settings.lookup !== false; });
+ipcMain.on("limbo:yt-pref", e => { e.returnValue = { ads: DB.settings.ytAds !== false, sb: DB.settings.sponsorBlock !== false }; });
+// SponsorBlock: se pide por un prefijo del hash del vídeo (el servidor no sabe qué vídeo exacto estás viendo)
+ipcMain.handle("limbo:sponsorblock", async (e, id) => {
+  if (e.sender.getType() !== "webview" || DB.settings.sponsorBlock === false || !/^[\w-]{11}$/.test(String(id))) return [];
+  const prefix = require("crypto").createHash("sha256").update(id).digest("hex").slice(0, 4);
+  try {
+    const r = await rawFetch(`https://sponsor.ajay.app/api/skipSegments/${prefix}?categories=${encodeURIComponent(JSON.stringify(["sponsor", "selfpromo", "interaction"]))}`, { timeout: 8000 });
+    if (r.status !== 200) return [];
+    const v = JSON.parse(r.text).find(x => x.videoID === id);
+    return v ? v.segments.filter(s => s.actionType === "skip").map(s => ({ c: s.category, a: s.segment[0], b: s.segment[1] })) : [];
+  } catch { return []; }
+});
 // Diccionario de inglés para las webs (doble clic): solo consulta estas dos fuentes con la palabra, nada más
 ipcMain.handle("limbo:lookup", async (e, word) => {
   if (e.sender.getType() !== "webview" || DB.settings.lookup === false) return null;
