@@ -941,21 +941,27 @@ async function pageSettings() {
       <div class="opt"><div class="l"><b>Ciudad para el tiempo</b><span>Se usa cuando buscas «tiempo» sin decir dónde.</span></div><input type="text" data-k="city" value="${esc(s.city)}"></div>
     </div>
     <div class="sec"><h2>Navegación</h2>
-      ${sw("adblock", "Bloquear anuncios y rastreadores", "Usa una lista pública de más de 3.000 dominios de publicidad y rastreo.")}
-      ${sw("darkWeb", "Webs en modo oscuro", "Pide a las webs que tengan modo oscuro que lo usen (YouTube, GitHub, Wikipedia…).")}
-      ${sw("history", "Guardar historial", "Webs visitadas y búsquedas, solo en este ordenador. Las pestañas de incógnito nunca guardan nada.")}
-      <div class="opt" id="pwbox"><div class="l"><b>Contraseñas guardadas</b><span>Cifradas con tu usuario de Windows y guardadas solo en este ordenador. Se rellenan cuando pulsas la llave de la barra de direcciones.</span></div></div>
-      <div class="opt" id="hidebox"><div class="l"><b>Elementos ocultados</b><span>Clic derecho en una web → «Ocultar este elemento» para quitar banners, avisos fijos o lo que estorbe. Se recuerda por web.</span></div></div>
-      <div class="opt" id="permsbox"><div class="l"><b>Permisos de las webs</b><span>Cámara, micrófono, ubicación y notificaciones: Limbo pregunta la primera vez y recuerda tu respuesta.</span></div></div>
-      ${sw("autoPip", "Vídeo flotante al cambiar de pestaña", "Si estás viendo un vídeo y te vas a otra pestaña, sigue en una ventanita encima de todo. Al volver, regresa a su sitio.")}
-      ${sw("autoDark", "Oscurecer las webs claras", "Invierte los colores de las páginas con fondo blanco para que todo sea oscuro (las fotos se quedan como están). Cada web se puede cambiar con clic derecho → «Oscurecer / aclarar esta web».")}
-      ${sw("resume", "Seguir leyendo donde lo dejaste", "Recuerda por dónde ibas en los artículos largos y te ofrece volver a ese punto. También aparecen en la página de inicio.")}
-      ${sw("highlightQ", "Resaltar lo que buscaste", "Al abrir un resultado, marca tus palabras en la página. El botón del lápiz en la barra salta de una a otra.")}
-      ${sw("memory", "Memoria de páginas", "Guarda el texto de las webs que visitas (solo en este ordenador) para encontrarlas después buscando lo que decían.")}
       ${sw("restore", "Reabrir las pestañas al arrancar", "Limbo vuelve a abrir lo que tenías abierto.")}
+      ${sw("history", "Guardar historial", "Webs visitadas y búsquedas, solo en este ordenador. Las pestañas de incógnito nunca guardan nada.")}
       ${sw("spell", "Corrector ortográfico", "Subraya las faltas al escribir (español e inglés); clic derecho para ver sugerencias.")}
+      ${sw("autoPip", "Vídeo flotante al cambiar de pestaña", "Si estás viendo un vídeo y te vas a otra pestaña, sigue en una ventanita encima de todo. Al volver, regresa a su sitio.")}
+    </div>
+    <div class="sec"><h2>Aspecto de las webs</h2>
+      ${sw("darkWeb", "Webs en modo oscuro", "Pide a las webs que tengan modo oscuro que lo usen (YouTube, GitHub, Wikipedia…).")}
+      ${sw("autoDark", "Oscurecer las webs claras", "Invierte los colores de las páginas con fondo blanco para que todo sea oscuro (las fotos se quedan como están). Cada web se puede cambiar con clic derecho → «Oscurecer / aclarar esta web».")}
+      <div class="opt" id="hidebox"><div class="l"><b>Elementos ocultados</b><span>Clic derecho en una web → «Ocultar este elemento» para quitar banners, avisos fijos o lo que estorbe. Se recuerda por web.</span></div></div>
+    </div>
+    <div class="sec"><h2>Leer y estudiar</h2>
+      ${sw("highlightQ", "Resaltar lo que buscaste", "Al abrir un resultado, marca tus palabras en la página. El botón del lápiz en la barra salta de una a otra.")}
+      ${sw("resume", "Seguir leyendo donde lo dejaste", "Recuerda por dónde ibas en los artículos largos y te ofrece volver a ese punto. También aparecen en la página de inicio.")}
+      ${sw("memory", "Memoria de páginas", "Guarda el texto de las webs que visitas (solo en este ordenador) para encontrarlas después buscando lo que decían.")}
+    </div>
+    <div class="sec"><h2>Contraseñas y permisos</h2>
+      <div class="opt" id="pwbox"><div class="l"><b>Contraseñas guardadas</b><span>Cifradas con tu usuario de Windows y guardadas solo en este ordenador. Se rellenan cuando pulsas la llave de la barra de direcciones.</span></div></div>
+      <div class="opt" id="permsbox"><div class="l"><b>Permisos de las webs</b><span>Cámara, micrófono, ubicación y notificaciones: Limbo pregunta la primera vez y recuerda tu respuesta.</span></div></div>
     </div>
     <div class="sec"><h2>Privacidad</h2>
+      ${sw("adblock", "Bloquear anuncios y rastreadores", "Usa una lista pública de más de 3.000 dominios de publicidad y rastreo.")}
       ${sw("cleanLinks", "Limpiar enlaces de rastreo", "Quita de las direcciones los parámetros que sirven para seguirte (utm, fbclid, gclid…).")}
       ${sw("cookieReject", "Rechazar avisos de cookies", "Cuando una web pregunta por cookies, Limbo pulsa «Rechazar» por ti si puede.")}
       ${sw("gpc", "Pedir que no vendan tus datos", "Envía la señal Global Privacy Control a todas las webs.")}
