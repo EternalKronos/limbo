@@ -17,9 +17,11 @@ function terms(q) {
 }
 // ¿Los resultados tienen que ver con lo buscado? (Bing a veces devuelve cosas sin relación a programas automáticos)
 function relevant(list, q) {
-  const t = terms(q); if (!t.length || list.length < 4) return list.length > 0;
-  const hit = list.filter(r => { const s = norm(r.title + " " + r.snip + " " + r.url); return t.some(w => s.includes(w)); }).length;
-  return hit / list.length >= 0.34;
+  const t = [...new Set(terms(q))]; if (!t.length || list.length < 4) return list.length > 0;
+  const res = t.map(w => new RegExp("\\b" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\w{0,3}\\b"));
+  const need = Math.min(2, t.length);
+  const hit = list.filter(r => { const s = norm(r.title + " " + r.snip.replace(/<[^>]+>/g, " ") + " " + r.url.replace(/[\/._-]+/g, " ")); return res.filter(re => re.test(s)).length >= need; }).length;
+  return hit / list.length >= 0.4;
 }
 function cleanSnip(s) {
   return String(s || "").replace(/\s+/g, " ").replace(/^[\s·\-–—|]+/, "").replace(/\s*(Leer más|Read more|Más información)\s*$/i, "").trim();

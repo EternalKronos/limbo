@@ -34,6 +34,7 @@ const DEFAULTS = {
     gpc: true,                // pedir a las webs que no vendan tus datos (GPC)
     cookieReject: true,       // rechazar solo los avisos de cookies
     spell: true,              // corrector ortográfico
+    startInfo: true,          // fecha, hora y tiempo en la página de inicio
     memory: true,             // recordar el texto de las páginas visitadas (solo en este ordenador)
     focusSites: ["youtube.com", "tiktok.com", "instagram.com", "x.com", "twitter.com", "reddit.com", "twitch.tv", "netflix.com", "facebook.com", "9gag.com"],
   },

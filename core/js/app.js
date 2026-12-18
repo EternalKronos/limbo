@@ -57,7 +57,7 @@ function route() {
   if (!q) return renderStart();
   const bw = q.trim().split(/\s+/), bang = bw.find(w => EXT[w.toLowerCase()]);
   if (bang) { location.replace(EXT[bang.toLowerCase()] + encodeURIComponent(bw.filter(w => w !== bang).join(" "))); return; }
-  cur = { q, t: p.get("t") || "web", f: { time: p.get("time") || "", lens: p.get("lens") || "", size: p.get("size") || "", color: p.get("color") || "", itype: p.get("itype") || "", dur: p.get("dur") || "", sort: p.get("sort") || "" } };
+  cur = { q, t: p.get("t") || "web", f: { lang: p.get("lang") || "", time: p.get("time") || "", lens: p.get("lens") || "", size: p.get("size") || "", color: p.get("color") || "", itype: p.get("itype") || "", dur: p.get("dur") || "", sort: p.get("sort") || "" } };
   renderSerp();
 }
 
@@ -113,9 +113,10 @@ const sboxHTML = (id, ph, val = "") => `<form class="sbox" id="${id}f" autocompl
 async function renderStart() {
   cur = null; document.title = "Nueva pestaña";
   document.body.innerHTML = `<div id="start"><div class="logo">limbo<i>_</i></div>${sboxHTML("sq", "Busca o escribe una dirección")}<div class="tiles" id="tiles"></div>
-    <div class="starthint"><b>!yt</b> youtube · <b>!w</b> wikipedia · <b>!g</b> google · <b>Ctrl K</b> comandos · <b>Ctrl ,</b> ajustes</div></div>`;
+    <div class="starthint"><b>!yt</b> youtube · <b>!w</b> wikipedia · <b>!g</b> google · <b>Ctrl K</b> comandos · <b>Ctrl ,</b> ajustes</div><div class="startinfo" id="sinfo"></div></div>`;
   const inp = $("#sq"); attachSuggest($("#sqf"), inp, v => search(v)); setTimeout(() => inp.focus(), 30);
   if (!API) return;
+  if (SET.startInfo !== false) startInfo();
   const [hist, s] = await Promise.all([API.get("history"), API.get("settings")]);
   const hidden = new Set(s.hiddenTiles || []), cnt = new Map(), since = Date.now() - 60 * 864e5;
   for (const h of hist) { if (h.t < since) break; const k = host(h.url); if (!k || hidden.has(k)) continue; const c = cnt.get(k) || { n: 0, url: "https://" + new URL(h.url).hostname + "/", title: "" }; c.n++; cnt.set(k, c); }
@@ -124,6 +125,24 @@ async function renderStart() {
   const list = [...top, ...defaults].slice(0, 8);
   $("#tiles").innerHTML = list.map(([h, c]) => `<a class="tile" href="${esc(c.url)}"><button class="rm" data-h="${esc(h)}" title="Quitar">×</button><span class="ic">${favIMG(c.url, "x").replace('class="x"', 'style="display:contents"')}</span><span>${esc(siteName(c.url) || h)}</span></a>`).join("");
   $$(".tile .rm").forEach(b => b.onclick = async e => { e.preventDefault(); e.stopPropagation(); const st = await API.get("settings"); await API.set("settings", { hiddenTiles: [...(st.hiddenTiles || []), b.dataset.h] }); renderStart(); });
+}
+
+let WX_CACHE = null;
+async function startInfo() {
+  const el = $("#sinfo"); if (!el) return;
+  const tick = () => { const n = new Date(); return n.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }) + " · " + n.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }); };
+  let wx = "";
+  const draw = () => { if (!document.body.contains(el)) return clearInterval(iv); el.innerHTML = `<span>${esc(tick())}</span>${wx}`; };
+  const iv = setInterval(draw, 15000); draw();
+  try {
+    if (!WX_CACHE || Date.now() - WX_CACHE.t > 20 * 60e3) {
+      const g = await geocode(SET.city || "Madrid");
+      const w = await net("https://api.open-meteo.com/v1/forecast?" + new URLSearchParams({ latitude: g.lat, longitude: g.lon, current: "temperature_2m,weather_code", daily: "temperature_2m_max,temperature_2m_min", timezone: "auto", forecast_days: "1" }), { json: true });
+      WX_CACHE = { t: Date.now(), name: g.name, temp: Math.round(w.current.temperature_2m), code: w.current.weather_code, max: Math.round(w.daily.temperature_2m_max[0]), min: Math.round(w.daily.temperature_2m_min[0]) };
+    }
+    const c = WX_CACHE, [txt, ic] = WMO[c.code] || ["", ""];
+    wx = ` · <a data-q="tiempo en ${esc(c.name)}">${esc(c.name)} ${ic} ${c.temp}° <span>${esc(txt.toLowerCase())} · ${c.max}°/${c.min}°</span></a>`; draw();
+  } catch {}
 }
 
 /* =========================================================
@@ -217,8 +236,9 @@ async function renderWeb(my) {
   // bloques de imágenes, vídeos y noticias intercalados, como en Google
   if (extras) {
     extras.images.then(imgs => { if (stale(my) || imgs.length < 4) return; const at = $$("#list .r")[1]; if (!at) return; IMGS = imgs; at.insertAdjacentHTML("afterend", imageStrip(imgs)); bindStrip(); });
-    extras.videos.then(v => { if (stale(my) || v.length < 3) return; const at = $$("#list .r")[4] || $$("#list .r").pop(); if (!at) return; at.insertAdjacentHTML("afterend", `<div class="blk"><div class="bh"><h4>${ICON.play}Vídeos</h4><a data-q="${esc(cur.q)}" data-t="videos">ver todos →</a></div><div class="vrow">${v.slice(0, 3).map(videoCard).join("")}</div></div>`); bindVideos(); });
-    extras.news.then(n => { if (stale(my)) return; const fresh = n.filter(x => Date.now() - x.date < 4 * 864e5); if (fresh.length < 3) return; const at = $$("#list .r")[7] || $$("#list .r").pop(); if (!at) return; at.insertAdjacentHTML("afterend", `<div class="blk"><div class="bh"><h4>${ICON.news}Noticias</h4><a data-q="${esc(cur.q)}" data-t="news">ver todas →</a></div><div class="newsrow">${fresh.slice(0, 3).map(x => `<a class="ncard" href="${esc(x.url)}"><div class="ns"><span>${esc(x.source)}</span><span>${esc(fmtDate(x.date))}</span></div><h3>${esc(x.title)}</h3></a>`).join("")}</div></div>`); });
+    const howto = /^(c[oó]mo|how to|tutorial|aprender|receta|ejercicios? de)\b/i.test(cur.q), newsy = /\b(noticias?|[uú]ltima hora|hoy|ayer|en directo|resultado|elecciones|partido)\b/i.test(cur.q);
+    extras.videos.then(v => { if (stale(my) || v.length < 3) return; const at = $$("#list .r")[howto ? 0 : 4] || $$("#list .r").pop(); if (!at) return; at.insertAdjacentHTML("afterend", `<div class="blk"><div class="bh"><h4>${ICON.play}Vídeos</h4><a data-q="${esc(cur.q)}" data-t="videos">ver todos →</a></div><div class="vrow">${v.slice(0, 3).map(videoCard).join("")}</div></div>`); bindVideos(); });
+    extras.news.then(n => { if (stale(my)) return; const fresh = n.filter(x => Date.now() - x.date < 4 * 864e5); if (fresh.length < 3) return; const at = $$("#list .r")[newsy ? 0 : 7] || $$("#list .r").pop(); if (!at) return; at.insertAdjacentHTML("afterend", `<div class="blk"><div class="bh"><h4>${ICON.news}Noticias</h4><a data-q="${esc(cur.q)}" data-t="news">ver todas →</a></div><div class="newsrow">${fresh.slice(0, 3).map(x => `<a class="ncard" href="${esc(x.url)}"><div class="ns"><span>${esc(x.source)}</span><span>${esc(fmtDate(x.date))}</span></div><h3>${esc(x.title)}</h3></a>`).join("")}</div></div>`); });
   }
   // búsquedas relacionadas
   suggest(cur.q).then(s => {
@@ -257,7 +277,8 @@ function addResults(list, st) {
 }
 function resultHTML(r) {
   const tgt = SET.newTab ? ` target="_blank"` : "";
-  return `<article class="r" data-url="${esc(r.url)}">
+  const yt = (r.url.match(/(?:youtube\.com\/watch\?(?:.*&)?v=|youtu\.be\/|youtube\.com\/shorts\/)([\w-]{11})/) || [])[1];
+  return `<article class="r${yt ? " withthumb" : ""}" data-url="${esc(r.url)}">${yt ? `<a class="rthumb" href="${esc(r.url)}"${tgt}><img src="https://i.ytimg.com/vi/${yt}/mqdefault.jpg" alt="" loading="lazy"><i>▶</i></a>` : ""}
     <div class="src">${favIMG(r.url)}<div style="min-width:0"><div class="nm">${esc(siteName(r.url))}${r.raised ? `<span class="pin">priorizado</span>` : ""}</div><div class="pt">${esc(crumbs(r.url))}</div></div></div>
     <h3><a href="${esc(r.url)}"${tgt}>${esc(r.title)}</a></h3>
     ${r.snip || r.date ? `<p class="jump" title="Abrir la página justo en este fragmento">${r.date ? `<span class="date">${esc(fmtDate(r.date))}</span>` : ""}${r.snip}</p>` : ""}
@@ -392,9 +413,11 @@ async function renderNews(my) {
 async function renderWiki(my) {
   const main = $("#main"); main.innerHTML = skel(6);
   try {
-    const w = await wikiSearch(cur.q); if (stale(my)) return;
+    const lang = cur.f.lang || "es";
+    const w = await wikiSearch(cur.q, lang); if (stale(my)) return;
     if (!w.list.length) throw new Error("sin artículos");
-    main.innerHTML = `<div class="meta"><span>es.wikipedia.org</span></div>` + w.list.map(x => `<article class="r" data-url="${esc(x.url)}" style="display:flex;gap:16px"><div style="flex:1;min-width:0"><div class="src">${favIMG(x.url)}<div><div class="nm">Wikipedia</div><div class="pt">${esc(crumbs(x.url))}</div></div></div><h3><a href="${esc(x.url)}">${esc(x.title)}</a></h3><p>${esc(x.extract)}</p></div>${x.thumb ? `<img src="${esc(x.thumb)}" alt="" style="width:96px;height:96px;object-fit:cover;border-radius:10px;border:1px solid var(--line);flex:none;margin-top:34px">` : ""}<div class="act"><button class="ib" data-act="pv" title="Vista previa">${ICON.eye}</button><button class="ib" data-act="nt" title="Abrir en pestaña nueva">${ICON.ext}</button></div></article>`).join("");
+    main.innerHTML = `<div class="meta"><span>${lang}.wikipedia.org</span><a data-wl="${lang === "es" ? "en" : "es"}">ver en ${lang === "es" ? "inglés" : "español"}</a></div>` + w.list.map(x => `<article class="r" data-url="${esc(x.url)}" style="display:flex;gap:16px"><div style="flex:1;min-width:0"><div class="src">${favIMG(x.url)}<div><div class="nm">Wikipedia</div><div class="pt">${esc(crumbs(x.url))}</div></div></div><h3><a href="${esc(x.url)}">${esc(x.title)}</a></h3><p>${esc(x.extract)}</p></div>${x.thumb ? `<img src="${esc(x.thumb)}" alt="" style="width:96px;height:96px;object-fit:cover;border-radius:10px;border:1px solid var(--line);flex:none;margin-top:34px">` : ""}<div class="act"><button class="ib" data-act="pv" title="Vista previa">${ICON.eye}</button><button class="ib" data-act="nt" title="Abrir en pestaña nueva">${ICON.ext}</button></div></article>`).join("");
+    $$("[data-wl]").forEach(x => x.onclick = () => go({ q: cur.q, t: "wiki", lang: x.dataset.wl }));
   } catch (e) { if (!stale(my)) main.innerHTML = errorBox("Wikipedia no responde (" + e.message + ")."); }
 }
 
@@ -531,6 +554,7 @@ async function pageSettings() {
       ${sw("mixed", "Imágenes, vídeos y noticias en «Todo»", "Muestra bloques mezclados entre los resultados, como Google.")}
       ${sw("suggest", "Sugerencias al escribir", "Las sugerencias vienen de Bing; tu historial de búsquedas no sale del ordenador.")}
       ${sw("newTab", "Abrir resultados en pestaña nueva", "Si no, se abren en la misma pestaña.")}
+      ${sw("startInfo", "Fecha, hora y tiempo en el inicio", "Una línea discreta bajo el buscador de la página de inicio.")}
       <div class="opt"><div class="l"><b>Ciudad para el tiempo</b><span>Se usa cuando buscas «tiempo» sin decir dónde.</span></div><input type="text" data-k="city" value="${esc(s.city)}"></div>
     </div>
     <div class="sec"><h2>Navegación</h2>
@@ -556,6 +580,10 @@ async function pageSettings() {
       <div class="opt"><div class="l"><b>Historial</b><span>Borra las webs visitadas, las búsquedas guardadas y la memoria de páginas.</span></div><button class="btn" id="clh">Borrar historial</button></div>
       <div class="opt"><div class="l"><b>Cookies e inicios de sesión</b><span>Cierra todas las sesiones y borra los datos de las webs.</span></div><button class="btn" id="clc">Borrar datos de webs</button></div>
     </div>
+    <div class="sec"><h2>Llevar tus datos a otro ordenador</h2>
+      <div class="opt"><div class="l"><b>Exportar</b><span>Guarda en un archivo tus marcadores, ajustes, sitios priorizados y bloqueados.</span></div><button class="btn" id="exp">Exportar</button></div>
+      <div class="opt"><div class="l"><b>Importar</b><span>Carga un archivo exportado desde otro Limbo. Se suma a lo que ya tienes.</span></div><label class="btn" style="cursor:pointer">Importar<input type="file" id="imp" accept=".json,application/json" style="display:none"></label></div>
+    </div>
     <div class="sec"><h2>Limbo</h2><div class="opt"><div class="l"><b>Versión ${esc(info.core || "—")} · motor ${esc(info.engine || "—")}</b><span>Se actualiza solo desde github.com/${esc(info.repo || "EternalKronos/limbo")}</span></div><button class="btn" id="upd">Buscar actualizaciones</button></div></div>
     <div class="sec"><h2>Atajos de teclado</h2><div class="kv" style="font-size:12.5px;grid-template-columns:auto 1fr;gap:8px 20px">
       ${[["Ctrl T / Ctrl W", "nueva pestaña / cerrar"], ["Ctrl Mayús T", "reabrir pestaña cerrada"], ["Ctrl Mayús N", "pestaña de incógnito"], ["Ctrl K", "paleta de comandos"], ["Ctrl L", "ir a la barra"], ["Ctrl D", "guardar en marcadores"], ["Ctrl H / Ctrl J", "historial / descargas"], ["Ctrl F", "buscar en la página"], ["F9", "modo lectura"], ["Ctrl Mayús S", "captura de pantalla"], ["j / k", "moverse por los resultados"], ["Espacio", "vista previa del resultado"], ["/", "ir al buscador"]].map(([a, b]) => `<span>${a}</span><span style="color:var(--mut)">${b}</span>`).join("")}
@@ -567,11 +595,27 @@ async function pageSettings() {
   $("#fsites").onchange = async e => { await API.set("settings", { focusSites: e.target.value.split(/[\s,]+/).map(x => x.trim().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "")).filter(Boolean) }); toast("Guardado"); };
   $("#clc").onclick = () => { if (confirm("¿Borrar cookies, datos de webs e inicios de sesión?")) API.shell("clear-data"); };
   $("#upd").onclick = () => API.shell("updates");
+  $("#exp").onclick = async () => {
+    const data = { limbo: 1, exported: new Date().toISOString(), settings: await API.get("settings"), bookmarks: await API.get("bookmarks"), blocked: await API.get("blocked"), raised: await API.get("raised") };
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: "application/json" })); a.download = "limbo-datos-" + new Date().toISOString().slice(0, 10) + ".json"; a.click();
+    toast("Archivo exportado (mira en Descargas)");
+  };
+  $("#imp").onchange = async e => {
+    try {
+      const d = JSON.parse(await e.target.files[0].text()); if (!d.limbo) throw 0;
+      const merge = async (k, key) => { const cur = await API.get(k) || []; const seen = new Set(cur.map(key)); await API.set(k, [...cur, ...(d[k] || []).filter(x => !seen.has(key(x)))]); };
+      await merge("bookmarks", x => x.url); await merge("blocked", x => x); await merge("raised", x => x);
+      if (d.settings) await API.set("settings", d.settings);
+      await loadSettings(); toast("Datos importados"); pageSettings();
+    } catch { toast("Ese archivo no es una exportación de Limbo"); }
+  };
 }
 async function pageHistory() {
   document.title = "Historial";
-  const hist = await API.get("history");
-  document.body.innerHTML = `<div class="page"><h1>historial</h1><p class="lead">${hist.length} páginas guardadas solo en este ordenador.</p><input class="search-in" id="hf" placeholder="Buscar en el historial"><div class="row" style="display:flex;gap:8px;margin-bottom:10px"><button class="btn ghost" id="hc">Borrar todo</button></div><div class="list" id="hl"></div></div>`;
+  const hist = await API.get("history"), srch = await API.get("searches");
+  document.body.innerHTML = `<div class="page"><h1>historial</h1><p class="lead">${hist.length} páginas y ${srch.length} búsquedas guardadas solo en este ordenador.</p><input class="search-in" id="hf" placeholder="Buscar en el historial"><div class="row" style="display:flex;gap:8px;margin-bottom:10px"><button class="btn ghost" id="hc">Borrar todo</button><button class="btn ghost" id="hs">Ver búsquedas</button></div><div class="list" id="hsl" style="display:none"></div><div class="list" id="hl"></div></div>`;
+  $("#hs").onclick = () => { const v = $("#hsl").style.display === "none"; $("#hsl").style.display = v ? "" : "none"; $("#hs").textContent = v ? "Ocultar búsquedas" : "Ver búsquedas"; drawS(); };
+  const drawS = () => { $("#hsl").innerHTML = `<div class="day">búsquedas</div>` + (srch.map((q, i) => `<div class="it"><span class="fav">${ICON.search}</span><a class="tt" data-q="${esc(q)}" style="cursor:pointer"><b>${esc(q)}</b></a><button class="ib" data-ds="${i}" title="Quitar">${ICON.x}</button></div>`).join("") || `<div class="dim" style="padding:10px">Sin búsquedas.</div>`); $$("[data-ds]").forEach(b => b.onclick = async () => { srch.splice(+b.dataset.ds, 1); await API.set("searches", srch); drawS(); }); };
   const draw = () => {
     const f = norm($("#hf").value); let day = "", html = "";
     hist.forEach((h, i) => {
