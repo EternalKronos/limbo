@@ -678,6 +678,37 @@ const ANSWERS = [
     $("#svg", el).onclick = () => { $$("input.calc", el).forEach(x => { x.value = ""; x.classList.remove("calc"); }); ins.a.value = "-9,81"; solve(); };
     $("#svc", el).onclick = () => { $$("input", el).forEach(i => { i.value = ""; i.classList.remove("calc"); }); $("#svo", el).innerHTML = ""; };
   } },
+  { id: "ppf", test: q => /^(ppf|ppc|fpp|frontera de posibilidades de producci[oó]n|curva de posibilidades de producci[oó]n|production possibilit(y|ies) (frontier|curve)|coste de oportunidad|opportunity cost)$/i.test(q.trim()) ? {} : null, run: (m, el) => {
+    const st = { x: 60, grow: 0, ix: 0 };
+    el.innerHTML = card("economía · frontera de posibilidades de producción", `<div class="sdg"><canvas style="width:100%;height:320px;display:block"></canvas><div class="sdc">
+      <label class="sdl"><span>Punto en la frontera (bien X)</span><input type="range" data-k="x" min="0" max="100" value="60"><b data-v="x"></b></label>
+      <label class="sdl"><span>Crecimiento económico</span><input type="range" data-k="grow" min="-20" max="30" value="0"><b data-v="grow"></b></label>
+      <label class="sdl"><span>Desempleo / ineficiencia</span><input type="range" data-k="ix" min="0" max="40" value="0"><b data-v="ix"></b></label></div></div><div class="cas sdo"></div>`, `<span>bienes de capital y de consumo</span>`);
+    const cv = $("canvas", el), out = $(".sdo", el);
+    const draw = () => {
+      $$("[data-v]", el).forEach(b => { const v = st[b.dataset.v]; b.textContent = b.dataset.v === "x" ? v + " %" : (v > 0 ? "+" : "") + v + " %"; });
+      const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext("2d"); g.scale(dpr, dpr);
+      const L = 46, R = 18, T = 14, Bt = 34, M = 130, X = v => L + v / M * (W - L - R), Y = v => H - Bt - v / M * (H - T - Bt);
+      g.font = "11px IBM Plex Mono, Consolas, monospace"; g.strokeStyle = "#62626a"; g.lineWidth = 1; g.beginPath(); g.moveTo(L, T); g.lineTo(L, H - Bt); g.lineTo(W - R, H - Bt); g.stroke();
+      g.fillStyle = "#62626a"; g.fillText("Bien Y (capital)", 6, T + 8); g.fillText("Bien X (consumo)", W - R - 120, H - 10);
+      const curve = (r, color, dash) => { g.strokeStyle = color; g.lineWidth = 2; g.setLineDash(dash ? [6, 5] : []); g.beginPath(); for (let i = 0; i <= 90; i++) { const a2 = i / 90 * Math.PI / 2, x = r * Math.cos(a2), y = r * Math.sin(a2); i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y)); } g.stroke(); g.setLineDash([]); };
+      const r0 = 100, r1 = 100 * (1 + st.grow / 100);
+      if (st.grow) curve(r0, "#3f3f46", true); curve(r1, "#c9bfa6");
+      g.fillStyle = "#c9bfa6"; g.fillText(st.grow ? "PPF₁" : "PPF", X(r1 * 0.72) + 6, Y(r1 * 0.72) - 6);
+      // punto elegido sobre la frontera (x en % del máximo de X)
+      const x = r1 * st.x / 100, y = Math.sqrt(Math.max(0, r1 * r1 - x * x)), k = 1 - st.ix / 100, px = x * k, py = y * k;
+      const dot = (a1, b1, c, lbl) => { g.fillStyle = c; g.beginPath(); g.arc(X(a1), Y(b1), 4.5, 0, 7); g.fill(); g.fillText(lbl, X(a1) + 7, Y(b1) - 7); };
+      g.strokeStyle = "#3a3a42"; g.setLineDash([3, 4]); g.beginPath(); g.moveTo(L, Y(py)); g.lineTo(X(px), Y(py)); g.lineTo(X(px), H - Bt); g.stroke(); g.setLineDash([]);
+      dot(px, py, st.ix ? "#c97878" : "#e6e4df", st.ix ? "A (por dentro)" : "A");
+      // coste de oportunidad: pendiente de la frontera en ese punto
+      const slope = y > 0.01 ? x / y : Infinity;
+      const f = v => fmt(Math.round(v * 100) / 100), line = (l, r2, big) => `<div class="cl${big ? " cbig" : ""}"><span>${l}</span><b>${r2}</b></div>`;
+      out.innerHTML = line("producción:", `X = ${f(px)} · Y = ${f(py)}`) + line("coste de oportunidad de 1 X más:", Number.isFinite(slope) ? `${f(slope)} unidades de Y` : "todo lo que queda de Y", true)
+        + `<div class="sm" style="margin-top:6px">${st.ix ? "Un punto dentro de la frontera significa recursos sin usar (desempleo) o mal usados: se podría producir más de los dos bienes a la vez." : "Sobre la frontera la economía usa todos sus recursos; producir más X obliga a renunciar a Y. Como la curva se curva hacia fuera, cada unidad extra de X cuesta más Y (coste de oportunidad creciente, porque los recursos no sirven igual para todo)."} ${st.grow > 0 ? "La frontera se desplaza hacia fuera: más recursos o mejor tecnología (crecimiento económico)." : st.grow < 0 ? "La frontera se desplaza hacia dentro: se pierden recursos (una catástrofe, emigración, capital destruido)." : ""}</div>`;
+    };
+    $$("input[type=range]", el).forEach(r => r.oninput = () => { st[r.dataset.k] = +r.value; draw(); });
+    requestAnimationFrame(draw);
+  } },
   { id: "sd", test: q => /^(oferta y demanda|demanda y oferta|supply and demand|demand and supply|diagrama de oferta y demanda|curvas? de oferta y demanda|equilibrio de mercado|market equilibrium|(efecto de un )?impuesto indirecto|indirect tax|tax incidence|incidencia del impuesto|precio m[aá]ximo|precio m[ií]nimo|maximum price|minimum price|subvenci[oó]n|subsidy|excedente del consumidor|consumer surplus|producer surplus|excedente del productor|deadweight loss|externalidad(es)?( negativas?| positivas?)?|(negative |positive )?externalit(y|ies)|fallos? de mercado|market failure)$/i.test(q.trim()) ? { mode: /positiv/i.test(q) ? "epos" : /externalid|externalit|fallo|failure/i.test(q) ? "eneg" : /impuesto|tax|deadweight/i.test(q) ? "tax" : /subvenc|subsidy/i.test(q) ? "sub" : /m[aá]ximo|maximum/i.test(q) ? "max" : /m[ií]nimo|minimum/i.test(q) ? "min" : "shift" } : null, run: (m, el) => {
     let mode = m.mode;
     const A = 100, B = 1, C = 10, D = 1;   // P = A − B·Q (demanda) ; P = C + D·Q (oferta)
