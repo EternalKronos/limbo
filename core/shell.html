@@ -356,6 +356,11 @@ function mount(t) {
   wv.addEventListener("media-paused", () => { t.audible = false; paintTab(t); });
   wv.addEventListener("focus", () => { if (split && t !== active && (t === split.a || t === split.b)) select(t, true); });
   wv.addEventListener("found-in-page", e => { const r = e.result; if (r.finalUpdate) $("#findn").textContent = r.matches ? `${r.activeMatchOrdinal}/${r.matches}` : "0/0"; });
+  wv.addEventListener("render-process-gone", e => {
+    const why = (e.details && e.details.reason) || ""; if (why === "clean-exit") return;
+    t.crashed = true; t.loading = false; t.title = "La página se ha cerrado"; paintTab(t);
+    if (t === active) toast(why === "oom" ? "La página se ha quedado sin memoria y se ha cerrado" : "La página se ha cerrado de golpe", "Recargar", () => { t.crashed = false; try { wv.reload(); } catch {} });
+  });
   wv.addEventListener("did-fail-load", e => {
     if (!e.isMainFrame || e.errorCode === -3) return;
     t.failed = e.validatedURL; t.title = "No se pudo abrir"; paintTab(t);
@@ -402,6 +407,7 @@ function paintTab(t) {
 function select(t, keepSplit) {
   if (!t) return;
   const prev = active;
+  if (t.crashed && t.wv) { t.crashed = false; try { t.wv.reload(); } catch {} }   // pestaña que se cerró de golpe: se recarga al volver a ella
 
   if (active) active.used = Date.now(); t.used = Date.now();
   if (S.autoPip && prev && prev !== t && prev.wv && prev.audible && !(split && (split.a === prev || split.b === prev) && (split.a === t || split.b === t)))

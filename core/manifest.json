@@ -1,5 +1,5 @@
 {
-  "version": "1.63.1",
+  "version": "1.63.2",
   "minEngine": "1.0.0",
   "engine": {
     "version": "1.0.0",
@@ -27,7 +27,7 @@
     "main.js": "d3a329b7b69ee62bfef6655a3cfb51d5a700f64e2b8eb6ea0c116b4a2ac06c56",
     "page-preload.js": "f4b662d9984f585040968b42df2c1166d0e933aaf87d648270668a769fcd2cb5",
     "preload.js": "e0b61b6fd812129a7962bc92791d06d3229bf3c9314aaf1ddeaef451302b64e9",
-    "shell.html": "256b500333a1e568811e79f71e5d93e20f1335273c7f7f56dc5b6b7d616d9ad7",
+    "shell.html": "904f5f20bdf88ed618e0aad21f9da6e8b21f29c25989f4109c0742b46c8a7ab0",
     "vendor/Readability.js": "34dcab3d0832d0019f02990eed6b6124e029e8c32b9f0c6f2550544ff8dff174",
     "vendor/maplibre/LICENSE.txt": "ee5fc05a0677eaf69601d2c7db0d9ecd6cc27c3abc1d0733bc9ed34707cf8ef2",
     "vendor/maplibre/maplibre-gl.css": "ab1e70d59ec40465bae7e7030da2f3ccf28133fd502e62bd598eefbadfd7a732",
