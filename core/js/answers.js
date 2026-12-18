@@ -2293,6 +2293,30 @@ const ANSWERS = [
       o.innerHTML = H; };
     el.oninput = calcQ; $(".qfgo", el).dataset.q = ""; $(".qfgo", el).onclick = e => { e.preventDefault(); const a = v("a"), b2 = v("b"), c = v("c"); if (a != null && b2 != null && c != null) search(`${a}x^2${b2 < 0 ? "" : "+"}${b2}x${c < 0 ? "" : "+"}${c}=0`); }; calcQ();
   } },
+  { id: "econdata", test: q => {
+    const t = norm(q.trim().replace(/[¿?]/g, ""));
+    const IND = [[/^(?:la |el )?(?:inflacion|ipc|indice de precios|inflation(?: rate)?|cpi)$/, "FP.CPI.TOTL.ZG", "inflación (IPC)", "%"], [/^(?:el )?(?:crecimiento(?: del pib| economico)?|gdp growth|economic growth)$/, "NY.GDP.MKTP.KD.ZG", "crecimiento del PIB", "%"], [/^(?:el )?(?:pib|producto interior bruto|gdp)$/, "NY.GDP.MKTP.CD", "PIB", "US$"], [/^(?:el )?(?:pib per capita|renta per capita|gdp per capita)$/, "NY.GDP.PCAP.CD", "PIB por habitante", "US$"], [/^(?:el |la )?(?:paro|desempleo|tasa de paro|tasa de desempleo|unemployment(?: rate)?)$/, "SL.UEM.TOTL.ZS", "paro (tasa de desempleo)", "%"], [/^(?:la )?(?:poblacion|habitantes|population)$/, "SP.POP.TOTL", "población", ""], [/^(?:la )?(?:deuda publica|deuda|government debt|public debt)$/, "GC.DOD.TOTL.GD.ZS", "deuda pública", "% del PIB"], [/^(?:la )?(?:esperanza de vida|life expectancy)$/, "SP.DYN.LE00.IN", "esperanza de vida", "años"], [/^(?:las )?(?:exportaciones|exports)$/, "NE.EXP.GNFS.ZS", "exportaciones", "% del PIB"]];
+    const C = { espana: "ESP", spain: "ESP", francia: "FRA", france: "FRA", alemania: "DEU", germany: "DEU", italia: "ITA", italy: "ITA", portugal: "PRT", "reino unido": "GBR", uk: "GBR", "united kingdom": "GBR", inglaterra: "GBR", "estados unidos": "USA", eeuu: "USA", usa: "USA", "united states": "USA", china: "CHN", japon: "JPN", japan: "JPN", mexico: "MEX", argentina: "ARG", brasil: "BRA", brazil: "BRA", india: "IND", rusia: "RUS", russia: "RUS", canada: "CAN", grecia: "GRC", greece: "GRC", irlanda: "IRL", ireland: "IRL", "paises bajos": "NLD", holanda: "NLD", netherlands: "NLD", belgica: "BEL", suiza: "CHE", suecia: "SWE", noruega: "NOR", turquia: "TUR", marruecos: "MAR", chile: "CHL", colombia: "COL", peru: "PER", venezuela: "VEN", australia: "AUS", "corea del sur": "KOR", "south korea": "KOR", "union europea": "EUU", ue: "EUU", "european union": "EUU", "zona euro": "EMU", eurozona: "EMU", "euro area": "EMU", mundo: "WLD", world: "WLD" };
+    let ind, c; const w = t.split(/\s+/);
+    for (let i = 1; i < w.length && !(ind && c); i++) {
+      const a = w.slice(0, i).join(" "); let r = w.slice(i);
+      if (/^(de|en|del|in|of)$/.test(r[0])) r = r.slice(1); if (/^(la|el|los|the)$/.test(r[0])) r = r.slice(1);
+      const rr = r.join(" "), A = IND.find(x => x[0].test(a)), B = IND.find(x => x[0].test(rr));
+      if (A && C[rr]) { ind = A; c = C[rr]; } else if (B && C[a]) { ind = B; c = C[a]; }
+    }
+    if (!ind || !c) return null;
+    const NM = { ESP: "España", FRA: "Francia", DEU: "Alemania", ITA: "Italia", PRT: "Portugal", GBR: "Reino Unido", USA: "Estados Unidos", CHN: "China", JPN: "Japón", MEX: "México", ARG: "Argentina", BRA: "Brasil", IND: "India", RUS: "Rusia", CAN: "Canadá", GRC: "Grecia", IRL: "Irlanda", NLD: "Países Bajos", BEL: "Bélgica", CHE: "Suiza", SWE: "Suecia", NOR: "Noruega", TUR: "Turquía", MAR: "Marruecos", CHL: "Chile", COL: "Colombia", PER: "Perú", VEN: "Venezuela", AUS: "Australia", KOR: "Corea del Sur", EUU: "Unión Europea", EMU: "zona euro", WLD: "mundo" };
+    return { id: ind[1], name: ind[2], unit: ind[3], iso: c, cn: NM[c] };
+  }, run: async (m, el) => {
+    const j = await net(`https://api.worldbank.org/v2/country/${m.iso}/indicator/${m.id}?format=json&per_page=20&date=2006:${new Date().getFullYear()}`, { json: true });
+    const rows = (Array.isArray(j) && Array.isArray(j[1]) ? j[1] : []).filter(r => r && r.value != null).map(r => ({ y: +r.date, v: +r.value, c: r.country && r.country.value })).sort((a, b) => a.y - b.y);
+    if (!rows.length) throw new Error("sin datos");
+    const last = rows[rows.length - 1], prev = rows[rows.length - 2];
+    const big = v => m.unit === "US$" ? (Math.abs(v) >= 1e12 ? fmt(Math.round(v / 1e10) / 100) + " billones $" : Math.abs(v) >= 1e9 ? fmt(Math.round(v / 1e8) / 10) + " mil millones $" : fmt(Math.round(v)) + " $") : m.unit === "" ? fmt(Math.round(v)) : fmt(Math.round(v * 10) / 10) + (m.unit.startsWith("%") ? " " + m.unit : " " + m.unit);
+    const W = 560, H = 120, xs = rows.map(r => r.y), vs = rows.map(r => r.v), lo = Math.min(0, ...vs), hi = Math.max(...vs), X = y => 10 + (y - xs[0]) / Math.max(1, xs[xs.length - 1] - xs[0]) * (W - 20), Y = v => H - 18 - (v - lo) / ((hi - lo) || 1) * (H - 30);
+    const bars = rows.map(r => `<rect x="${X(r.y) - 9}" y="${Math.min(Y(r.v), Y(0))}" width="18" height="${Math.abs(Y(r.v) - Y(0)) || 1}" fill="${r === last ? "#c9bfa6" : r.v < 0 ? "#a9787d" : "#4a4a52"}"><title>${r.y}: ${big(r.v)}</title></rect>`).join("") + rows.filter((r, i) => i % 3 === 0 || r === last).map(r => `<text x="${X(r.y)}" y="${H - 4}" text-anchor="middle" font-size="10" fill="#62626a" font-family="IBM Plex Mono, monospace">${r.y}</text>`).join("");
+    el.innerHTML = card(`economía · ${esc(m.name)} · ${esc(m.cn || last.c || m.iso)}`, `<div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><span style="font:600 40px var(--serif)">${big(last.v)}</span><span class="sm" style="margin:0">en ${last.y}${prev ? ` · el año anterior ${big(prev.v)}` : ""}</span></div><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;margin-top:8px">${bars}</svg><div class="sm" style="margin-top:4px">Dato anual del Banco Mundial (el último año disponible suele ir uno o dos años por detrás). Para el dato del mes, mira el INE o Eurostat.</div>`);
+  } },
   { id: "money", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
     if (/^(calculadora de )?(inter[eé]s compuesto|compound interest( calculator)?)$/.test(t)) return { k: "ci" };
