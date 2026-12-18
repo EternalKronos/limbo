@@ -1274,6 +1274,26 @@ const ANSWERS = [
     const all = $(".fmall", el); if (all) all.onclick = () => { $(".fml", el).style.display = ""; all.parentNode.remove(); paintList(); };
     paint(); paintList();
   } },
+  { id: "vec2", test: q => {
+    const t = q.trim().toLowerCase().replace(/[¿?]/g, "").replace(/−/g, "-");
+    const V = [...t.matchAll(/\(\s*(-?[\d.]+)\s*[,;]\s*(-?[\d.]+)\s*\)/g)].map(x => [+x[1], +x[2]]);
+    if (V.length === 1 && /^(m[oó]dulo|norma|magnitude|length|vector unitario|unitario)\s+(del?\s+vector\s+|de\s+|of\s+)?(?:[uvw]\s*=\s*)?\(/.test(t)) return { V, op: /unitario/.test(t) ? "unit" : "mod" };
+    if (V.length === 2 && /(producto escalar|dot product|[aá]ngulo (entre|que forman|de)|angle between|perpendiculares?|ortogonales?|paralelos?|\)\s*[·*.]\s*\()/.test(t) && !/(recta|pasa|punto medio|distancia|pendiente|line|midpoint)/.test(t)) return { V, op: "two" };
+    return null;
+  }, run: (m, el) => {
+    const f = x => fmt(Math.round(x * 1e4) / 1e4).replace("-", "−"), P = x => x < 0 ? "(" + f(x) + ")" : f(x), line = (l, x, big) => `<div class="cl${big ? " cbig" : ""}"><span>${l}</span><b>${x}</b></div>`;
+    const sq = n => { const r = Math.sqrt(n); if (Number.isInteger(n) && Number.isInteger(r)) return String(r); if (Number.isInteger(n)) { let k = 1, s = n; for (let d = 2; d * d <= s; d++) while (s % (d * d) === 0) { s /= d * d; k *= d; } return (k > 1 ? k : "") + "√" + s + " ≈ " + f(r); } return "≈ " + f(r); };
+    const [u, v] = m.V, nu = Math.hypot(...u); let H = "";
+    if (m.op === "mod") H = line("|<i>u</i>| = √(<i>x</i><sup>2</sup> + <i>y</i><sup>2</sup>) =", `√(${P(u[0])}<sup>2</sup> + ${P(u[1])}<sup>2</sup>) = √${f(u[0] ** 2 + u[1] ** 2)} = ${sq(u[0] ** 2 + u[1] ** 2)}`, true);
+    else if (m.op === "unit") H = line("|<i>u</i>| =", sq(u[0] ** 2 + u[1] ** 2)) + line("vector unitario:", `${CAS.frac("<i>u</i>", "|<i>u</i>|")} = (${f(u[0] / nu)}; ${f(u[1] / nu)})`, true);
+    else {
+      const dot = u[0] * v[0] + u[1] * v[1], nv = Math.hypot(...v), cos = dot / (nu * nv), ang = Math.acos(Math.max(-1, Math.min(1, cos))) * 180 / Math.PI, cross = u[0] * v[1] - u[1] * v[0];
+      H = line("producto escalar:", `<i>u</i> · <i>v</i> = ${P(u[0])}·${P(v[0])} + ${P(u[1])}·${P(v[1])} = ${f(dot)}`, true) + line("módulos:", `|<i>u</i>| = ${sq(u[0] ** 2 + u[1] ** 2)} · |<i>v</i>| = ${sq(v[0] ** 2 + v[1] ** 2)}`)
+        + line("ángulo:", `cos α = ${CAS.frac("<i>u</i> · <i>v</i>", "|<i>u</i>| |<i>v</i>|")} = ${CAS.frac(f(dot), f(nu * nv))} = ${f(cos)} → α = ${f(ang)}°`, true)
+        + line("", Math.abs(dot) < 1e-9 ? "son <b>perpendiculares</b> (el producto escalar es 0)" : Math.abs(cross) < 1e-9 ? "son <b>paralelos</b> (proporcionales)" : "no son ni perpendiculares ni paralelos");
+    }
+    el.innerHTML = card("geometría · vectores en el plano", `<div class="cas">${H}</div>`);
+  } },
   { id: "line2p", test: q => {
     const t = q.trim(); if (!/(recta|l[ií]nea|pendiente|gradient|line|punto medio|midpoint|distancia|distance|mediatriz|bisector|ecuaci[oó]n)/i.test(t)) return null;
     const semi = /\(\s*-?[\d.,/]+\s*;/.test(t), re = semi ? /\(\s*(-?[\d.,/]+)\s*;\s*(-?[\d.,/]+)\s*\)/g : /\(\s*(-?[\d./]+)\s*,\s*(-?[\d./]+)\s*\)/g;
