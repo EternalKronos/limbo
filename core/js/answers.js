@@ -2626,16 +2626,20 @@ const ANSWERS = [
       <div class="row"><a class="btn ghost" data-q="clasificación ${esc(LEAGUES[lg])}">Clasificación de ${esc(LEAGUES[lg])}</a></div>`, `<span>datos de ESPN</span>`);
   } },
   { id: "units", test: q => {
-    const m = q.trim().match(unitRe); if (!m) return null;
+    let qq = q.trim().replace(/[¿?]/g, "");
+    const w = qq.match(/^cu[aá]nt[oa]s\s+(.+?)\s+(?:tiene|hay en|caben en|son)\s+(?:un|una|1)\s+(.+)$/i) || qq.match(/^how many\s+(.+?)\s+(?:are )?in (?:a|an|one)\s+(.+)$/i);
+    if (w) qq = `1 ${w[2]} en ${w[1]}`;
+    const m = qq.match(unitRe); if (!m) return null;
     const a = unitKey(m[2]), b = unitKey(m[3]); if (!a || !b || a.dim !== b.dim) return null;
     return { v: num(m[1]), a, b, ra: m[2].trim(), rb: m[3].trim() };
   }, run: (m, el) => {
     const dim = m.a.dim, list = dim === "temp" ? ["C", "F", "K"] : Object.keys(UNITS[dim]);
     const conv = (v, a, b) => dim === "temp" ? convTemp(v, a, b) : v * UNITS[dim][a] / UNITS[dim][b];
-    const opts = sel => list.map(u => `<option ${u === sel ? "selected" : ""} value="${esc(u)}">${esc(dim === "temp" ? "°" + u : u)}</option>`).join("");
+    const UL = k => ({ ano: "año", anos: "años", dia: "día", dias: "días", kilometro: "kilómetro", centimetro: "centímetro", milimetro: "milímetro", micrometro: "micrómetro", nanometro: "nanómetro", caloria: "caloría", kilocaloria: "kilocaloría", hectarea: "hectárea", radian: "radián", galon: "galón", atmosfera: "atmósfera", kilogramo: "kilogramo", metro: "metro" })[k] || k;
+    const opts = sel => list.map(u => `<option ${u === sel ? "selected" : ""} value="${esc(u)}">${esc(dim === "temp" ? "°" + u : UL(u))}</option>`).join("");
     el.innerHTML = card("conversor · " + (dim === "temp" ? "temperatura" : dim), `<div class="big" id="ur"></div>
       <div class="row"><input id="uv" value="${esc(String(m.v).replace(".", ","))}" style="width:140px;font-family:var(--mono)"><select id="ua">${opts(m.a.k)}</select><span class="dim">=</span><input id="uo" readonly style="width:170px;font-family:var(--mono)"><select id="ub">${opts(m.b.k)}</select></div>`);
-    const upd = () => { const v = num($("#uv", el).value), r = conv(v, $("#ua", el).value, $("#ub", el).value); const u = x => dim === "temp" ? "°" + x : x; $("#uo", el).value = fmt(r); $("#ur", el).innerHTML = `${fmtSci(v)} <small>${esc(u($("#ua", el).value))}</small> = ${fmtSci(r)} <small>${esc(u($("#ub", el).value))}</small>${piForm(v, $("#ua", el).value, $("#ub", el).value)}`; };
+    const upd = () => { const v = num($("#uv", el).value), r = conv(v, $("#ua", el).value, $("#ub", el).value); const u = (x, n) => { if (dim === "temp") return "°" + x; x = UL(x); return n !== 1 && x.length >= 3 && /[aeiouáéíó]$/.test(x) && !/\s/.test(x) ? x + "s" : x; }; $("#uo", el).value = fmt(r); $("#ur", el).innerHTML = `${fmtSci(v)} <small>${esc(u($("#ua", el).value, v))}</small> = ${fmtSci(r)} <small>${esc(u($("#ub", el).value, r))}</small>${piForm(v, $("#ua", el).value, $("#ub", el).value)}`; };
     // grados a radianes: también como múltiplo exacto de π (30° = π/6)
     function piForm(v, a, b2) {
       if (dim !== "ángulo" || !/^(grado|deg)$/.test(a) || !/^(rad|radian)$/.test(b2) || !v) return "";
