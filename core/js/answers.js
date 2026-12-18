@@ -2106,7 +2106,7 @@ const ANSWERS = [
   } },
   { id: "irv", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?«»"]/g, "");
-    if (/^((lista|tabla) de )?(los )?verbos irregulares( en| de(l)?)? ingl[eé]s$|^(english )?irregular verbs( list)?$/.test(t)) return { list: true };
+    if (/^((lista|tabla) de )?(los )?verbos irregulares(( en| de(l)?)? ingl[eé]s)?$|^(english )?irregular verbs( list)?$/.test(t)) return { list: true };
     const m = t.match(/^(?:pasado|past(?: tense)?|participio(?: pasado)?|past participle|verbo irregular|irregular verb|formas?(?: verbales)?|forms?)\s+(?:de\s+|of\s+)?(?:to\s+)?([a-z]+)(?:\s+en ingl[eé]s)?$/) || t.match(/^(?:to\s+)?([a-z]+)\s+(?:pasado|past(?: tense)?|participio|past participle|verbo irregular|irregular verb)$/);
     if (!m) return null; const v = irvFind(m[1]); return v ? { v } : null;
   }, run: async (m, el) => {
