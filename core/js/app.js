@@ -1025,10 +1025,27 @@ async function pageSettings() {
       <div class="opt"><div class="l"><b>Exportar</b><span>Guarda en un archivo tus marcadores, ajustes, sitios priorizados y bloqueados.</span></div><button class="btn" id="exp">Exportar</button></div>
       <div class="opt"><div class="l"><b>Importar</b><span>Carga un archivo exportado desde otro Limbo. Se suma a lo que ya tienes.</span></div><label class="btn" style="cursor:pointer">Importar<input type="file" id="imp" accept=".json,application/json" style="display:none"></label></div>
     </div>
-    <div class="sec"><h2>Limbo</h2><div class="opt"><div class="l"><b>Versión ${esc(info.core || "—")} · motor ${esc(info.engine || "—")}</b><span>Se actualiza solo desde github.com/${esc(info.repo || "EternalKronos/limbo")}</span></div><button class="btn" id="upd">Buscar actualizaciones</button></div></div>
+    <div class="sec"><h2>Limbo</h2><div class="opt"><div class="l"><b>Versión ${esc(info.core || "—")} · motor ${esc(info.engine || "—")}</b><span>Se actualiza solo desde github.com/${esc(info.repo || "EternalKronos/limbo")}</span></div><button class="btn" id="upd">Buscar actualizaciones</button></div>
+      <div class="opt"><div class="l"><b>Comprobar los buscadores</b><span>Si alguna vez no salen resultados, esto prueba cada fuente desde tu conexión y dice cuáles responden.</span><div id="diag" class="diag"></div></div><button class="btn" id="diagb">Probar</button></div></div>
     <div class="sec"><h2>Atajos de teclado</h2><div class="kv kv2" style="font-size:12.5px;;gap:8px 20px">
       ${[["Ctrl T / Ctrl W", "nueva pestaña / cerrar"], ["Ctrl Mayús T", "reabrir pestaña cerrada"], ["Ctrl Mayús N", "pestaña de incógnito"], ["Ctrl K", "paleta de comandos"], ["Ctrl L", "ir a la barra"], ["web + Tab", "buscar dentro de esa web (en la barra)"], ["@historial…", "buscar solo en historial, pestañas, marcadores o subrayados"], ["Ctrl D", "guardar en marcadores"], ["Ctrl H / Ctrl J", "historial / descargas"], ["Ctrl F", "buscar en la página"], ["F9", "modo lectura"], ["Ctrl Mayús S", "recortar una captura"], ["Ctrl Mayús X", "copiar el texto de una zona"], ["Ctrl Mayús E", "panel lateral con notas y webs fijas"], ["Ctrl Mayús B", "barra de marcadores"], ["Ctrl Mayús . / ,", "vídeo más rápido / más lento"], ["Ctrl P", "imprimir"], ["Ctrl O", "abrir un archivo del ordenador"], ["Ctrl + / Ctrl −", "zoom (se recuerda por web)"], ["F11", "pantalla completa"], ["Alt ← / Alt →", "atrás / adelante"], ["Ctrl 1…9", "ir a la pestaña"], ["doble clic", "definir una palabra (webs en inglés)"], ["j / k", "moverse por los resultados"], ["Espacio", "vista previa del resultado"], ["/", "ir al buscador"]].map(([a, b]) => `<span>${a}</span><span style="color:var(--mut)">${b}</span>`).join("")}
     </div></div></div>`;
+  $("#diagb").onclick = async () => {
+    const box = $("#diag"), b = $("#diagb"); b.disabled = true; box.innerHTML = "";
+    const tests = [["Yahoo", () => WEB.yahoo("tiempo hoy", 1, {}, false)], ["DuckDuckGo", () => WEB.ddg("tiempo hoy", 1, {}, false)], ["Bing", () => WEB.bing("tiempo hoy", 1, {}, false)], ["Yahoo (nube)", () => WEB.yahoo("tiempo hoy", 1, {}, false), true], ["Wikipedia", null], ["Imágenes", "img"], ["Sugerencias", "sug"]];
+    for (const [name, mk, cloud] of tests) {
+      const row = document.createElement("div"); row.innerHTML = `<span>${esc(name)}</span><i>probando…</i>`; box.appendChild(row);
+      const t0 = performance.now(); let ok = false, why = "";
+      try {
+        if (mk === null) ok = (await wikiResults("tiempo")).list.length > 0;
+        else if (mk === "img") ok = (await imageSearch("gato", 1, {})).length > 0;
+        else if (mk === "sug") ok = (await suggest("tiemp")).length > 0;
+        else { const src = mk(); const txt = await Promise.race([net(src.url, { cloud: !!cloud, noCloud: !cloud }), sleep(9000).then(() => { throw new Error("tarda demasiado"); })]); ok = src.parse(txt).list.length > 0; if (!ok) why = "responde, pero sin resultados (puede que pida un captcha)"; }
+      } catch (e) { why = e.message || "error"; }
+      row.innerHTML = `<span>${esc(name)}</span><i class="${ok ? "ok" : "bad"}">${ok ? "funciona · " + Math.round(performance.now() - t0) + " ms" : "no responde" + (why ? " · " + esc(why).slice(0, 90) : "")}</i>`;
+    }
+    b.disabled = false;
+  };
   $$(".sw").forEach(b => b.onclick = async () => { b.classList.toggle("on"); await API.set("settings", { [b.dataset.k]: b.classList.contains("on") }); toast("Guardado"); });
   const PN = { media: "cámara/micrófono", geolocation: "ubicación", notifications: "notificaciones", "display-capture": "pantalla", midi: "MIDI", midiSysex: "MIDI", "clipboard-read": "portapapeles", hid: "USB", serial: "puertos serie", usb: "USB" };
   const drawPerms = async () => {
