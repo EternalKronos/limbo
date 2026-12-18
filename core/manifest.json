@@ -1,5 +1,5 @@
 {
-  "version": "2.0.1",
+  "version": "2.1.0",
   "minEngine": "1.0.0",
   "engine": {
     "version": "1.0.0",
@@ -17,10 +17,10 @@
     "fonts/source-serif-4-latin-400-normal.woff2": "02194deb92d3975dd30e11a3824a1f1db32b48c93654e60560cb81ce8e7b5f95",
     "fonts/source-serif-4-latin-600-normal.woff2": "f2b7e1cf1d277b7608231868135648f8ad8e2b58d8e97ca088bee15dc357bee7",
     "fonts.css": "fbc432c5e9589bb049f8e671d75e4793cea7c2c1e83141bc45aa905e6cd97fab",
-    "home.html": "45328803c6aaa35607e361c80a659ef2b31acb70a456f501772331e7c0b896f8",
+    "home.html": "bd7039b4a4cc1d00582b8beedbd882474c662679593e00a42124bb4169ebf37f",
     "icon.png": "0962d9e002291f2ffd36d3e7a3d57e1e8b32123987c021d1af7ab107630f7a89",
-    "js/answers.js": "9d9378a40445bdaf90ca9501353467bd9a657c9c1b3f2a4855d45282637346a5",
-    "js/app.js": "8af11cb517b07fa9c8df691872fab88c986f0329f55516046aa159f7197a19d1",
+    "js/answers.js": "44a554b026095e9a5599f35b39933fe2519614cf58fb744d3bbed6e828322337",
+    "js/app.js": "92f50bb52413dfe01ab636ae1973696b5866a9ba4fb349a135bc9073b7f0f99b",
     "js/cas.js": "bb9755cac4cf377177e237dfc2eefc8550f7b4febb8fe6583210550e9b9a4f6e",
     "js/complex.js": "1a222654e8319e8efd5c93fe6c72f3256b52447746f93ca51694d6438912b91d",
     "js/econ.js": "dfeb174a8ef776ad78994feacda5f36477ee9d75320c427b7fb18f6bf2a080e6",
@@ -32,6 +32,7 @@
     "js/phrasal.js": "a9bd4c748b57ca258e275648bbc1bebd8009a5da977f4dc11017ecc2736ba920",
     "js/poker.js": "43d89c7e3edc7c9abb288ee373c0d6de2596ee4e1f9d0f88df8d2fdd1ebea7f9",
     "js/sources.js": "b11d20363c3767e0be61d46448875e0f1945ad8dd97aaf1096c77cc9ab876fbd",
+    "js/stoic.js": "3c65e8aa2ce0cabf111d9d825b538ba3b407ce6395df6b9866bd4f6f50f82c8c",
     "js/surds.js": "6a6394879fb846c000680510240b1f47e4b0869d0b6f015eab0dc26239afe9ec",
     "js/util.js": "0ff4fa18d26d16cf454d6bc942af4c015d3a467d716beb28ed9c50e0a7b185b5",
     "js/wordform.js": "097430322f85dbb22d74aab4837514ad601138e6a9b55b6194a9c53851ea93a3",

@@ -1966,6 +1966,18 @@ const ANSWERS = [
       next();
     };
   } },
+  { id: "stoic", test: q => {
+    const t = norm(q.trim().replace(/[¿?]/g, "")); if (!window.STOIC) return null;
+    const m = t.match(/^(?:una )?(?:frase|cita|reflexion|quote)(?:s)?(?: del dia)? (?:estoica|estoicas|del estoicismo|de marco aurelio|de seneca|de epicteto|stoic)$|^(?:stoic quote|estoicismo frase|frase estoica del dia)$/);
+    if (!m) return null; const who = /marco aurelio/.test(t) ? "Marco Aurelio" : /seneca/.test(t) ? "Séneca" : /epicteto/.test(t) ? "Epicteto" : "";
+    return { who };
+  }, run: (m, el) => {
+    const L = window.STOIC.filter(x => !m.who || x[1] === m.who);
+    const show = () => { const [txt, who, src] = L[Math.floor(Math.random() * L.length)];
+      el.innerHTML = card("estoicismo", `<blockquote style="margin:4px 0 0;font:italic 22px/1.45 var(--serif);color:var(--txt)">«${esc(txt)}»</blockquote><div class="sm" style="margin-top:8px">— ${esc(who)}, <i>${esc(src)}</i></div><div class="row"><button class="copy sto">otra</button><button class="copy stc">copiar</button></div><div class="sm" style="margin-top:4px">Traducción propia del texto clásico.</div>`);
+      $(".sto", el).onclick = show; $(".stc", el).onclick = () => copyText(`«${txt}» — ${who}, ${src}`); };
+    show();
+  } },
   { id: "money", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?]/g, "");
     if (/^(calculadora de )?(inter[eé]s compuesto|compound interest( calculator)?)$/.test(t)) return { k: "ci" };
