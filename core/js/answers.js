@@ -813,7 +813,7 @@ const ANSWERS = [
   } },
   { id: "thes", test: q => {
     const t = q.trim().toLowerCase().replace(/[¿?«»"]/g, "");
-    let kw, w, m = t.match(/^(synonyms?|sin[oó]nimos?(?: en ingl[eé]s)?|thesaurus|another word for|other words for|antonyms?|opposite of|ant[oó]nimos?(?: en ingl[eé]s)?)\s+(?:of\s+|for\s+|de\s+)?(?:to\s+)?([a-z][a-z'-]*(?: [a-z][a-z'-]*){0,2})$/);
+    let kw, w, m = t.match(/^(synonyms?|sin[oó]nimos?(?: en ingl[eé]s)?|thesaurus|collocations?|colocaciones|another word for|other words for|antonyms?|opposite of|ant[oó]nimos?(?: en ingl[eé]s)?)\s+(?:of\s+|for\s+|de\s+)?(?:to\s+)?([a-z][a-z'-]*(?: [a-z][a-z'-]*){0,2})$/);
     if (m) [kw, w] = [m[1], m[2]];
     else if ((m = t.match(/^([a-z][a-z'-]*)\s+(synonyms?|antonyms?|thesaurus)$/))) [kw, w] = [m[2], m[1]];
     else return null;
@@ -822,10 +822,11 @@ const ANSWERS = [
     return { w, ant: /ant|opposite/.test(kw) };
   }, run: async (m, el) => {
     const q = encodeURIComponent(m.w);
-    const [syn, ant] = await Promise.all([net(`https://api.datamuse.com/words?ml=${q}&max=60&md=pf`, { json: true, cloud: false }).catch(() => []), net(`https://api.datamuse.com/words?rel_ant=${q}&max=12&md=f`, { json: true, cloud: false }).catch(() => [])]);
+    const dm = p => net(`https://api.datamuse.com/words?${p}`, { json: true, cloud: false }).catch(() => []);
+    const [syn, ant, jjb, jja] = await Promise.all([dm(`ml=${q}&max=60&md=pf`), dm(`rel_ant=${q}&max=12&md=f`), dm(`rel_jjb=${q}&max=16&md=f`), dm(`rel_jja=${q}&max=16&md=f`)]);
     const freq = x => +((x.tags || []).find(t => /^f:/.test(t)) || "f:0").slice(2);
     const close = syn.filter(x => (x.tags || []).includes("syn")), rest = syn.filter(x => !(x.tags || []).includes("syn")).slice(0, 14);
-    if (!close.length && !rest.length && !ant.length) throw new Error("sin sinónimos");
+    if (!close.length && !rest.length && !ant.length && !jjb.length) throw new Error("sin sinónimos");
     const POS = { adj: "adjetivo", n: "sustantivo", v: "verbo", adv: "adverbio" };
     close.sort((p, q) => freq(q) - freq(p));
     const groups = {}; for (const x of close) { const p = ["adj", "v", "n", "adv"].find(p => (x.tags || []).includes(p)) || "otros"; (groups[p] = groups[p] || []).push(x); }
@@ -836,6 +837,7 @@ const ANSWERS = [
       ${Object.entries(groups).map(([p, xs]) => row(POS[p] || p, xs)).join("")}
       ${!m.ant ? row("antónimos", ant) : ""}
       ${row("relacionadas", rest)}
+      ${row("adjetivos que lo acompañan", jjb)}${row("suele ir con", jja)}
       <div class="sm" style="margin-top:10px">Más claras, las palabras menos comunes (útiles para subir de nivel en un writing); al pasar el ratón ves lo frecuente que es cada una.</div>`, `<span>datamuse</span>`);
     $("#thsay", el).onclick = () => sayEN(m.w);
   } },

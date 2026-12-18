@@ -513,6 +513,6 @@ form.drop{border-color:var(--acc)!important;box-shadow:0 0 0 3px #c9bfa622}
 
 /* thesaurus */
 .thh{display:flex;align-items:center;gap:12px;margin-bottom:10px}.thh b{font:600 26px var(--serif);color:var(--txt)}.thh .btn{height:28px;padding:0 10px}
-.thr{display:grid;grid-template-columns:96px 1fr;gap:10px;margin:8px 0;align-items:baseline}.thr>span{font:11.5px var(--mono);color:var(--dim)}.thr>div{display:flex;flex-wrap:wrap;gap:6px}
+.thr{display:grid;grid-template-columns:118px 1fr;gap:10px;margin:8px 0;align-items:baseline}.thr>span{font:11.5px var(--mono);color:var(--dim)}.thr>div{display:flex;flex-wrap:wrap;gap:6px}
 .thw{padding:3px 10px;border:1px solid var(--line2);border-radius:14px;font-size:13.5px;color:var(--mut);cursor:pointer}.thw:hover{border-color:#4a4536;color:var(--txt)}
 .thw.mid{color:#cfcac0}.thw.rare{color:var(--acc);border-color:#3d3a31}
