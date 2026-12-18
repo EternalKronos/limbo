@@ -54,6 +54,7 @@ function search(q, t) {
 }
 
 function route() {
+  ctl++;   // cualquier cambio de página deja sin efecto lo que siguiera cargando de la anterior
   const p = params(); closeOverlays();
   const page = [...p.keys()][0] || "";
   if (["ajustes", "historial", "marcadores", "descargas", "subrayados", "vigiladas", "novedades", "tiempo"].includes(page.split("/")[0])) return renderPage(page.split("/")[0]);
